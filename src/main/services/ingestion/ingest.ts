@@ -1,6 +1,9 @@
+import { refreshIntervalMs } from '../../../shared/contracts/refresh'
 import { applyEvents, type ApplyResult, type EventStore } from '../usage/apply'
 import type { CanonicalEvent } from '../usage/event'
-import type { Discovery, SourceAdapter } from './types'
+import type { Discovery, EventEvidence, SourceAdapter } from './types'
+
+export { refreshIntervalMs }
 
 export type IngestSourceResult = {
   readonly toolId: string
@@ -23,8 +26,6 @@ export function createRegistry(adapters: readonly SourceAdapter[]): readonly Sou
   return [...adapters]
 }
 
-export const refreshIntervalMs = 5_000
-
 export type IngestionRun = {
   stop(): void
 }
@@ -32,7 +33,10 @@ export type IngestionRun = {
 export function startIngestion(
   adapters: readonly SourceAdapter[],
   store: EventStore,
-  options?: { readonly intervalMs?: number },
+  options?: {
+    readonly intervalMs?: number
+    readonly attribute?: (evidence: readonly EventEvidence[]) => void
+  },
 ): IngestionRun {
   const intervalMs = options?.intervalMs ?? refreshIntervalMs
   let stopped = false
@@ -58,6 +62,7 @@ export function startIngestion(
           try {
             const today = adapter.readBatch(discovery.sourceId, null)
             applyEvents(store, today.events)
+            attribute(today.evidence)
             if (today.done) {
               continue
             }
@@ -67,7 +72,9 @@ export function startIngestion(
                 return
               }
               try {
-                applyEvents(store, adapter.readBatch(discovery.sourceId, cursor).events)
+                const history = adapter.readBatch(discovery.sourceId, cursor)
+                applyEvents(store, history.events)
+                attribute(history.evidence)
               } catch {
                 // 历史回填失败时不把路径或原文写进日志。
               }
@@ -96,6 +103,17 @@ export function startIngestion(
       stopped = true
       clearInterval(timer)
     },
+  }
+
+  function attribute(evidence: readonly EventEvidence[] | undefined): void {
+    if (evidence === undefined || evidence.length === 0 || options?.attribute === undefined) {
+      return
+    }
+    try {
+      options.attribute(evidence)
+    } catch {
+      // 归属失败不中断采集，也不写出路径或原文。
+    }
   }
 }
 

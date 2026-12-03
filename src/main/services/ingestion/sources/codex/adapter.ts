@@ -3,7 +3,9 @@ import path from 'node:path'
 import { statDay } from '../../../usage/aggregate'
 import type { CanonicalEvent } from '../../../usage/event'
 import type { Discovery, ReadBatch, SourceAdapter } from '../../types'
+import { readSessionEvidence } from './identity'
 import { parseCodexRollout } from './parse'
+import type { WorkspaceEvidence } from '../../../usage/attribution'
 
 const sourceId = 'codex-sessions'
 const timeZone = 'Asia/Shanghai'
@@ -44,15 +46,15 @@ export function createCodexAdapter(codexHome: string): SourceAdapter {
         return { events: [], cursor: null, done: true }
       }
       const today = statDay(new Date().toISOString(), timeZone)
-      const todayEvents = found.events.filter((event) => statDay(event.occurredAt, timeZone) === today)
-      const historyEvents = found.events.filter((event) => statDay(event.occurredAt, timeZone) !== today)
+      const todayItems = found.linked.filter((item) => statDay(item.event.occurredAt, timeZone) === today)
+      const historyItems = found.linked.filter((item) => statDay(item.event.occurredAt, timeZone) !== today)
       if (cursor === null) {
-        return { events: todayEvents, cursor: 'history', done: false }
+        return batch(todayItems, 'history', false)
       }
       if (cursor === 'history') {
-        return { events: historyEvents, cursor: null, done: true }
+        return batch(historyItems, null, true)
       }
-      return { events: [], cursor: null, done: true }
+      return { events: [], evidence: [], cursor: null, done: true }
     },
   }
 }
@@ -61,15 +63,33 @@ function discovery(readability: Discovery['readability'], version: string | null
   return { sourceId, readability, version, diagnostic }
 }
 
+type LinkedEvent = {
+  readonly event: CanonicalEvent
+  readonly evidence: WorkspaceEvidence | null
+}
+
+function batch(items: readonly LinkedEvent[], cursor: string | null, done: boolean): ReadBatch {
+  return {
+    events: items.map((item) => item.event),
+    evidence: items.flatMap((item) =>
+      item.evidence === null
+        ? []
+        : [{ toolId: item.event.toolId, sourceId: item.event.sourceId, eventKey: item.event.eventKey, evidence: item.evidence }],
+    ),
+    cursor,
+    done,
+  }
+}
+
 type SessionRead =
   | { readonly status: 'missing' }
   | { readonly status: 'denied' }
-  | { readonly status: 'ready'; readonly events: readonly CanonicalEvent[]; readonly version: string | null; readonly gaps: number }
+  | { readonly status: 'ready'; readonly linked: readonly LinkedEvent[]; readonly version: string | null; readonly gaps: number }
 
 function readSessionFiles(codexHome: string): SessionRead {
   let sawDirectory = false
   let denied = false
-  const events: CanonicalEvent[] = []
+  const linked: LinkedEvent[] = []
   const versions = new Set<string>()
   let gaps = 0
   for (const folder of sessionFolders) {
@@ -94,7 +114,10 @@ function readSessionFiles(codexHome: string): SessionRead {
         continue
       }
       const parsed = parseCodexRollout(text, sourceId)
-      events.push(...parsed.events)
+      const evidence = readSessionEvidence(text)
+      for (const event of parsed.events) {
+        linked.push({ event, evidence })
+      }
       gaps += parsed.gaps
       const version = readCliVersion(text)
       if (version !== null) {
@@ -107,7 +130,7 @@ function readSessionFiles(codexHome: string): SessionRead {
   }
   return {
     status: 'ready',
-    events: collapse(events),
+    linked: collapseLinked(linked),
     version: versions.size === 0 ? null : [...versions].sort().join(', '),
     gaps,
   }
@@ -166,12 +189,12 @@ function readCliVersion(jsonl: string): string | null {
   return null
 }
 
-function collapse(events: readonly CanonicalEvent[]): CanonicalEvent[] {
-  const byKey = new Map<string, CanonicalEvent>()
-  for (const event of events) {
-    const existing = byKey.get(event.eventKey)
-    if (existing === undefined || (event.revision ?? 0) >= (existing.revision ?? 0)) {
-      byKey.set(event.eventKey, event)
+function collapseLinked(items: readonly LinkedEvent[]): LinkedEvent[] {
+  const byKey = new Map<string, LinkedEvent>()
+  for (const item of items) {
+    const existing = byKey.get(item.event.eventKey)
+    if (existing === undefined || (item.event.revision ?? 0) >= (existing.event.revision ?? 0)) {
+      byKey.set(item.event.eventKey, item)
     }
   }
   return [...byKey.values()]

@@ -7,14 +7,17 @@ import './env-setup'
 import { openLedgerDatabase } from './db/open-database'
 import { registerReportIpc } from './ipc/report'
 import { registerWindowIpc } from './ipc/window'
+import { createAppLifecycle, readStartupEnabled, trayIcon } from './lifecycle'
 import { startIngestion } from './services/ingestion/ingest'
 import { productionAdapters } from './services/ingestion/production-registry'
+import { applyAttribution } from './services/usage/apply-attribution'
 import { createSqliteEventStore } from './services/usage/sqlite-store'
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url))
 const appUserModelId = 'local.token-usage.desktop'
 let ledger: BetterSqlite3.Database | null = null
 let ingestion: { stop(): void } | null = null
+let lifecycle: { bind(window: BrowserWindow): void } | null = null
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(appUserModelId)
@@ -48,6 +51,7 @@ function createWindow(): void {
     },
   })
 
+  lifecycle?.bind(window)
   window.once('ready-to-show', () => {
     window.show()
   })
@@ -71,6 +75,26 @@ void app.whenReady().then(() => {
   }
 
   Menu.setApplicationMenu(null)
+  lifecycle = createAppLifecycle({
+    icon: trayIcon(windowIconPath()),
+    startupEnabled: readStartupEnabled(app.getPath('userData')),
+    registerStartup(enabled) {
+      app.setLoginItemSettings({ openAtLogin: enabled })
+    },
+    stopCollection() {
+      ingestion?.stop()
+      ingestion = null
+    },
+    openWindow() {
+      createWindow()
+      const windows = BrowserWindow.getAllWindows()
+      const window = windows[windows.length - 1]
+      if (window === undefined) {
+        throw new Error('没有可打开的窗口')
+      }
+      return window
+    },
+  })
   registerWindowIpc()
   registerReportIpc({
     database() {
@@ -84,7 +108,14 @@ void app.whenReady().then(() => {
     },
   })
   createWindow()
-  ingestion = startIngestion(productionAdapters, createSqliteEventStore(ledger))
+  ingestion = startIngestion(productionAdapters, createSqliteEventStore(ledger), {
+    attribute(items) {
+      if (ledger === null) {
+        return
+      }
+      applyAttribution(ledger, items)
+    },
+  })
 })
 
 app.on('will-quit', () => {
@@ -95,5 +126,5 @@ app.on('will-quit', () => {
 })
 
 app.on('window-all-closed', () => {
-  app.quit()
+  // 关窗只隐藏到托盘。完全退出由托盘「退出」触发。
 })

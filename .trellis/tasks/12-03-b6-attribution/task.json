@@ -3,7 +3,7 @@
   "name": "b6-attribution",
   "title": "B6 归属与待归属",
   "description": "按仓库身份合并项目，并把选中记录的归属和后续映射写入账本。",
-  "status": "in_progress",
+  "status": "completed",
   "dev_type": null,
   "scope": null,
   "package": null,
@@ -11,7 +11,7 @@
   "creator": "phoben",
   "assignee": "phoben",
   "createdAt": "2026-12-03",
-  "completedAt": null,
+  "completedAt": "2026-12-03",
   "branch": "main",
   "base_branch": "main",
   "worktree_path": null,
@@ -21,7 +21,7 @@
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "Codex 解析尚未产出仓库身份。导出文件不变留在 B8。窄窗口按所有者决定保留左侧图标栏，不改布局。",
+  "notes": "只有 https 或 ssh 仓库地址会自动归属。没有地址的记录继续待归属，可手动分配。导出文件不变留在 B8。",
   "meta": {
     "workflow_node": "implement"
   }

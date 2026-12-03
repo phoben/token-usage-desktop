@@ -1,4 +1,12 @@
+import type { WorkspaceEvidence } from '../usage/attribution'
 import type { CanonicalEvent } from '../usage/event'
+
+export type EventEvidence = {
+  readonly toolId: string
+  readonly sourceId: string
+  readonly eventKey: string
+  readonly evidence: WorkspaceEvidence
+}
 
 export type ToolDescriptor = {
   readonly toolId: string
@@ -18,6 +26,7 @@ export type Discovery = {
 
 export type ReadBatch = {
   readonly events: readonly CanonicalEvent[]
+  readonly evidence?: readonly EventEvidence[]
   readonly cursor: string | null
   readonly done: boolean
 }

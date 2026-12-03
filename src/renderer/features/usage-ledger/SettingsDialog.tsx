@@ -46,9 +46,9 @@ export function SettingsDialog({ open, startupEnabled, onClose, onToggleStartup 
         <div className="flex items-center justify-between gap-5 border-t border-[var(--line)] px-[19px] py-4">
           <div>
             <strong className="mb-1 block text-[13px]">统计时区</strong>
-            <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">按 Windows 当前时区划分自然日。</p>
+            <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">当前统计时区是 Asia/Shanghai，自然日按此时区划分。</p>
           </div>
-          <span className="text-[11px] text-[var(--meta)]">{formatTimeZoneOffset(new Date())}</span>
+          <span className="text-[11px] text-[var(--meta)]">Asia/Shanghai</span>
         </div>
       </section>
       <section className="mt-3.5 overflow-hidden rounded-[10px] border border-[var(--line)]">
@@ -85,13 +85,4 @@ function SourceRow({ icon, name, state, detail, good = false }: { icon: 'codex' 
       <span className="leading-relaxed text-[var(--muted)]">{detail}</span>
     </div>
   )
-}
-
-function formatTimeZoneOffset(date: Date): string {
-  const minutes = -date.getTimezoneOffset()
-  const sign = minutes >= 0 ? '+' : '-'
-  const absolute = Math.abs(minutes)
-  const hours = String(Math.floor(absolute / 60)).padStart(2, '0')
-  const rest = String(absolute % 60).padStart(2, '0')
-  return `UTC${sign}${hours}:${rest}`
 }

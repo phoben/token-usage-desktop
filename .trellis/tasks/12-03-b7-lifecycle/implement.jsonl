@@ -1,0 +1,2 @@
+{"file": "src/main/lifecycle.ts", "reason": "关窗隐藏、托盘打开和退出、开机启动默认关闭"}
+{"file": "src/main/services/usage/day-boundary.ts", "reason": "跨午夜、错过的日期和另一时区的日界"}

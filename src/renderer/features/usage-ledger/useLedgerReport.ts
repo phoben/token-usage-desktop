@@ -2,6 +2,7 @@ import { App } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
 import type { AssignmentRequest } from '@shared/contracts/desktop-api'
+import { refreshIntervalMs } from '@shared/contracts/refresh'
 import type { ReportMetric, ReportQuery, ReportUsage, UnassignedItem, UsageReport } from '@shared/contracts/usage-report'
 import { describeLiveRange, type DateSelection } from './date-range'
 import { optionLabel } from './format'
@@ -79,6 +80,16 @@ export function useLedgerReport(): LedgerReport {
   const [selectedAssignmentIds, setSelectedAssignmentIds] = useState<ReadonlySet<string>>(new Set())
   const [assignmentTarget, setAssignmentTarget] = useState<string | null>(null)
   const [rememberWorkspace, setRememberWorkspace] = useState(false)
+  const [refreshTick, setRefreshTick] = useState(0)
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setRefreshTick((value) => value + 1)
+    }, refreshIntervalMs)
+    return () => {
+      clearInterval(timer)
+    }
+  }, [])
 
   const request = useMemo<ReportQuery>(
     () => ({
@@ -119,7 +130,7 @@ export function useLedgerReport(): LedgerReport {
     return () => {
       cancelled = true
     }
-  }, [request])
+  }, [refreshTick, request])
 
   const ledger = useMemo(
     () => presentReport(report, request.projectId),

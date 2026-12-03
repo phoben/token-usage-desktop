@@ -1,0 +1,2 @@
+{"file": "src/main/lifecycle-check.ts", "reason": "隐藏后继续采集，退出后停止，且不登记开机启动"}
+{"file": "src/main/services/usage/day-boundary.test.ts", "reason": "午夜分日和空的错过日"}

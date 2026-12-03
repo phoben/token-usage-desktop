@@ -46,6 +46,31 @@ export function writeWorkspace(db: SqliteDatabase, identity: EventIdentity, evid
   ).run(identity.toolId, identity.sourceId, identity.eventKey, evidence.directoryKey, evidence.label, evidence.repoId)
 }
 
+export function addDirectory(db: SqliteDatabase, projectId: string, directory: DirectorySource): void {
+  const existing = db
+    .prepare('SELECT 1 AS present FROM project_directories WHERE project_id = ? AND directory_key = ?')
+    .get(projectId, directory.directoryKey)
+  if (existing !== undefined) {
+    return
+  }
+  const row = db.prepare('SELECT COALESCE(MAX(position), -1) AS position FROM project_directories WHERE project_id = ?').get(projectId) as {
+    position: number
+  }
+  db.prepare('INSERT INTO project_directories (project_id, directory_key, label, position) VALUES (?, ?, ?, ?)').run(
+    projectId,
+    directory.directoryKey,
+    directory.label,
+    row.position + 1,
+  )
+}
+
+export function assignIfUnassigned(db: SqliteDatabase, identity: EventIdentity, projectId: string): void {
+  db.prepare(
+    `INSERT INTO event_assignments (tool_id, source_id, event_key, project_id) VALUES (?, ?, ?, ?)
+     ON CONFLICT(tool_id, source_id, event_key) DO NOTHING`,
+  ).run(identity.toolId, identity.sourceId, identity.eventKey, projectId)
+}
+
 export function assignSelected(
   db: SqliteDatabase,
   input: {
