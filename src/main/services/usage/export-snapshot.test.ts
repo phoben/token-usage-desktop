@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import type { ReportQuery } from '../../../shared/contracts/usage-report'
 import type { ToolDescriptor } from '../ingestion/types'
-import { known } from './metric'
+import { known, unknownMetric } from './metric'
 import { createHash } from 'node:crypto'
 import { buildWorkbookSnapshot, snapshotBytes } from './export-snapshot'
 import { readXlsxSheets, sheetValue } from './read-xlsx-cells'
@@ -93,11 +93,49 @@ test('the snapshot matches the filtered report, including unassigned, and an old
   )
 })
 
+test('a third tool stays in the project detail and unknown usage is not written as zero', async () => {
+  const registered = [
+    ...tools,
+    { toolId: 'fixture-tool', displayName: 'Fixture Tool', iconKey: 'fixture-tool', platforms: ['win32'] },
+  ]
+  const report = buildUsageReport([thirdToolEvent()], query, registered)
+  const snapshot = buildWorkbookSnapshot(report, query, '2026-12-03T08:00:00.000Z')
+  assert.deepEqual(
+    snapshot.details.map((row) => `${row.group}/${row.tool}`),
+    ['样本项目/Fixture Tool'],
+  )
+  const sheets = readXlsxSheets(new Uint8Array(await workbookBytes(snapshot)))
+  const detail = sheets.find((item) => item.name === '明细')
+  assert.deepEqual(detail?.rows[1], ['样本项目', 'Fixture Tool', '未知', '未知', '未知', '未知'])
+  assert.equal(detail?.rows.some((row) => row.includes(0) || row.includes('0')), false)
+})
+
 function projectEvent(eventKey: string, projectId: string, projectName: string): ReportEvent {
   return {
     event: { ...codexEvent, eventKey, usage: { ...codexEvent.usage } },
     projectId,
     projectName,
+  }
+}
+
+function thirdToolEvent(): ReportEvent {
+  return {
+    event: {
+      toolId: 'fixture-tool',
+      sourceId: 'fixture-readable',
+      eventKey: 'fixture-today',
+      occurredAt: '2026-12-03T01:00:00.000Z',
+      model: 'fixture-model',
+      revision: 1,
+      usage: {
+        uncachedInput: known(5),
+        cacheRead: unknownMetric,
+        cacheWrite: unknownMetric,
+        output: unknownMetric,
+      },
+    },
+    projectId: 'sample-project',
+    projectName: '样本项目',
   }
 }
 
