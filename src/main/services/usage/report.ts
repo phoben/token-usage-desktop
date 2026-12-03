@@ -18,6 +18,7 @@ export type ReportEvent = {
   readonly event: StoredEvent
   readonly projectId: string | null
   readonly projectName: string | null
+  readonly directories?: readonly { readonly directoryKey: string; readonly label: string }[]
 }
 
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/
@@ -114,9 +115,25 @@ function projectNodes(events: readonly ReportEvent[], tools: readonly ToolDescri
         projectName: named?.projectName ?? projectId,
         usage: toUsage(aggregate(group.map((item) => item.event), openAggregate(timeZone))),
         tools: toolNodes(group, tools, timeZone),
+        directories: directoriesOf(group),
       }
     })
     .sort((left, right) => left.projectName.localeCompare(right.projectName, 'zh-CN'))
+}
+
+function directoriesOf(events: readonly ReportEvent[]): { directoryKey: string; label: string }[] {
+  const seen = new Set<string>()
+  const directories: { directoryKey: string; label: string }[] = []
+  for (const item of events) {
+    for (const directory of item.directories ?? []) {
+      if (seen.has(directory.directoryKey)) {
+        continue
+      }
+      seen.add(directory.directoryKey)
+      directories.push({ directoryKey: directory.directoryKey, label: directory.label })
+    }
+  }
+  return directories
 }
 
 function toolNodes(events: readonly ReportEvent[], tools: readonly ToolDescriptor[], timeZone: string): ReportToolNode[] {

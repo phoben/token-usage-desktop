@@ -12,6 +12,30 @@ test('the page total keeps unassigned usage out of the project table', () => {
   assert.equal(ledger.records[0]?.totals?.total, 110)
 })
 
+test('a merged project lists its four directory sources', () => {
+  const report = sampleReport()
+  const project = report.projectsInScope[0]
+  assert.ok(project)
+  const ledger = presentReport(
+    {
+      ...report,
+      projectsInScope: [
+        {
+          ...project,
+          directories: [
+            { directoryKey: 'dir-main', label: '主目录' },
+            { directoryKey: 'dir-wt-a', label: '工作区一' },
+            { directoryKey: 'dir-wt-b', label: '工作区二' },
+            { directoryKey: 'dir-clone', label: '克隆' },
+          ],
+        },
+      ],
+    },
+    null,
+  )
+  assert.equal(ledger.records[0]?.detail, '主目录 · 工作区一 · 工作区二 · 克隆')
+})
+
 test('a project view uses the filtered total and expand does not change it', () => {
   const report = { ...sampleReport(), totals: usage(110) }
   const first = presentReport(report, 'aoy')

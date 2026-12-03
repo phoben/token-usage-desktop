@@ -33,11 +33,17 @@ export type ReportToolNode = {
   readonly models: readonly ReportModelNode[]
 }
 
+export type ReportDirectory = {
+  readonly directoryKey: string
+  readonly label: string
+}
+
 export type ReportProjectNode = {
   readonly projectId: string
   readonly projectName: string
   readonly usage: ReportUsage
   readonly tools: readonly ReportToolNode[]
+  readonly directories?: readonly ReportDirectory[]
 }
 
 export type UnassignedItem = {

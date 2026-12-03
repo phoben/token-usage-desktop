@@ -1,6 +1,7 @@
 import { App } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
+import type { AssignmentRequest } from '@shared/contracts/desktop-api'
 import type { ReportMetric, ReportQuery, ReportUsage, UnassignedItem, UsageReport } from '@shared/contracts/usage-report'
 import { describeLiveRange, type DateSelection } from './date-range'
 import { optionLabel } from './format'
@@ -174,7 +175,33 @@ export function useLedgerReport(): LedgerReport {
       message.warning('请选择目标项目')
       return
     }
-    message.info('归属修正还没有写入账本，这次不会改变用量。')
+    const assign = readAssignment()
+    if (assign === null) {
+      message.info('归属修正还没有写入账本，这次不会改变用量。')
+      return
+    }
+    const assignment: AssignmentRequest = {
+      eventIds: chosen.map((record) => record.id),
+      projectId: assignmentTarget,
+      remember: rememberWorkspace,
+    }
+    void assign(assignment).then(
+      async () => {
+        const query = readReportQuery()
+        const next = query === null ? null : await query(request)
+        if (next !== null) {
+          setReport(next)
+          setStatusDetail('已连接本地账本')
+          if (next.unassignedEventCount === 0) {
+            setAssignmentOpen(false)
+          }
+        }
+        setSelectedAssignmentIds(new Set())
+      },
+      () => {
+        message.error('归属没有写入账本')
+      },
+    )
   }
 
   function toggleStartup(): void {
@@ -293,7 +320,31 @@ function withSelected(options: { value: string; label: string }[], selected: str
   return [...options, { value: selected, label: selected }]
 }
 
+function readAssignment(): ((request: AssignmentRequest) => Promise<void>) | null {
+  const report = readReportObject()
+  if (report === null || !('assign' in report)) {
+    return null
+  }
+  const assign = (report as { assign?: unknown }).assign
+  if (typeof assign !== 'function') {
+    return null
+  }
+  return (request: AssignmentRequest) => assign(request) as Promise<void>
+}
+
 function readReportQuery(): ((request: ReportQuery) => Promise<UsageReport>) | null {
+  const report = readReportObject()
+  if (report === null || !('query' in report)) {
+    return null
+  }
+  const query = (report as { query?: unknown }).query
+  if (typeof query !== 'function') {
+    return null
+  }
+  return (request: ReportQuery) => query(request) as Promise<UsageReport>
+}
+
+function readReportObject(): object | null {
   if (!('api' in window)) {
     return null
   }
@@ -302,14 +353,10 @@ function readReportQuery(): ((request: ReportQuery) => Promise<UsageReport>) | n
     return null
   }
   const report = (candidate as { report?: unknown }).report
-  if (typeof report !== 'object' || report === null || !('query' in report)) {
+  if (typeof report !== 'object' || report === null) {
     return null
   }
-  const query = (report as { query?: unknown }).query
-  if (typeof query !== 'function') {
-    return null
-  }
-  return (request: ReportQuery) => query(request) as Promise<UsageReport>
+  return report
 }
 
 function shanghaiToday(now = new Date()): string {

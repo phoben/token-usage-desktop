@@ -5,7 +5,10 @@ import path from 'node:path'
 import Database from 'better-sqlite3'
 import { account } from '../services/usage/account'
 import { applyEvents } from '../services/usage/apply'
-import { codexEvent } from '../services/usage/examples'
+import { assignSelected, ensureProject, readMemory, readPlacements, replaceDirectories, writeWorkspace } from '../services/usage/assignment-store'
+import { projectForNewRecord } from '../services/usage/attribution'
+import { claudeFinal, codexEvent } from '../services/usage/examples'
+import { eventIdentity } from '../services/usage/event'
 import { buildUsageReport } from '../services/usage/report'
 import { createSqliteEventStore, readStoredEvents } from '../services/usage/sqlite-store'
 import { bundledMigrations } from './bundled-migrations'
@@ -37,6 +40,7 @@ function main(): void {
     assertRejectsUnsorted(path.join(root, 'unsorted.sqlite'))
     assertConnectionPragmas(path.join(root, 'pragmas.sqlite'))
     assertUsageReplay(path.join(root, 'usage.sqlite'))
+    assertAssignmentPersists(path.join(root, 'assignment.sqlite'))
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -47,13 +51,15 @@ function assertBaselineOnce(filePath: string): void {
   migrate(first, bundledMigrations)
   const baselineAt = readAppliedAt(first, '0001_baseline')
   const usageAt = readAppliedAt(first, '0002_usage_events')
+  const assignmentAt = readAppliedAt(first, '0003_project_assignment')
   first.close()
 
   const second = new Database(filePath)
   migrate(second, bundledMigrations)
   assert.equal(readAppliedAt(second, '0001_baseline'), baselineAt)
   assert.equal(readAppliedAt(second, '0002_usage_events'), usageAt)
-  assert.equal(countRows(second, 'schema_migrations'), 2)
+  assert.equal(readAppliedAt(second, '0003_project_assignment'), assignmentAt)
+  assert.equal(countRows(second, 'schema_migrations'), 3)
   second.close()
 }
 
@@ -70,7 +76,7 @@ function assertProbeOnce(filePath: string): void {
   const second = new Database(filePath)
   migrate(second, migrations)
   assert.equal(countRows(second, 'probe'), 1)
-  assert.equal(countRows(second, 'schema_migrations'), 3)
+  assert.equal(countRows(second, 'schema_migrations'), 4)
   assert.equal(readAppliedAt(second, '0009_probe'), appliedAt)
   second.close()
 }
@@ -126,6 +132,67 @@ function assertUsageReplay(filePath: string): void {
     assert.equal(report.totals.total.value, 110)
   }
   db.close()
+}
+
+function assertAssignmentPersists(filePath: string): void {
+  const db = new Database(filePath)
+  migrate(db, bundledMigrations)
+  applyEvents(createSqliteEventStore(db), [codexEvent, claudeFinal])
+  ensureProject(db, 'sample-project', '样本项目')
+  replaceDirectories(db, 'sample-project', [
+    { directoryKey: 'dir-main', label: '主目录' },
+    { directoryKey: 'dir-wt-a', label: '工作区一' },
+    { directoryKey: 'dir-wt-b', label: '工作区二' },
+    { directoryKey: 'dir-clone', label: '克隆' },
+  ])
+  const shared = { directoryKey: 'dir-main', label: '主目录', repoId: 'sample-repo' }
+  writeWorkspace(db, codexEvent, shared)
+  writeWorkspace(db, claudeFinal, shared)
+  assignSelected(db, {
+    identities: [codexEvent],
+    projectId: 'sample-project',
+    repoIdsToRemember: ['sample-repo'],
+  })
+  const usageRows = countRows(db, 'usage_events')
+  db.close()
+
+  const reopened = new Database(filePath)
+  const placements = readPlacements(reopened)
+  const memory = readMemory(reopened)
+  assert.equal(placements.get(eventIdentity(codexEvent))?.projectId, 'sample-project')
+  assert.equal(placements.has(eventIdentity(claudeFinal)), false)
+  assert.deepEqual(memory, [{ repoId: 'sample-repo', projectId: 'sample-project' }])
+  assert.equal(projectForNewRecord(shared, memory), 'sample-project')
+  assert.equal(projectForNewRecord({ ...shared, repoId: null }, memory), null)
+  assert.equal(countRows(reopened, 'usage_events'), usageRows)
+  const report = buildUsageReport(
+    readStoredEvents(reopened).map((event) => {
+      const placed = placements.get(eventIdentity(event))
+      return {
+        event,
+        projectId: placed?.projectId ?? null,
+        projectName: placed?.projectName ?? null,
+        directories: placed?.directories ?? [],
+      }
+    }),
+    {
+      projectId: null,
+      toolId: null,
+      model: null,
+      startDay: '2026-12-03',
+      endDay: '2026-12-03',
+      today: '2026-12-03',
+      timeZone: 'Asia/Shanghai',
+    },
+    [],
+  )
+  assert.equal(report.unassignedEventCount, 1)
+  assert.equal(report.projectsInScope[0]?.directories?.length, 4)
+  assert.equal(report.totals.total.state, 'known')
+  if (report.totals.total.state === 'known') {
+    assert.equal(report.totals.total.value, 219)
+  }
+  reopened.close()
 }
 
 function assertConnectionPragmas(filePath: string): void {

@@ -34,13 +34,21 @@ function projectRecord(project: ReportProjectNode): LedgerRecord {
     key: `project:${project.projectId}`,
     kind: 'project',
     name: project.projectName,
-    detail: '项目汇总 · 展开查看工具',
+    detail: directoryDetail(project),
     detailPlacement: 'block',
     toolIcon: null,
     paddingLeft: 20,
     totals: toTotals(project.usage),
     children: project.tools.map((tool) => toolRecord(project.projectId, tool, true)),
   }
+}
+
+function directoryDetail(project: ReportProjectNode): string {
+  const labels = (project.directories ?? []).map((directory) => directory.label)
+  if (labels.length === 0) {
+    return '项目汇总 · 展开查看工具'
+  }
+  return labels.join(' · ')
 }
 
 function toolRecord(projectId: string, tool: ReportToolNode, scopeAll: boolean): LedgerRecord {

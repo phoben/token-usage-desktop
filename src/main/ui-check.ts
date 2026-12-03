@@ -1,15 +1,14 @@
 import path from 'node:path'
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import './ui-check-env'
 import './env-setup'
 import { openLedgerDatabase } from './db/open-database'
 import { registerReportIpc } from './ipc/report'
 import { registerWindowIpc } from './ipc/window'
 import { productionAdapters } from './services/ingestion/production-registry'
-import { reportChannels } from '../shared/contracts/report-channels'
 import { applyEvents } from './services/usage/apply'
+import { assignSelected, ensureProject, readMemory, replaceDirectories, writeWorkspace } from './services/usage/assignment-store'
 import { claudeFinal, codexEvent } from './services/usage/examples'
-import type { StoredEvent } from './services/usage/event'
 import { createSqliteEventStore } from './services/usage/sqlite-store'
 
 const sampleProjectId = 'sample-project'
@@ -192,6 +191,55 @@ async function waitForSnapshot(
   throw new Error(`${message}：${latest?.footer ?? ''}`)
 }
 
+async function clickNamed(window: BrowserWindow, selector: string): Promise<void> {
+  const clicked = await window.webContents.executeJavaScript(`(() => {
+    const node = document.querySelector(${JSON.stringify(selector)})
+    if (!(node instanceof HTMLElement)) {
+      return false
+    }
+    node.click()
+    return true
+  })()`)
+  assert(clicked === true, `没有点到 ${selector}`)
+}
+
+async function clickDialogText(window: BrowserWindow, text: string): Promise<void> {
+  const clicked = await window.webContents.executeJavaScript(`(() => {
+    const node = [...document.querySelectorAll('.ant-modal label, .ant-modal button')].find((item) => item.textContent?.includes(${JSON.stringify(text)}))
+    if (!(node instanceof HTMLElement)) {
+      return false
+    }
+    const input = node.querySelector('input')
+    if (input instanceof HTMLElement) {
+      input.click()
+    } else {
+      node.click()
+    }
+    return true
+  })()`)
+  assert(clicked === true, `弹窗里没有点到${text}`)
+}
+
+async function chooseTarget(window: BrowserWindow, optionText: string): Promise<void> {
+  const picked = await window.webContents.executeJavaScript(`(async () => {
+    const input = document.querySelector('[aria-label="目标项目"]')
+    const root = input instanceof HTMLElement ? input.closest('.ant-select') : null
+    if (!(root instanceof HTMLElement)) {
+      return 'missing-select'
+    }
+    root.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    const option = [...document.querySelectorAll('[role="option"], .ant-select-item-option')].find((node) => node.textContent?.trim() === ${JSON.stringify(optionText)})
+    if (!(option instanceof HTMLElement)) {
+      return 'missing-option'
+    }
+    option.click()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    return 'ok'
+  })()`)
+  assert(picked === 'ok', `没有选中目标项目：${String(picked)}`)
+}
+
 async function waitFor(window: BrowserWindow, includes: string): Promise<PageSnapshot> {
   const deadline = Date.now() + 8000
   let latest: PageSnapshot | null = null
@@ -208,6 +256,7 @@ async function waitFor(window: BrowserWindow, includes: string): Promise<PageSna
 void app.whenReady().then(async () => {
   const ledger = openLedgerDatabase()
   let exitCode = 1
+  let queries = 0
   try {
     applyEvents(createSqliteEventStore(ledger), [
       { ...codexEvent, occurredAt },
@@ -220,6 +269,9 @@ void app.whenReady().then(async () => {
       },
       tools() {
         return productionAdapters.map((adapter) => adapter.descriptor)
+      },
+      onQuery() {
+        queries += 1
       },
     })
     const window = new BrowserWindow({
@@ -253,40 +305,37 @@ void app.whenReady().then(async () => {
     assert(restored.footer.includes('219'), `恢复全部工具后总计不是 219：${restored.footer}`)
     assert(restored.expandLabels.length === 0, '恢复后出现了展开按钮')
 
-    ipcMain.removeHandler(reportChannels.query)
-    let placements = 0
-    registerReportIpc({
-      database() {
-        return ledger
-      },
-      tools() {
-        return productionAdapters.map((adapter) => adapter.descriptor)
-      },
-      place(event: StoredEvent) {
-        placements += 1
-        if (event.eventKey !== codexEvent.eventKey) {
-          return { projectId: null, projectName: null }
-        }
-        return { projectId: sampleProjectId, projectName: sampleProjectName }
-      },
+    ensureProject(ledger, sampleProjectId, sampleProjectName)
+    replaceDirectories(ledger, sampleProjectId, [
+      { directoryKey: 'dir-main', label: '主目录' },
+      { directoryKey: 'dir-wt-a', label: '工作区一' },
+      { directoryKey: 'dir-wt-b', label: '工作区二' },
+      { directoryKey: 'dir-clone', label: '克隆' },
+    ])
+    writeWorkspace(ledger, claudeFinal, { directoryKey: 'dir-shared', label: '共用目录', repoId: 'sample-repo' })
+    assignSelected(ledger, {
+      identities: [codexEvent],
+      projectId: sampleProjectId,
+      repoIdsToRemember: [],
     })
     await window.loadFile(path.resolve('out/renderer/index.html'))
     const placed = await waitFor(window, sampleProjectName)
-    assert(placed.footer.includes('219'), `摆上项目后总计不是 219：${placed.footer}`)
-    assert(placed.reminder.includes('1'), `摆上项目后待归属不是 1：${placed.reminder}`)
+    assert(placed.body.includes('主目录 · 工作区一 · 工作区二 · 克隆'), `项目没有列出四个目录：${placed.body}`)
+    assert(placed.footer.includes('219'), `写入归属后总计不是 219：${placed.footer}`)
+    assert(placed.reminder.includes('1'), `写入归属后待归属不是 1：${placed.reminder}`)
     assert(placed.expandLabels.includes(`展开${sampleProjectName}`), `没有项目展开按钮：${placed.expandLabels.join(',')}`)
     const beforeExpand = placed.footer
-    const queriesBeforeExpand = placements
+    const queriesBeforeExpand = queries
     await clickExpand(window, `展开${sampleProjectName}`)
     const expanded = await waitForKey(window, `tool:${sampleProjectId}:codex`)
     assert(expanded.expandLabels.includes(`收起${sampleProjectName}`), `项目行没有展开：${expanded.expandLabels.join(',')}`)
     assert(expanded.footer === beforeExpand, `展开改变了总计：${beforeExpand} -> ${expanded.footer}`)
-    assert(placements === queriesBeforeExpand, `展开触发了新的报表查询：${queriesBeforeExpand} -> ${placements}`)
+    assert(queries === queriesBeforeExpand, `展开触发了新的报表查询：${queriesBeforeExpand} -> ${queries}`)
     await clickExpand(window, `收起${sampleProjectName}`)
     const collapsed = await waitForLabel(window, `展开${sampleProjectName}`)
     assert(!collapsed.expandKeys.includes(`tool:${sampleProjectId}:codex`), `收起后仍有工具行：${collapsed.expandKeys.join(',')}`)
     assert(collapsed.footer === beforeExpand, `收起改变了总计：${collapsed.footer}`)
-    assert(placements === queriesBeforeExpand, `收起触发了新的报表查询：${placements}`)
+    assert(queries === queriesBeforeExpand, `收起触发了新的报表查询：${queries}`)
 
     window.setContentSize(960, 720)
     const narrow = await waitForNarrow(window)
@@ -301,6 +350,29 @@ void app.whenReady().then(async () => {
       '项目范围没有变成 110',
     )
     assert(projectScope.footer.includes('110'), `项目范围总计不是 110：${projectScope.footer}`)
+    await clickProject(window, 'all')
+    await waitForSnapshot(
+      window,
+      (page) => page.footer.includes('当前范围总计（含待归属）') && page.footer.includes('219'),
+      '回到全部后总计不是 219',
+    )
+    await clickNamed(window, '[aria-label="管理 1 条待归属记录"]')
+    await waitFor(window, '管理待归属用量')
+    await clickDialogText(window, 'claude-sonnet')
+    await chooseTarget(window, sampleProjectName)
+    await clickDialogText(window, '记住同一工作区的后续记录')
+    await clickDialogText(window, '确认归属')
+    const cleared = await waitForSnapshot(
+      window,
+      (page) => page.reminder === '' && !page.body.includes('管理待归属用量') && page.footer.includes('219'),
+      '处理最后一条后提醒或总量变了',
+    )
+    assert(cleared.footer.includes('219'), `处理最后一条后总计不是 219：${cleared.footer}`)
+    const memory = readMemory(ledger)
+    assert(
+      memory.length === 1 && memory[0]?.repoId === 'sample-repo' && memory[0]?.projectId === sampleProjectId,
+      `记住的映射没有留下：${JSON.stringify(memory)}`,
+    )
     console.log('ui check ok')
     exitCode = 0
   } catch (error) {

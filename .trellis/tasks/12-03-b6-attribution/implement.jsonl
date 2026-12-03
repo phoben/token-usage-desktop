@@ -1,0 +1,3 @@
+{"file": "src/main/services/usage/attribution.ts", "reason": "四目录合并、三个反例和记住映射"}
+{"file": "src/main/db/migrations/0003_project_assignment.sql", "reason": "项目、目录、归属和映射持久化"}
+{"file": "src/main/ipc/report.ts", "reason": "正式查询读取归属，确认写入账本"}

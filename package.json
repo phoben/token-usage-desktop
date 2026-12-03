@@ -15,7 +15,7 @@
     "build": "vite build --config vite.preload.config.ts && vite build --config vite.main.config.ts && vite build --config vite.renderer.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "tsx --test src/renderer/features/usage-ledger/build-ledger.test.ts src/renderer/features/usage-ledger/present-report.test.ts src/main/services/usage/account.test.ts src/main/services/usage/report.test.ts src/main/services/ingestion/ingest.test.ts src/main/services/ingestion/refresh.test.ts src/main/services/ingestion/sources/codex/parse.test.ts src/main/services/ingestion/sources/codex/live.test.ts",
+    "test": "tsx --test src/renderer/features/usage-ledger/build-ledger.test.ts src/renderer/features/usage-ledger/present-report.test.ts src/main/services/usage/account.test.ts src/main/services/usage/report.test.ts src/main/services/usage/attribution.test.ts src/main/services/ingestion/ingest.test.ts src/main/services/ingestion/refresh.test.ts src/main/services/ingestion/sources/codex/parse.test.ts src/main/services/ingestion/sources/codex/live.test.ts",
     "test:db": "vite build --config vite.db-check.config.ts && electron out/db-check/index.cjs",
     "test:ui": "vite build --config vite.preload.config.ts && vite build --config vite.renderer.config.ts && vite build --config vite.ui-check.config.ts && electron out/ui-check/index.cjs",
     "icon": "node scripts/render-app-icon.mjs",
