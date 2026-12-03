@@ -95,13 +95,13 @@ Chrome (title bar and sidebar) stays on the dark `--chrome` background in both c
 
 ## 6. Tests Required
 
-`package.json` has no component test script. Until blueprint item A5 adds one, a UI-library change is checked by:
+`pnpm test` runs the ledger behavior tests. A UI-library change is also checked by:
 
 - `pnpm run typecheck`
 - `pnpm run lint`
 - Opening the renderer and exercising the control that changed
 
-Do not claim a test runner passed when the script does not exist.
+There is no component test runner beyond that command. Do not report a browser or end-to-end suite as passed.
 
 ## 7. Wrong vs Correct
 

@@ -5,11 +5,12 @@ Commands that exist today, from the root `package.json`:
 ```powershell
 pnpm run typecheck
 pnpm run lint
+pnpm test
 ```
 
-`typecheck` is `tsc --noEmit`. `lint` is `eslint .`. ESLint uses `typescript-eslint` recommended rules plus `react-hooks/rules-of-hooks` and `react-hooks/exhaustive-deps` as errors. `.trellis/` is ignored by ESLint, so these spec files are not linted.
+`typecheck` is `tsc --noEmit`. `lint` is `eslint .`. `test` is `tsx --test` on `src/renderer/features/usage-ledger/build-ledger.test.ts`. `tsx` is pinned at `4.23.15` and runs Node's built-in test runner, which is how extensionless TypeScript imports in this repo resolve. ESLint uses `typescript-eslint` recommended rules plus `react-hooks/rules-of-hooks` and `react-hooks/exhaustive-deps` as errors. `.trellis/` is ignored by ESLint, so these spec files are not linted.
 
-There is no `test` script. Do not report a frontend test as passed. Adding the runner is blueprint item A5, and it depends on the repository decision in A3.
+Put a new unit test beside the module it checks, named `*.test.ts`. The existing test fails when a date without the sample day returns zeroes instead of `totals: null`. Do not add Vitest, a coverage script, or an end-to-end runner here. Those layers are not set up. Installer and tray checks belong to later blueprint items.
 
 ## Compiler rules that the renderer already follows
 
