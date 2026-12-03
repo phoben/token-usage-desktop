@@ -3,22 +3,33 @@ import type BetterSqlite3 from 'better-sqlite3'
 import { reportChannels } from '../../shared/contracts/report-channels'
 import type { ReportQuery, UsageReport } from '../../shared/contracts/usage-report'
 import type { ToolDescriptor } from '../services/ingestion/types'
+import type { StoredEvent } from '../services/usage/event'
 import { buildUsageReport } from '../services/usage/report'
 import { readStoredEvents } from '../services/usage/sqlite-store'
+
+type ReportPlacement = {
+  projectId: string | null
+  projectName: string | null
+}
 
 type ReportSource = {
   database(): BetterSqlite3.Database
   tools(): readonly ToolDescriptor[]
+  /** 测试窗口用来摆上项目行。正式入口不提供，读出的事件保持待归属。 */
+  place?(event: StoredEvent): ReportPlacement
 }
 
 export function registerReportIpc(source: ReportSource): void {
   ipcMain.handle(reportChannels.query, (_event, payload: unknown): UsageReport => {
     const query = parseReportQuery(payload)
-    const events = readStoredEvents(source.database()).map((event) => ({
-      event,
-      projectId: null,
-      projectName: null,
-    }))
+    const events = readStoredEvents(source.database()).map((event) => {
+      const placed = source.place?.(event) ?? { projectId: null, projectName: null }
+      return {
+        event,
+        projectId: placed.projectId,
+        projectName: placed.projectName,
+      }
+    })
     return buildUsageReport(events, query, source.tools())
   })
 }

@@ -1,22 +1,35 @@
 import path from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import './ui-check-env'
 import './env-setup'
 import { openLedgerDatabase } from './db/open-database'
 import { registerReportIpc } from './ipc/report'
 import { registerWindowIpc } from './ipc/window'
 import { productionAdapters } from './services/ingestion/production-registry'
+import { reportChannels } from '../shared/contracts/report-channels'
 import { applyEvents } from './services/usage/apply'
 import { claudeFinal, codexEvent } from './services/usage/examples'
+import type { StoredEvent } from './services/usage/event'
 import { createSqliteEventStore } from './services/usage/sqlite-store'
+
+const sampleProjectId = 'sample-project'
+const sampleProjectName = '样本项目'
 
 type PageSnapshot = {
   status: string
   footer: string
   reminder: string
   expandLabels: string[]
+  expandKeys: string[]
   projectNames: string[]
   body: string
+}
+
+type NarrowSnapshot = {
+  separator: boolean
+  sidebarWidth: number
+  metricsOverflow: boolean
+  controls: { name: string; ok: boolean }[]
 }
 
 const occurredAt = new Date().toISOString()
@@ -33,9 +46,11 @@ async function readPage(window: BrowserWindow): Promise<PageSnapshot> {
     const footer = [...document.querySelectorAll('tfoot tr, .ant-table-summary tr')].map((row) => row.innerText).join('\\n')
     const status = document.querySelector('footer')?.innerText ?? ''
     const reminder = [...document.querySelectorAll('button')].map((button) => button.innerText).find((label) => label.includes('待归属')) ?? ''
-    const expandLabels = [...document.querySelectorAll('[data-expand-key]')].map((node) => node.getAttribute('aria-label') ?? '')
+    const expandNodes = [...document.querySelectorAll('[data-expand-key]')]
+    const expandLabels = expandNodes.map((node) => node.getAttribute('aria-label') ?? '')
+    const expandKeys = expandNodes.map((node) => node.getAttribute('data-expand-key') ?? '')
     const projectNames = [...document.querySelectorAll('[data-project-id]')].map((node) => node.innerText)
-    return { status, footer, reminder, expandLabels, projectNames, body: text }
+    return { status, footer, reminder, expandLabels, expandKeys, projectNames, body: text }
   })()`)
 }
 
@@ -64,6 +79,117 @@ async function choose(window: BrowserWindow, label: string, optionText: string):
     })()`)
     throw new Error(`未能选择${label}中的${optionText}：${String(picked)} ${JSON.stringify(hints)}`)
   }
+}
+
+async function clickExpand(window: BrowserWindow, label: string): Promise<void> {
+  const clicked = await window.webContents.executeJavaScript(`(() => {
+    const button = [...document.querySelectorAll('[data-expand-key]')].find((node) => node.getAttribute('aria-label') === '${label}')
+    if (!(button instanceof HTMLElement)) {
+      return false
+    }
+    button.click()
+    return true
+  })()`)
+  assert(clicked === true, `没有点到${label}`)
+}
+
+async function clickProject(window: BrowserWindow, projectId: string): Promise<void> {
+  const clicked = await window.webContents.executeJavaScript(`(() => {
+    const button = document.querySelector('[data-project-id="${projectId}"]')
+    if (!(button instanceof HTMLElement)) {
+      return false
+    }
+    button.click()
+    return true
+  })()`)
+  assert(clicked === true, `没有点到项目 ${projectId}`)
+}
+
+async function waitForKey(window: BrowserWindow, key: string): Promise<PageSnapshot> {
+  const deadline = Date.now() + 8000
+  let latest: PageSnapshot | null = null
+  while (Date.now() < deadline) {
+    latest = await readPage(window)
+    if (latest.expandKeys.includes(key)) {
+      return latest
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
+  throw new Error(`没有展开行 ${key}：${latest?.expandKeys.join(',') ?? ''}`)
+}
+
+async function waitForLabel(window: BrowserWindow, label: string): Promise<PageSnapshot> {
+  const deadline = Date.now() + 8000
+  let latest: PageSnapshot | null = null
+  while (Date.now() < deadline) {
+    latest = await readPage(window)
+    if (latest.expandLabels.includes(label)) {
+      return latest
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
+  throw new Error(`没有展开按钮 ${label}：${latest?.expandLabels.join(',') ?? ''}`)
+}
+
+async function waitForNarrow(window: BrowserWindow): Promise<NarrowSnapshot> {
+  const deadline = Date.now() + 8000
+  let latest: NarrowSnapshot | null = null
+  while (Date.now() < deadline) {
+    latest = await window.webContents.executeJavaScript(`(() => {
+      const hit = (name, node) => {
+        if (!(node instanceof HTMLElement)) {
+          return { name, ok: false }
+        }
+        node.scrollIntoView({ block: 'center', inline: 'nearest' })
+        const rect = node.getBoundingClientRect()
+        const x = Math.min(window.innerWidth - 1, Math.max(0, rect.left + rect.width / 2))
+        const y = Math.min(window.innerHeight - 1, Math.max(0, rect.top + rect.height / 2))
+        const target = document.elementFromPoint(x, y)
+        const inside = target === node || (target instanceof Node && node.contains(target))
+        const visible = rect.width > 8 && rect.height > 8 && rect.top >= -1 && rect.left >= -1 && rect.bottom <= window.innerHeight + 1 && rect.right <= window.innerWidth + 1
+        return { name, ok: inside && visible }
+      }
+      const exportButton = [...document.querySelectorAll('button')].find((node) => node.innerText.includes('导出当前范围')) ?? null
+      const aside = document.querySelector('aside')
+      const metrics = [...document.querySelectorAll('[aria-label="四项用量指标"] > div')]
+      return {
+        separator: document.querySelector('[aria-label="调整侧边栏宽度"]') !== null,
+        sidebarWidth: aside instanceof HTMLElement ? aside.getBoundingClientRect().width : -1,
+        metricsOverflow: metrics.some((node) => node.scrollWidth > node.clientWidth + 1),
+        controls: [
+          hit('全部', document.querySelector('[data-project-id="all"]')),
+          hit('样本项目', document.querySelector('[data-project-id="${sampleProjectId}"]')),
+          hit('工具筛选', document.querySelector('[data-ledger-filter="tool"]')),
+          hit('日期', document.querySelector('[aria-label="选择统计日期或范围"]')),
+          hit('导出', exportButton),
+          hit('展开', document.querySelector('[data-expand-key="project:${sampleProjectId}"]')),
+          hit('待归属', document.querySelector('[aria-label="管理 1 条待归属记录"]')),
+        ],
+      }
+    })()`)
+    if (latest !== null && latest.separator === false && latest.sidebarWidth <= 72 && latest.controls.every((item) => item.ok)) {
+      return latest
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
+  return latest ?? { separator: true, sidebarWidth: -1, metricsOverflow: true, controls: [] }
+}
+
+async function waitForSnapshot(
+  window: BrowserWindow,
+  ready: (page: PageSnapshot) => boolean,
+  message: string,
+): Promise<PageSnapshot> {
+  const deadline = Date.now() + 8000
+  let latest: PageSnapshot | null = null
+  while (Date.now() < deadline) {
+    latest = await readPage(window)
+    if (ready(latest)) {
+      return latest
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
+  throw new Error(`${message}：${latest?.footer ?? ''}`)
 }
 
 async function waitFor(window: BrowserWindow, includes: string): Promise<PageSnapshot> {
@@ -126,6 +252,55 @@ void app.whenReady().then(async () => {
     const restored = await waitFor(window, '219')
     assert(restored.footer.includes('219'), `恢复全部工具后总计不是 219：${restored.footer}`)
     assert(restored.expandLabels.length === 0, '恢复后出现了展开按钮')
+
+    ipcMain.removeHandler(reportChannels.query)
+    let placements = 0
+    registerReportIpc({
+      database() {
+        return ledger
+      },
+      tools() {
+        return productionAdapters.map((adapter) => adapter.descriptor)
+      },
+      place(event: StoredEvent) {
+        placements += 1
+        if (event.eventKey !== codexEvent.eventKey) {
+          return { projectId: null, projectName: null }
+        }
+        return { projectId: sampleProjectId, projectName: sampleProjectName }
+      },
+    })
+    await window.loadFile(path.resolve('out/renderer/index.html'))
+    const placed = await waitFor(window, sampleProjectName)
+    assert(placed.footer.includes('219'), `摆上项目后总计不是 219：${placed.footer}`)
+    assert(placed.reminder.includes('1'), `摆上项目后待归属不是 1：${placed.reminder}`)
+    assert(placed.expandLabels.includes(`展开${sampleProjectName}`), `没有项目展开按钮：${placed.expandLabels.join(',')}`)
+    const beforeExpand = placed.footer
+    const queriesBeforeExpand = placements
+    await clickExpand(window, `展开${sampleProjectName}`)
+    const expanded = await waitForKey(window, `tool:${sampleProjectId}:codex`)
+    assert(expanded.expandLabels.includes(`收起${sampleProjectName}`), `项目行没有展开：${expanded.expandLabels.join(',')}`)
+    assert(expanded.footer === beforeExpand, `展开改变了总计：${beforeExpand} -> ${expanded.footer}`)
+    assert(placements === queriesBeforeExpand, `展开触发了新的报表查询：${queriesBeforeExpand} -> ${placements}`)
+    await clickExpand(window, `收起${sampleProjectName}`)
+    const collapsed = await waitForLabel(window, `展开${sampleProjectName}`)
+    assert(!collapsed.expandKeys.includes(`tool:${sampleProjectId}:codex`), `收起后仍有工具行：${collapsed.expandKeys.join(',')}`)
+    assert(collapsed.footer === beforeExpand, `收起改变了总计：${collapsed.footer}`)
+    assert(placements === queriesBeforeExpand, `收起触发了新的报表查询：${placements}`)
+
+    window.setContentSize(960, 720)
+    const narrow = await waitForNarrow(window)
+    assert(narrow.separator === false, '窄窗口仍显示侧栏拖拽条')
+    assert(narrow.sidebarWidth <= 72, `窄窗口侧栏没有收起：${narrow.sidebarWidth}`)
+    assert(narrow.controls.every((item) => item.ok), `窄窗口控件不可操作：${JSON.stringify(narrow.controls)}`)
+    assert(narrow.metricsOverflow === false, '窄窗口的四项用量溢出了格子')
+    await clickProject(window, sampleProjectId)
+    const projectScope = await waitForSnapshot(
+      window,
+      (page) => page.footer.includes('当前项目总计') && page.footer.includes('110') && !page.footer.includes('219'),
+      '项目范围没有变成 110',
+    )
+    assert(projectScope.footer.includes('110'), `项目范围总计不是 110：${projectScope.footer}`)
     console.log('ui check ok')
     exitCode = 0
   } catch (error) {
