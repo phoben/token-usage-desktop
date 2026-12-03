@@ -3,7 +3,7 @@
   "name": "b9-claude-code",
   "title": "B9 Claude Code 后期对接",
   "description": "接入 Claude Code 适配器。没有真实样本时不标完成。",
-  "status": "in_progress",
+  "status": "completed",
   "dev_type": null,
   "scope": null,
   "package": null,
@@ -11,7 +11,7 @@
   "creator": "phoben",
   "assignee": "phoben",
   "createdAt": "2026-12-03",
-  "completedAt": null,
+  "completedAt": "2026-12-04",
   "branch": "main",
   "base_branch": "main",
   "worktree_path": null,
@@ -21,6 +21,6 @@
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "2026-12-04 复跑 parse.test.ts 3 通过，fault.test.ts 3 通过。故障隔离覆盖刷新、查询和 xlsx 回读：总量 47，明细只有 Claude Code 与 Codex。pnpm build 通过。类型检查曾因适配器描述可能为空失败，已补判断后通过。正式注册只有 Codex 与 Claude Code。实样仍阻塞，本任务不标完成。安装版留在 C1。",
+  "notes": "2026-12-04 脱敏样本对账通过。SHA-256 2328f83d6d7abb6e67cb887bc7c4653a4b7ed223775776401d8a3cc57097b80f。一笔账是未缓存输入 17084、缓存命中 0、缓存写入 0、输出 3、总量 17087。复扫新增 0，工作簿读回相同整数。非零缓存仍在 parse.test.ts。第三来源故障在 fault.test.ts。活动窗口刷新 pnpm test:refresh:claude 为 20/20，maxMs=5026。安装版留在 C1。",
   "meta": {}
 }

@@ -1,2 +1,4 @@
 {"file": "src/main/services/ingestion/sources/claude/parse.test.ts", "reason": "合成会话区分缓存、输入、输出，汇总行和重扫不重复记账"}
 {"file": "src/main/services/ingestion/sources/claude/fault.test.ts", "reason": "第三来源失败时 Codex 与 Claude Code 仍能刷新、查询和导出"}
+{"file": "src/main/services/ingestion/sources/claude/reconcile.test.ts", "reason": "脱敏实样入账、复扫、查询和导出读回同一组整数"}
+{"file": "src/main/claude-refresh-check.ts", "reason": "活动窗口当日视图 20 次采样，95% 在 60 秒内可见"}
