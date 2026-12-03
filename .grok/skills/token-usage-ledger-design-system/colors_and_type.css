@@ -1,0 +1,8 @@
+/* 用量账本原型提取；色值来自 token-usage-ledger.html，状态色不另造。 */
+:root{--bg:#07080a;--surface:#101111;--surface-warm:#161719;--fg:#f9f9f9;--fg-2:#cecece;--muted:#9c9c9d;--meta:#6a6b6c;--border:rgba(255,255,255,.06);--line:rgba(255,255,255,.08);--hover:rgba(255,255,255,.06);--accent:#ff6363;--accent-hover:#ff7777;--accent-active:#e85757;--info:hsl(202,100%,67%);--success:hsl(151,59%,59%);--warn:hsl(43,100%,60%);--danger:hsl(0,100%,69%);--font-ui:"Inter",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;--sidebar-width:224px}
+[data-theme="light"]{--bg:#f9f9f9;--surface:color-mix(in oklch,#f9f9f9 96%,#07080a);--surface-warm:color-mix(in oklch,#f9f9f9 90%,#07080a);--fg:color-mix(in oklch,#07080a 90%,#f9f9f9);--fg-2:color-mix(in oklch,#07080a 76%,#f9f9f9);--muted:color-mix(in oklch,#07080a 62%,#f9f9f9);--meta:color-mix(in oklch,#07080a 55%,#f9f9f9);--line:rgba(7,8,10,.12);--border:rgba(7,8,10,.10);--hover:rgba(7,8,10,.06)}
+
+/* 原型控件 6–8px、面板 10px、弹窗 12px；浮层阴影只用于提升层级。 */
+:root{--radius-control:8px;--radius-panel:10px;--radius-dialog:12px;--radius-small:6px;--shadow-popover:0 18px 48px rgba(0,0,0,.32);--shadow-dialog:0 22px 60px rgba(0,0,0,.3);--space-1:4px;--space-2:8px;--space-3:10px;--space-4:14px;--space-5:16px;--space-6:20px;--space-7:24px}
+:root{--border-soft:rgba(255,255,255,.04);--accent-on:#ffffff}
+[data-theme="light"]{--border-soft:rgba(7,8,10,.07);--info:color-mix(in oklch,hsl(202,100%,67%) 70%,#07080a);--success:color-mix(in oklch,hsl(151,59%,59%) 70%,#07080a);--warn:color-mix(in oklch,hsl(43,100%,60%) 70%,#07080a)}

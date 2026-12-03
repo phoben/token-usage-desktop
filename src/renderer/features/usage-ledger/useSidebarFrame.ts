@@ -1,0 +1,85 @@
+import { useState, useSyncExternalStore } from 'react'
+import {
+  clampExpandedWidth,
+  readExpandedSidebarWidth,
+  readSidebarCollapsed,
+  sidebarLayout,
+  writeExpandedSidebarWidth,
+  writeSidebarCollapsed,
+} from './sidebar-layout'
+
+const narrowQuery = `(max-width: ${sidebarLayout.narrowWindow - 1}px)`
+
+export type SidebarFrame = {
+  width: number
+  collapsed: boolean
+  narrowWindow: boolean
+  dragTo: (pointerX: number) => void
+  nudge: (delta: number) => void
+}
+
+export function useSidebarFrame(): SidebarFrame {
+  const narrowWindow = useMediaQuery(narrowQuery)
+  const [expandedWidth, setExpandedWidth] = useState(readExpandedSidebarWidth)
+  const [userCollapsed, setUserCollapsed] = useState(readSidebarCollapsed)
+  const collapsed = narrowWindow || userCollapsed
+
+  function dragTo(pointerX: number): void {
+    if (narrowWindow) {
+      return
+    }
+    if (pointerX < sidebarLayout.expandedMin) {
+      setUserCollapsed(true)
+      writeSidebarCollapsed(true)
+      return
+    }
+    const next = clampExpandedWidth(pointerX)
+    setUserCollapsed(false)
+    setExpandedWidth(next)
+    writeSidebarCollapsed(false)
+    writeExpandedSidebarWidth(next)
+  }
+
+  function nudge(delta: number): void {
+    if (narrowWindow) {
+      return
+    }
+    if (userCollapsed) {
+      if (delta > 0) {
+        setUserCollapsed(false)
+        writeSidebarCollapsed(false)
+      }
+      return
+    }
+    if (expandedWidth + delta < sidebarLayout.expandedMin) {
+      setUserCollapsed(true)
+      writeSidebarCollapsed(true)
+      return
+    }
+    const next = clampExpandedWidth(expandedWidth + delta)
+    setExpandedWidth(next)
+    writeExpandedSidebarWidth(next)
+  }
+
+  return {
+    width: collapsed ? sidebarLayout.collapsedWidth : expandedWidth,
+    collapsed,
+    narrowWindow,
+    dragTo,
+    nudge,
+  }
+}
+
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(subscribeMedia(query), () => window.matchMedia(query).matches, () => false)
+}
+
+function subscribeMedia(query: string): (onStoreChange: () => void) => () => void {
+  return (onStoreChange) => {
+    const media = window.matchMedia(query)
+    media.addEventListener('change', onStoreChange)
+    return () => {
+      media.removeEventListener('change', onStoreChange)
+    }
+  }
+}

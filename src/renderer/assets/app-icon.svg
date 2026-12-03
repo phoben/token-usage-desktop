@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Token Usage Desktop</title>
+  <desc id="desc">A cobalt app icon with a receipt and three rising usage bars.</desc>
+  <rect x="16" y="16" width="480" height="480" rx="120" fill="#2946DB"/>
+  <path fill="#F9FBFF" d="M152 96h208a40 40 0 0 1 40 40v241a12 12 0 0 1-19 10l-25-18-43 31a12 12 0 0 1-14 0l-43-31-43 31a12 12 0 0 1-14 0l-43-31-25 18a12 12 0 0 1-19-10V136a40 40 0 0 1 40-40Z"/>
+  <g fill="#2946DB">
+    <rect x="154" y="257" width="48" height="63" rx="10"/>
+    <rect x="232" y="211" width="48" height="109" rx="10"/>
+    <rect x="310" y="165" width="48" height="155" rx="10"/>
+  </g>
+</svg>

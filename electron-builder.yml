@@ -1,0 +1,22 @@
+appId: local.token-usage.desktop
+productName: Token Usage
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+  - "!**/*.map"
+asarUnpack:
+  - "**/*.node"
+extraResources:
+  - from: resources/icon.ico
+    to: icon.ico
+npmRebuild: false
+win:
+  icon: resources/icon.ico
+  target:
+    - nsis
+electronLanguages:
+  - zh-CN
+  - en-US

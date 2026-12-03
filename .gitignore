@@ -1,0 +1,15 @@
+node_modules/
+out/
+release/
+dist/
+.oil-ui/
+*.log
+*.local
+.env
+.env.*
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.DS_Store
+Thumbs.db

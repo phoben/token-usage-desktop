@@ -1,0 +1,33 @@
+{
+  "candidateId": "4c388e9d-e16c-44a3-b1eb-3a94bd20cf8e",
+  "projectId": "efe71f00-ea07-4365-9633-3e14bde3e0d0",
+  "runId": "7c9149b4-ae9b-4bec-b491-cb1446128956",
+  "conversationId": "0d7287bd-4dc0-4b02-865a-840e3284c0a4",
+  "provenance": {
+    "summary": "Detected from context/source-context.md, README.md, SKILL.md after a successful run.",
+    "detectedAt": 1796294144702
+  },
+  "sourceRefs": [
+    {
+      "kind": "file",
+      "value": "context/source-context.md",
+      "label": "context/source-context.md",
+      "size": 2087,
+      "copied": true
+    },
+    {
+      "kind": "file",
+      "value": "README.md",
+      "label": "README.md",
+      "size": 879,
+      "copied": true
+    },
+    {
+      "kind": "file",
+      "value": "SKILL.md",
+      "label": "SKILL.md",
+      "size": 871,
+      "copied": true
+    }
+  ]
+}
