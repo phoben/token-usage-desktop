@@ -43,7 +43,7 @@ export type LedgerPrototype = {
   closeSettings: () => void
   toggleStartup: () => void
   explainExport: () => void
-  todayTotal: (projectId: string) => number
+  todayTotal: (projectId: string) => number | null
 }
 
 export function useLedgerPrototype(): LedgerPrototype {
@@ -68,7 +68,7 @@ export function useLedgerPrototype(): LedgerPrototype {
     [hasSample, modelFilter, projectFilter, projects, toolFilter],
   )
   const pending = records.filter((record) => record.assignedTo === null)
-  const pendingTotal = pending.reduce((sum, record) => sum + record.input + record.output, 0)
+  const pendingTotal = pending.reduce((sum, record) => sum + (record.input ?? 0) + (record.output ?? 0), 0)
   const projectName = projectFilter === 'all' ? '全部项目' : (projects.find((project) => project.id === projectFilter)?.name ?? '全部项目')
   const dateText =
     dateSelection.key !== 'today' && hasSample ? `${dateSelection.label} · 仅含12月3日演示数据` : dateSelection.label
@@ -212,17 +212,17 @@ function moveProjectUsage(projects: ProjectRow[], chosen: readonly AssignmentRec
     return projects
   }
   for (const record of chosen) {
-    sourceTool.input -= record.input
-    sourceTool.output -= record.output
-    sourceTool.cache -= record.cache
+    sourceTool.input -= record.input ?? 0
+    sourceTool.output -= record.output ?? 0
+    sourceTool.cache -= record.cache ?? 0
     const existing = target.tools.find((tool) => tool.name === record.tool && tool.model === record.model)
     const destination = existing ?? { name: record.tool, model: record.model, input: 0, output: 0, cache: 0 }
     if (existing === undefined) {
       target.tools.push(destination)
     }
-    destination.input += record.input
-    destination.output += record.output
-    destination.cache += record.cache
+    destination.input += record.input ?? 0
+    destination.output += record.output ?? 0
+    destination.cache += record.cache ?? 0
   }
   if (sourceTool.input <= 0 && sourceTool.output <= 0 && sourceTool.cache <= 0) {
     source.tools = []

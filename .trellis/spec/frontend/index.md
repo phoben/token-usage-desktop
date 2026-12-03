@@ -40,7 +40,7 @@ Executable conventions for the frozen usage-ledger renderer. Product behavior st
 
 ## What this screen is
 
-`UsageLedgerScreen` is the frozen prototype. It reads `sample-data.ts` through `useLedgerPrototype`. It does not collect logs, open SQLite, or write an Excel file. Export, startup, and tray rows are interface state. Replacing that sample with a report query is a later blueprint item; do not start it from a visual change.
+`UsageLedgerScreen` reads one report query through `useLedgerReport`. It does not collect logs, open SQLite, or write an Excel file. Export, startup, and assignment confirmation stay on the page, and they do not yet change the ledger. `sample-data.ts` and `useLedgerPrototype` remain for the frozen builder tests. They do not feed this screen.
 
 ## Renderer shape
 
@@ -56,4 +56,4 @@ src/renderer/main.tsx
                  features/usage-ledger/UsageLedgerScreen
 ```
 
-`window.api` is optional at runtime. The Vite page can open in a browser, where window buttons only show a message. In Electron, preload exposes `api.window.minimize`, `toggleMaximize`, and `close`.
+`window.api` is optional at runtime. The Vite page can open in a browser, where window buttons only show a message and the ledger says it is not connected to the main process. In Electron, preload exposes `api.window.minimize`, `toggleMaximize`, `close`, and `api.report.query`.

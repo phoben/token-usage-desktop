@@ -17,6 +17,12 @@ There is no router, tab model, or auth context. The renderer shows `UsageLedgerS
 
 `useThemeMode()` throws if it is called outside the provider. The title-bar button cycles with `theme.cycle`.
 
+## Report ledger
+
+`useLedgerReport` holds the mounted screen. Filters, the date range, expanded keys, and dialog flags stay in the renderer. Totals come from `presentReport` over the `UsageReport` returned by `report.query`. The query has no expand argument. Confirming an assignment, toggling startup, or exporting shows a message and does not write the ledger.
+
+`useLedgerPrototype` still holds the old sample interaction for `build-ledger.ts` tests. The mounted screen does not call it.
+
 ## Prototype ledger
 
 `useLedgerPrototype` holds the frozen sample interaction in `useState`:

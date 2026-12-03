@@ -3,22 +3,33 @@ import type { ToolEntry, UsageTotals } from './types'
 export const emptyTotals = (): UsageTotals => ({ input: 0, output: 0, cache: 0, total: 0 })
 
 export function sumTools(tools: readonly ToolEntry[]): UsageTotals {
-  return tools.reduce<UsageTotals>((total, tool) => {
-    total.input += tool.input
-    total.output += tool.output
-    total.cache += tool.cache
-    total.total += tool.input + tool.output
-    return total
-  }, emptyTotals())
+  let input = 0
+  let output = 0
+  let cache = 0
+  let total = 0
+  for (const tool of tools) {
+    input += tool.input
+    output += tool.output
+    cache += tool.cache
+    total += tool.input + tool.output
+  }
+  return { input, output, cache, total }
 }
 
 export function addTotals(left: UsageTotals, right: UsageTotals): UsageTotals {
   return {
-    input: left.input + right.input,
-    output: left.output + right.output,
-    cache: left.cache + right.cache,
-    total: left.total + right.total,
+    input: addNumber(left.input, right.input),
+    output: addNumber(left.output, right.output),
+    cache: addNumber(left.cache, right.cache),
+    total: addNumber(left.total, right.total),
   }
+}
+
+function addNumber(left: number | null, right: number | null): number | null {
+  if (left === null || right === null) {
+    return null
+  }
+  return left + right
 }
 
 export function formatToken(value: number): string {

@@ -41,7 +41,7 @@ src/renderer/
 | Shell, providers, or theme | `src/renderer/app/` | No feature data and no sample rows. |
 | A second product screen | `src/renderer/features/<feature>/` | Extract a shared component only after that second feature uses it. |
 | IPC types | `src/shared/contracts/` | Renderer imports them through `@shared/*`. It does not import `src/preload` or `src/main`. |
-| Sample rows | `sample-data.ts` | The frozen prototype's only data source. A formal report query replaces this later; do not start that replacement from a visual edit. |
+| Sample rows | `sample-data.ts` | Used by the builder tests and `useLedgerPrototype`. The mounted screen reads `UsageReport` instead. |
 
 ## Names
 

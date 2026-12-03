@@ -1,0 +1,28 @@
+{
+  "id": "b4-report-page",
+  "name": "b4-report-page",
+  "title": "B4 报表接上单页",
+  "description": "单页改为读取同一报表查询，样例不再驱动正式界面。",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "phoben",
+  "assignee": "phoben",
+  "createdAt": "2026-12-03",
+  "completedAt": null,
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "workflow_node": "implement"
+  }
+}

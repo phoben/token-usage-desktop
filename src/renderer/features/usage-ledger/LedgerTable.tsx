@@ -20,7 +20,7 @@ export function LedgerTable({ ledger, scopeLabel, expandedKeys, onToggle }: Ledg
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
         <h2 className="m-0 text-base tracking-[-0.02em]">{ledger.ledgerTitle}</h2>
         <div className="flex flex-wrap items-center justify-end gap-2 text-[11px] text-[var(--muted)]">
-          <Tag className="m-0 border-0 bg-[color-mix(in_oklch,var(--info)_12%,transparent)] font-mono text-[10px] text-[var(--info)]">演示数据</Tag>
+          <Tag className="m-0 border-0 bg-[color-mix(in_oklch,var(--info)_12%,transparent)] font-mono text-[10px] text-[var(--info)]">本地账本</Tag>
           <span>{scopeLabel}</span>
         </div>
       </div>

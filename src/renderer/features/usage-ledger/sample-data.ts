@@ -43,6 +43,7 @@ export const sampleAssignments: readonly AssignmentRecord[] = [
     input: 7400,
     output: 1600,
     cache: 4200,
+    total: 9000,
     assignedTo: null,
   },
   {
@@ -53,6 +54,7 @@ export const sampleAssignments: readonly AssignmentRecord[] = [
     input: 5000,
     output: 1200,
     cache: 3000,
+    total: 6200,
     assignedTo: null,
   },
 ]

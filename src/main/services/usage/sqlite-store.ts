@@ -22,6 +22,21 @@ type UsageRow = {
   output_value: number | null
 }
 
+export function readStoredEvents(db: SqliteDatabase): StoredEvent[] {
+  const rows = db
+    .prepare(
+      `SELECT tool_id, source_id, event_key, occurred_at, model, revision,
+              uncached_input_state, uncached_input_value,
+              cache_read_state, cache_read_value,
+              cache_write_state, cache_write_value,
+              output_state, output_value
+       FROM usage_events
+       ORDER BY occurred_at, tool_id, source_id, event_key`,
+    )
+    .all()
+  return rows.map((row) => toEvent(row))
+}
+
 export function createSqliteEventStore(db: SqliteDatabase): EventStore {
   const read = db.prepare(
     `SELECT tool_id, source_id, event_key, occurred_at, model, revision,

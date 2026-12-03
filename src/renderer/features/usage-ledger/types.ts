@@ -1,8 +1,8 @@
 export type UsageTotals = {
-  input: number
-  output: number
-  cache: number
-  total: number
+  input: number | null
+  output: number | null
+  cache: number | null
+  total: number | null
 }
 
 export type ToolEntry = {
@@ -25,9 +25,10 @@ export type AssignmentRecord = {
   name: string
   tool: string
   model: string
-  input: number
-  output: number
-  cache: number
+  input: number | null
+  output: number | null
+  cache: number | null
+  total: number | null
   assignedTo: string | null
 }
 

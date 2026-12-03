@@ -155,9 +155,13 @@ function emptyMessage(hasRows: boolean, hasSample: boolean): string | null {
   return hasSample ? '当前筛选没有匹配的工作区记录。' : '当前日期尚无已采集的工作区记录。'
 }
 
-export function projectTodayTotal(projects: readonly ProjectRow[], projectId: string): number {
+export function projectTodayTotal(projects: readonly ProjectRow[], projectId: string): number | null {
   const source = projectId === 'all' ? projects : projects.filter((project) => project.id === projectId)
-  return source.map((project) => sumTools(project.tools)).reduce(addTotals, { input: 0, output: 0, cache: 0, total: 0 }).total
+  return source.map((project) => sumTools(project.tools)).reduce(addTotals, emptyNumericTotals()).total
+}
+
+function emptyNumericTotals(): UsageTotals {
+  return { input: 0, output: 0, cache: 0, total: 0 }
 }
 
 export type { UsageTotals }

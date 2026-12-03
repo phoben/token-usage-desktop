@@ -5,7 +5,9 @@ import { app, BrowserWindow, Menu } from 'electron'
 import type BetterSqlite3 from 'better-sqlite3'
 import './env-setup'
 import { openLedgerDatabase } from './db/open-database'
+import { registerReportIpc } from './ipc/report'
 import { registerWindowIpc } from './ipc/window'
+import { productionAdapters } from './services/ingestion/production-registry'
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url))
 const appUserModelId = 'local.token-usage.desktop'
@@ -67,6 +69,17 @@ void app.whenReady().then(() => {
 
   Menu.setApplicationMenu(null)
   registerWindowIpc()
+  registerReportIpc({
+    database() {
+      if (ledger === null) {
+        throw new Error('本地账本尚未打开')
+      }
+      return ledger
+    },
+    tools() {
+      return productionAdapters.map((adapter) => adapter.descriptor)
+    },
+  })
   createWindow()
 })
 

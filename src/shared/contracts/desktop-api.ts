@@ -1,7 +1,12 @@
+import type { ReportQuery, UsageReport } from './usage-report'
+
 export type DesktopApi = {
   window: {
     minimize: () => Promise<void>
     toggleMaximize: () => Promise<void>
     close: () => Promise<void>
+  }
+  report: {
+    query: (request: ReportQuery) => Promise<UsageReport>
   }
 }

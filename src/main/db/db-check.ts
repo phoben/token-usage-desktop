@@ -6,7 +6,8 @@ import Database from 'better-sqlite3'
 import { account } from '../services/usage/account'
 import { applyEvents } from '../services/usage/apply'
 import { codexEvent } from '../services/usage/examples'
-import { createSqliteEventStore } from '../services/usage/sqlite-store'
+import { buildUsageReport } from '../services/usage/report'
+import { createSqliteEventStore, readStoredEvents } from '../services/usage/sqlite-store'
 import { bundledMigrations } from './bundled-migrations'
 import { resolveDatabasePath } from './database-path'
 import { migrate } from './migrate'
@@ -104,6 +105,25 @@ function assertUsageReplay(filePath: string): void {
   assert.equal(booked.total.state, 'known')
   if (booked.total.state === 'known') {
     assert.equal(booked.total.value, 110)
+  }
+  const report = buildUsageReport(
+    readStoredEvents(db).map((event) => ({ event, projectId: null, projectName: null })),
+    {
+      projectId: null,
+      toolId: null,
+      model: null,
+      startDay: '2026-12-03',
+      endDay: '2026-12-03',
+      today: '2026-12-03',
+      timeZone: 'Asia/Shanghai',
+    },
+    [],
+  )
+  assert.equal(report.projectsInScope.length, 0)
+  assert.equal(report.unassignedEventCount, 1)
+  assert.equal(report.totals.total.state, 'known')
+  if (report.totals.total.state === 'known') {
+    assert.equal(report.totals.total.value, 110)
   }
   db.close()
 }

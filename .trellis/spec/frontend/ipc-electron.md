@@ -1,6 +1,6 @@
 # IPC and the Title Bar
 
-The renderer may call only the window bridge. It does not receive a general IPC client.
+The renderer may call the window bridge and `report.query`. It does not receive a general IPC client or a raw database handle.
 
 ## 1. Scope / Trigger
 
@@ -11,7 +11,7 @@ Apply this when a change:
 - Changes the custom title bar drag region
 - Touches `src/main/ipc/window.ts` or `src/preload/index.ts`
 
-Logging, SQLite, export, startup, and tray are not on this bridge.
+The renderer does not receive logging, raw SQLite, export, startup, or tray methods. `report.query` is the one ledger read.
 
 ## 2. Signatures
 
@@ -22,6 +22,9 @@ export type DesktopApi = {
     minimize: () => Promise<void>
     toggleMaximize: () => Promise<void>
     close: () => Promise<void>
+  }
+  report: {
+    query: (request: ReportQuery) => Promise<UsageReport>
   }
 }
 ```
@@ -35,9 +38,9 @@ export const windowChannels = {
 } as const
 ```
 
-Preload exposes that object as `window.api` through `contextBridge`. Each method is `ipcRenderer.invoke` with the matching channel and no arguments.
+Preload exposes that object as `window.api` through `contextBridge`. Each window method is `ipcRenderer.invoke` with the matching channel and no arguments. `report.query` sends one `ReportQuery` on `report:query`.
 
-The main process rejects any argument:
+The main process rejects any argument on the window channels:
 
 ```ts
 function assertNoPayload(args: readonly unknown[]): void {
@@ -92,7 +95,7 @@ The header has `ledger-titlebar`. The theme, settings, and window buttons sit in
 
 - **Good.** A title-bar button calls `readDesktopApi()` and then one of the three no-argument methods.
 - **Base.** The frozen title bar: theme cycle, settings, minimize, maximize, close. Theme and settings never call IPC.
-- **Bad.** A new `window.api.files.read` or `window.api.db.query` added so the screen can reach a log or the database.
+- **Bad.** A new `window.api.files.read` or `window.api.db.query` added so the screen can reach a log or the database. `report.query` is the ledger read. It is not a general query channel.
 
 ## 6. Tests Required
 

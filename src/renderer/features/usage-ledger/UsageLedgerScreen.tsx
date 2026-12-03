@@ -8,20 +8,15 @@ import { SettingsDialog } from './SettingsDialog'
 import { sidebarLayout } from './sidebar-layout'
 import { StatusBar } from './StatusBar'
 import { TitleBar } from './TitleBar'
-import { useLedgerPrototype } from './useLedgerPrototype'
+import { useLedgerReport } from './useLedgerReport'
 import { useSidebarFrame } from './useSidebarFrame'
 
 export function UsageLedgerScreen(): ReactElement {
-  const prototype = useLedgerPrototype()
+  const ledger = useLedgerReport()
   const sidebar = useSidebarFrame()
   const dragging = useRef(false)
   const [draggingUi, setDraggingUi] = useState(false)
-  const sidebarProjects = [
-    { id: 'all', name: '全部', today: prototype.todayTotal('all') },
-    ...prototype.projects
-      .filter((project) => project.id !== 'unassigned')
-      .map((project) => ({ id: project.id, name: project.name, today: prototype.todayTotal(project.id) })),
-  ]
+  const sidebarProjects = ledger.sidebarProjects
 
   function onResizePointerDown(event: ReactPointerEvent<HTMLDivElement>): void {
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -43,16 +38,16 @@ export function UsageLedgerScreen(): ReactElement {
 
   return (
     <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-[#07080a] text-[var(--fg)]">
-      <TitleBar onOpenSettings={prototype.openSettings} />
+      <TitleBar onOpenSettings={ledger.openSettings} />
       <div className="flex min-h-0 flex-1">
         <div className="h-full shrink-0" style={{ width: sidebar.width }}>
           <ProjectSidebar
             projects={sidebarProjects}
-            activeId={prototype.projectFilter}
-            pendingCount={prototype.pending.length}
+            activeId={ledger.projectFilter}
+            pendingCount={ledger.pending.length}
             collapsed={sidebar.collapsed}
-            onSelect={prototype.setProjectFilter}
-            onOpenAssignment={prototype.openAssignment}
+            onSelect={ledger.setProjectFilter}
+            onOpenAssignment={ledger.openAssignment}
           />
         </div>
         {sidebar.narrowWindow ? null : (
@@ -83,36 +78,41 @@ export function UsageLedgerScreen(): ReactElement {
             <h1 className="m-0 mb-1.5 text-[30px] leading-tight tracking-[-0.035em]">本机 Token 用量报表</h1>
             <p className="m-0 text-[13px] leading-relaxed text-[var(--muted)]">查看本机 AI 工具的 Token 用量，按项目、工作区、工具和模型逐层核对。</p>
             <ReportToolbar
-              dateLabel={prototype.dateLabel}
-              dateStart={prototype.dateStart}
-              dateEnd={prototype.dateEnd}
-              toolFilter={prototype.toolFilter}
-              modelFilter={prototype.modelFilter}
-              onDateRange={prototype.setDateRange}
-              onToolFilter={prototype.setToolFilter}
-              onModelFilter={prototype.setModelFilter}
-              onExport={prototype.explainExport}
+              dateLabel={ledger.dateLabel}
+              dateStart={ledger.dateStart}
+              dateEnd={ledger.dateEnd}
+              today={ledger.today}
+              toolFilter={ledger.toolFilter}
+              modelFilter={ledger.modelFilter}
+              toolOptions={ledger.toolOptions}
+              modelOptions={ledger.modelOptions}
+              toolIcon={ledger.toolIcon}
+              onDateRange={ledger.setDateRange}
+              onToolFilter={ledger.setToolFilter}
+              onModelFilter={ledger.setModelFilter}
+              onExport={ledger.explainExport}
             />
-            <MetricStrip totals={prototype.ledger.totals} />
-            <LedgerTable ledger={prototype.ledger} scopeLabel={prototype.scopeLabel} expandedKeys={prototype.expandedKeys} onToggle={prototype.toggleExpanded} />
+            <MetricStrip totals={ledger.ledger.totals} />
+            <LedgerTable ledger={ledger.ledger} scopeLabel={ledger.scopeLabel} expandedKeys={ledger.expandedKeys} onToggle={ledger.toggleExpanded} />
           </div>
           <AssignmentDialog
-            open={prototype.assignmentOpen}
-            records={prototype.pending}
-            total={prototype.pendingTotal}
-            selectedIds={prototype.selectedAssignmentIds}
-            target={prototype.assignmentTarget}
-            remember={prototype.rememberWorkspace}
-            onClose={prototype.closeAssignment}
-            onToggle={prototype.toggleAssignment}
-            onTarget={prototype.setAssignmentTarget}
-            onRemember={prototype.setRememberWorkspace}
-            onConfirm={prototype.confirmAssignment}
+            open={ledger.assignmentOpen}
+            records={ledger.pending}
+            projects={ledger.assignmentProjects}
+            total={ledger.pendingTotal}
+            selectedIds={ledger.selectedAssignmentIds}
+            target={ledger.assignmentTarget}
+            remember={ledger.rememberWorkspace}
+            onClose={ledger.closeAssignment}
+            onToggle={ledger.toggleAssignment}
+            onTarget={ledger.setAssignmentTarget}
+            onRemember={ledger.setRememberWorkspace}
+            onConfirm={ledger.confirmAssignment}
           />
-          <SettingsDialog open={prototype.settingsOpen} startupEnabled={prototype.startupEnabled} onClose={prototype.closeSettings} onToggleStartup={prototype.toggleStartup} />
+          <SettingsDialog open={ledger.settingsOpen} startupEnabled={ledger.startupEnabled} onClose={ledger.closeSettings} onToggleStartup={ledger.toggleStartup} />
         </main>
       </div>
-      <StatusBar />
+      <StatusBar detail={ledger.statusDetail} />
     </div>
   )
 }

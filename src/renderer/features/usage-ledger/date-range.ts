@@ -49,12 +49,43 @@ export function describeRange(start: Dayjs, end: Dayjs): Pick<DateSelection, 'ke
   }
 }
 
-export function presetRanges(): { label: string; value: [Dayjs, Dayjs] }[] {
+export function presetRanges(today: Dayjs = sampleDay): { label: string; value: [Dayjs, Dayjs] }[] {
+  const current = today.startOf('day')
   return [
-    { label: '今天', value: [sampleDay, sampleDay] },
-    { label: '昨天', value: [sampleDay.subtract(1, 'day'), sampleDay.subtract(1, 'day')] },
-    { label: '近 7 天', value: [sampleDay.subtract(6, 'day'), sampleDay] },
-    { label: '近 30 天', value: [sampleDay.subtract(29, 'day'), sampleDay] },
-    { label: '本月', value: [sampleDay.startOf('month'), sampleDay] },
+    { label: '今天', value: [current, current] },
+    { label: '昨天', value: [current.subtract(1, 'day'), current.subtract(1, 'day')] },
+    { label: '近 7 天', value: [current.subtract(6, 'day'), current] },
+    { label: '近 30 天', value: [current.subtract(29, 'day'), current] },
+    { label: '本月', value: [current.startOf('month'), current] },
   ]
+}
+
+export function describeLiveRange(start: Dayjs, end: Dayjs, today: Dayjs): Pick<DateSelection, 'key' | 'label'> {
+  const first = start.startOf('day')
+  const last = end.startOf('day')
+  const current = today.startOf('day')
+  if (first.isSame(current, 'day') && last.isSame(current, 'day')) {
+    return { key: 'today', label: `今天 · ${formatDay(current)}` }
+  }
+  const yesterday = current.subtract(1, 'day')
+  if (first.isSame(yesterday, 'day') && last.isSame(yesterday, 'day')) {
+    return { key: 'yesterday', label: `昨天 · ${formatDay(yesterday)}` }
+  }
+  if (first.isSame(current.subtract(6, 'day'), 'day') && last.isSame(current, 'day')) {
+    return { key: 'week', label: '近 7 天' }
+  }
+  if (first.isSame(current.subtract(29, 'day'), 'day') && last.isSame(current, 'day')) {
+    return { key: 'month', label: '近 30 天' }
+  }
+  if (first.isSame(current.startOf('month'), 'day') && last.isSame(current, 'day')) {
+    return { key: 'calendar-month', label: '本月' }
+  }
+  return {
+    key: 'custom',
+    label: first.isSame(last, 'day') ? formatDay(first) : `${formatDay(first)} — ${formatDay(last)}`,
+  }
+}
+
+function formatDay(value: Dayjs): string {
+  return `${value.month() + 1}月${value.date()}日`
 }

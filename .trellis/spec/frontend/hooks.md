@@ -26,10 +26,10 @@ Defined in `useSidebarFrame.ts`. It subscribes to the narrow-window media query 
 
 ## Query hooks
 
-`QueryClientProvider` is mounted. There is no `useQuery`, `useMutation`, query key, or IPC subscription hook. A future report hook belongs next to the feature that calls it, takes a typed contract from `@shared/contracts/`, and leaves sample cloning inside `useLedgerPrototype` until that replacement is the task.
+`QueryClientProvider` is mounted. The screen does not use `useQuery`. `useLedgerReport` calls `window.api.report.query` with the typed contract in `@shared/contracts/usage-report`. When that method is missing, the ledger stays empty and the status says the main process is not connected. It does not fall back to `sample-data.ts`.
 
 ## Don't
 
 - Do not create `src/renderer/hooks/` for these three hooks.
-- Do not copy an optimistic-update example into the ledger. Assignment updates the local sample arrays directly.
+- Do not copy an optimistic-update example into the ledger. Confirming an assignment does not change stored usage until the attribution item writes it.
 - Do not put `useApp()` in a hook that renders above `AntdApp`.

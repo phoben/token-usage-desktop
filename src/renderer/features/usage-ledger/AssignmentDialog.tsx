@@ -1,13 +1,13 @@
 import type { ReactElement } from 'react'
 import { Button, Checkbox, Modal, Select } from 'antd'
-import { assignableProjects } from './sample-data'
 import { TokenAmount } from './TokenAmount'
 import type { AssignmentRecord } from './types'
 
 type AssignmentDialogProps = {
   open: boolean
   records: readonly AssignmentRecord[]
-  total: number
+  projects: readonly { value: string; label: string }[]
+  total: number | null
   selectedIds: ReadonlySet<string>
   target: string | null
   remember: boolean
@@ -21,6 +21,7 @@ type AssignmentDialogProps = {
 export function AssignmentDialog({
   open,
   records,
+  projects,
   total,
   selectedIds,
   target,
@@ -50,7 +51,7 @@ export function AssignmentDialog({
           <strong className="text-[13px]">分配待归属用量</strong>
           <span className="text-[11px] text-[var(--muted)]">仅修改选中记录；整体总量不变</span>
         </div>
-        {records.length === 0 ? <p className="text-xs text-[var(--muted)]">演示记录均已归属。</p> : null}
+        {records.length === 0 ? <p className="text-xs text-[var(--muted)]">当前没有待归属记录。</p> : null}
         {records.map((record) => (
           <label key={record.id} className="flex items-center gap-3 border-t border-[var(--line)] py-2.5 text-xs">
             <Checkbox
@@ -66,7 +67,7 @@ export function AssignmentDialog({
               </small>
             </span>
             <span className="shrink-0">
-              <TokenAmount value={record.input + record.output} /> Token
+              <TokenAmount value={record.total} /> Token
             </span>
           </label>
         ))}
@@ -76,7 +77,7 @@ export function AssignmentDialog({
             className="min-w-[180px]"
             placeholder="选择目标项目"
             value={target}
-            options={assignableProjects.map((project) => ({ value: project.value, label: project.label }))}
+            options={projects.map((project) => ({ value: project.value, label: project.label }))}
             onChange={(value: string) => {
               onTarget(value)
             }}
