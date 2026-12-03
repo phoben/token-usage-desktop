@@ -22,8 +22,10 @@ the rest conversationally.
 ## Status (update the checkboxes as you complete each item)
 
 - [ ] Fill backend guidelines
-- [ ] Fill frontend guidelines
-- [ ] Add code examples
+- [x] Fill frontend guidelines
+- [x] Add code examples
+
+A4 archived this task after freezing the usage ledger. Frontend guidelines in `.trellis/spec/frontend/` now describe that screen. Backend guidelines were not part of A4 and are still the template.
 
 ---
 

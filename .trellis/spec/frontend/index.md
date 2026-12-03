@@ -1,118 +1,59 @@
-# Electron + React Frontend Development Guidelines
+# Frontend Guidelines
 
-> Universal frontend development guidelines for Electron applications with React + Vite + TypeScript.
+Executable conventions for the frozen usage-ledger renderer. Product behavior stays in `docs/PRD.md`. Placement stays in `docs/project-structure.md`. These files describe the code under `src/renderer/` as frozen by blueprint item A2.
 
 ## Tech Stack
 
-- **Framework**: Electron + React 18.3
-- **Build Tool**: Vite
-- **Language**: TypeScript (strict mode)
-- **UI**: Ant Design 6 for controls and theme; Tailwind CSS 4 for layout. See [ui-libraries.md](./ui-libraries.md)
-- **State**: TanStack Query, inside the UI providers
-
----
+- Electron window, React 18.3, Vite renderer root `src/renderer`
+- TypeScript strict mode, including `verbatimModuleSyntax` and `noUncheckedIndexedAccess`
+- Ant Design 6.7 for controls and theme; Tailwind CSS 4 for layout
+- One screen: `src/renderer/features/usage-ledger/`
+- TanStack Query client is mounted in `src/renderer/app/App.tsx`. No `useQuery` or `useMutation` exists yet
 
 ## Documentation Files
 
-| File                                                                           | Description                                     | Priority      |
-| ------------------------------------------------------------------------------ | ----------------------------------------------- | ------------- |
-| [ipc-electron.md](./ipc-electron.md)                                           | IPC patterns, context isolation, title bar      | **Must Read** |
-| [electron-browser-api-restrictions.md](./electron-browser-api-restrictions.md) | Browser APIs that don't work in Electron        | **Must Read** |
-| [react-pitfalls.md](./react-pitfalls.md)                                       | Critical React patterns and common mistakes     | **Must Read** |
-| [ui-libraries.md](./ui-libraries.md)                                           | Ant Design, Tailwind, providers, and theme      | **Must Read** |
-| [state-management.md](./state-management.md)                                   | Auth context, layout, navigation patterns       | Reference     |
-| [components.md](./components.md)                                               | Semantic HTML, empty states, scrollbar patterns | Reference     |
-| [hooks.md](./hooks.md)                                                         | Query and mutation hook patterns                | Reference     |
-| [type-safety.md](./type-safety.md)                                             | Types, import paths, module constants           | Reference     |
-| [directory-structure.md](./directory-structure.md)                             | Project structure conventions                   | Reference     |
-| [css-design.md](./css-design.md)                                               | CSS organization and design tokens              | Reference     |
-| [quality.md](./quality.md)                                                     | Code quality and performance standards          | Reference     |
+| File | What it freezes | Priority |
+| --- | --- | --- |
+| [ui-libraries.md](./ui-libraries.md) | Providers, Ant Design, Tailwind, theme | Must read |
+| [directory-structure.md](./directory-structure.md) | Where a new renderer file goes | Must read |
+| [components.md](./components.md) | Ledger table, dialogs, missing amounts, scroll | Must read |
+| [state-management.md](./state-management.md) | Theme, prototype state, local preferences | Must read |
+| [hooks.md](./hooks.md) | The three hooks that exist | Must read |
+| [ipc-electron.md](./ipc-electron.md) | `window.api` window controls and the title bar | Must read |
+| [electron-browser-api-restrictions.md](./electron-browser-api-restrictions.md) | Dialogs and clipboard actually used | Must read |
+| [css-design.md](./css-design.md) | `index.css`, content theme, drag region | Reference |
+| [type-safety.md](./type-safety.md) | Imports, aliases, assertions | Reference |
+| [react-pitfalls.md](./react-pitfalls.md) | Patterns already in this screen | Reference |
+| [quality.md](./quality.md) | `typecheck` and `lint` | Reference |
 
----
+## Core Rules
 
-## Quick Navigation by Task
+| Rule | Where |
+| --- | --- |
+| Ant Design owns controls. Tailwind owns layout. | [ui-libraries.md](./ui-libraries.md) |
+| Feature code stays in `features/usage-ledger/` until a second feature needs it | [directory-structure.md](./directory-structure.md) |
+| A missing amount is `null` and renders `—`. It is not `0`. | [components.md](./components.md) |
+| The ledger view is built in `build-ledger.ts`, not in JSX. | [state-management.md](./state-management.md) |
+| Renderer code does not import `electron`, `fs`, or SQLite | [ipc-electron.md](./ipc-electron.md) |
+| Feedback goes through `App.useApp()`, never `alert`, `confirm`, or `prompt` | [electron-browser-api-restrictions.md](./electron-browser-api-restrictions.md) |
+| `import type` for types. No non-null assertion. | [type-safety.md](./type-safety.md) |
 
-### Before Starting Development
+## What this screen is
 
-| Task                         | Document                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------ |
-| Understand IPC patterns      | [ipc-electron.md](./ipc-electron.md)                                           |
-| Know browser API limitations | [electron-browser-api-restrictions.md](./electron-browser-api-restrictions.md) |
-| Avoid common React mistakes  | [react-pitfalls.md](./react-pitfalls.md)                                       |
-| Choose a control or style    | [ui-libraries.md](./ui-libraries.md)                                               |
+`UsageLedgerScreen` is the frozen prototype. It reads `sample-data.ts` through `useLedgerPrototype`. It does not collect logs, open SQLite, or write an Excel file. Export, startup, and tray rows are interface state. Replacing that sample with a report query is a later blueprint item; do not start it from a visual change.
 
-### During Development
+## Renderer shape
 
-| Task                     | Document                                     |
-| ------------------------ | -------------------------------------------- |
-| Create custom hooks      | [hooks.md](./hooks.md)                       |
-| Manage application state | [state-management.md](./state-management.md) |
-| Build UI components      | [ui-libraries.md](./ui-libraries.md), [components.md](./components.md) |
-| Ensure type safety       | [type-safety.md](./type-safety.md)           |
-
-### Before Committing
-
-| Task                    | Document                         |
-| ----------------------- | -------------------------------- |
-| Check code quality      | [quality.md](./quality.md)       |
-| Verify CSS organization | [ui-libraries.md](./ui-libraries.md), [css-design.md](./css-design.md) |
-
----
-
-## Core Rules Summary
-
-| Rule                                                         | Reference                                                                      |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| **Native APIs require IPC**                                  | [ipc-electron.md](./ipc-electron.md)                                           |
-| **NEVER use prompt/alert/confirm**                           | [electron-browser-api-restrictions.md](./electron-browser-api-restrictions.md) |
-| **Wrap functions with `() =>`** when storing in useState     | [react-pitfalls.md](./react-pitfalls.md)                                       |
-| **Use `useMemo`** for objects/Date passed to hooks           | [react-pitfalls.md](./react-pitfalls.md)                                       |
-| **Distinguish initial load vs refetch**                      | [react-pitfalls.md](./react-pitfalls.md)                                       |
-| **No non-null assertions `!`**                               | [quality.md](./quality.md)                                                     |
-| **Use `scrollbar-gutter: stable`** for scrollable containers | [components.md](./components.md)                                               |
-| **Ant Design for controls, Tailwind for layout**             | [ui-libraries.md](./ui-libraries.md)                                               |
-
----
-
-## Architecture Overview
-
-```
-+----------------------------------------------------------+
-|                    Main Process                           |
-|  +--------------+  +--------------+  +-----------------+  |
-|  |   IPC        |  |   Native     |  |   Database      |  |
-|  |   Handlers   |  |   APIs       |  |   (SQLite)      |  |
-|  +------+-------+  +--------------+  +-----------------+  |
-+---------|-------------------------------------------------+
-          | ipcMain.handle / ipcRenderer.invoke
-          |
-+---------|-------------------------------------------------+
-|         |              Preload Script                     |
-|  +------+-------+                                         |
-|  | contextBridge.exposeInMainWorld('api', {...})         |
-|  +------+-------+                                         |
-+---------|-------------------------------------------------+
-          | window.api
-          |
-+---------|-------------------------------------------------+
-|         v              Renderer Process                   |
-|  +--------------+  +--------------+  +-----------------+  |
-|  |   React      |  |   Context    |  |   Components    |  |
-|  |   App        |  |   Providers  |  |   & Hooks       |  |
-|  +--------------+  +--------------+  +-----------------+  |
-+----------------------------------------------------------+
+```text
+src/renderer/main.tsx
+  -> styles/index.css
+  -> app/App.tsx
+       StyleProvider layer
+         ThemeModeProvider
+           ConfigProvider theme={createLedgerTheme}
+             AntdApp
+               QueryClientProvider
+                 features/usage-ledger/UsageLedgerScreen
 ```
 
----
-
-## Getting Started
-
-1. **Read the Must-Read documents** - Especially IPC patterns and browser API restrictions
-2. **Set up your project structure** - Follow [directory-structure.md](./directory-structure.md)
-3. **Configure TypeScript paths** - See [type-safety.md](./type-safety.md)
-4. **Implement IPC layer** - Use patterns from [ipc-electron.md](./ipc-electron.md)
-5. **Build components** - Follow [ui-libraries.md](./ui-libraries.md), [components.md](./components.md), and [react-pitfalls.md](./react-pitfalls.md)
-
----
-
-**Language**: All documentation is written in **English**.
+`window.api` is optional at runtime. The Vite page can open in a browser, where window buttons only show a message. In Electron, preload exposes `api.window.minimize`, `toggleMaximize`, and `close`.

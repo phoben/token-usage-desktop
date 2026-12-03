@@ -3,7 +3,7 @@
   "name": "00-bootstrap-guidelines",
   "title": "Bootstrap Guidelines",
   "description": "Fill in project development guidelines for AI agents",
-  "status": "in_progress",
+  "status": "completed",
   "dev_type": "docs",
   "scope": null,
   "package": null,
@@ -11,7 +11,7 @@
   "creator": "phoben",
   "assignee": "phoben",
   "createdAt": "2026-12-03",
-  "completedAt": null,
+  "completedAt": "2026-12-03",
   "branch": null,
   "base_branch": null,
   "worktree_path": null,
@@ -24,6 +24,6 @@
     ".trellis/spec/backend/",
     ".trellis/spec/frontend/"
   ],
-  "notes": "First-time setup task created by trellis init (fullstack project)",
+  "notes": "Archived by blueprint A4. Frontend spec was filled from the frozen ledger. Backend spec was out of scope.",
   "meta": {}
 }
