@@ -116,10 +116,7 @@ void app.whenReady().then(async () => {
         return ledger
       },
       tools() {
-        return [
-          ...productionAdapters.map((adapter) => adapter.descriptor),
-          { toolId: 'claude-code', displayName: 'Claude Code', iconKey: 'claude', platforms: ['win32'] },
-        ]
+        return productionAdapters.map((adapter) => adapter.descriptor)
       },
       chooseExportFile() {
         exportIndex += 1

@@ -80,10 +80,10 @@ test('startup ingestion writes today before history', async () => {
   }
 })
 
-test('production registry ships Codex and not the fixture tool', () => {
+test('production registry ships Codex and Claude Code, not the fixture tool', () => {
   assert.deepEqual(
     productionAdapters.map((adapter) => adapter.descriptor.toolId),
-    ['codex'],
+    ['codex', 'claude-code'],
   )
 })
 
