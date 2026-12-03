@@ -14,6 +14,7 @@ import { createSqliteEventStore } from './services/usage/sqlite-store'
 const mainDir = path.dirname(fileURLToPath(import.meta.url))
 const appUserModelId = 'local.token-usage.desktop'
 let ledger: BetterSqlite3.Database | null = null
+let ingestion: { stop(): void } | null = null
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(appUserModelId)
@@ -83,10 +84,12 @@ void app.whenReady().then(() => {
     },
   })
   createWindow()
-  startIngestion(productionAdapters, createSqliteEventStore(ledger))
+  ingestion = startIngestion(productionAdapters, createSqliteEventStore(ledger))
 })
 
 app.on('will-quit', () => {
+  ingestion?.stop()
+  ingestion = null
   ledger?.close()
   ledger = null
 })

@@ -65,15 +65,19 @@ test('startup ingestion writes today before history', async () => {
     },
   }
   const store = createMemoryEventStore()
-  startIngestion([adapter], store)
-  assert.deepEqual(store.events().map((event) => event.eventKey), ['companion-1'])
-  await new Promise<void>((resolve) => {
-    setImmediate(resolve)
-  })
-  assert.deepEqual(
-    store.events().map((event) => event.eventKey).sort(),
-    ['companion-1', 'companion-history'],
-  )
+  const running = startIngestion([adapter], store, { intervalMs: 60_000 })
+  try {
+    assert.deepEqual(store.events().map((event) => event.eventKey), ['companion-1'])
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve)
+    })
+    assert.deepEqual(
+      store.events().map((event) => event.eventKey).sort(),
+      ['companion-1', 'companion-history'],
+    )
+  } finally {
+    running.stop()
+  }
 })
 
 test('production registry ships Codex and not the fixture tool', () => {

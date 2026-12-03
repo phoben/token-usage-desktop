@@ -21,7 +21,7 @@
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "2026-12-03 补验运行中刷新：新建 20、追加 20，失败 0，阈值 60000 毫秒。休眠和跨午夜仍归 B7。",
   "meta": {
     "workflow_node": "implement"
   }

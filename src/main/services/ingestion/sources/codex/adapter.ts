@@ -25,6 +25,7 @@ export function createCodexAdapter(codexHome: string): SourceAdapter {
   return {
     descriptor: codexDescriptor,
     discover() {
+      cached = null
       const found = load()
       if (found.status === 'missing') {
         return [discovery('not-found', null, '没有找到 Codex 会话目录')]
