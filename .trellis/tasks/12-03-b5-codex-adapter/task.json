@@ -1,0 +1,28 @@
+{
+  "id": "b5-codex-adapter",
+  "name": "b5-codex-adapter",
+  "title": "B5 Codex 首期对接",
+  "description": "接入本机 Codex 会话，并用脱敏样本和独立合计验收两种记录形状。",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "phoben",
+  "assignee": "phoben",
+  "createdAt": "2026-12-03",
+  "completedAt": "2026-12-03",
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "workflow_node": "implement"
+  }
+}

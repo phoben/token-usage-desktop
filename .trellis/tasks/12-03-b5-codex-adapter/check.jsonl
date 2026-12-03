@@ -1,0 +1,2 @@
+{"file": "tests/fixtures/codex/two-shapes.jsonl", "reason": "两种形状和相同用量的两笔事件"}
+{"file": "tests/fixtures/codex/legacy-only.jsonl", "reason": "旧格式相同用量不能并成一笔"}

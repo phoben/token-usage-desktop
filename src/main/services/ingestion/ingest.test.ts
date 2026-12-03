@@ -14,7 +14,7 @@ function knownValue(metric: Metric): number {
   }
   return metric.value
 }
-import { createRegistry, ingest } from './ingest'
+import { createRegistry, ingest, startIngestion } from './ingest'
 import { productionAdapters } from './production-registry'
 import { fixtureToolAdapter } from './sources/fixture-tool/adapter'
 import type { SourceAdapter } from './types'
@@ -49,10 +49,37 @@ const companionAdapter: SourceAdapter = {
   },
 }
 
-test('production registry does not ship the fixture tool', () => {
+test('startup ingestion writes today before history', async () => {
+  const adapter: SourceAdapter = {
+    descriptor: companionAdapter.descriptor,
+    discover: companionAdapter.discover,
+    readBatch(_sourceId, cursor) {
+      if (cursor === null) {
+        return { events: [companionEvent], cursor: 'history', done: false }
+      }
+      return {
+        events: [{ ...companionEvent, eventKey: 'companion-history', occurredAt: '2026-12-02T04:00:00.000Z' }],
+        cursor: null,
+        done: true,
+      }
+    },
+  }
+  const store = createMemoryEventStore()
+  startIngestion([adapter], store)
+  assert.deepEqual(store.events().map((event) => event.eventKey), ['companion-1'])
+  await new Promise<void>((resolve) => {
+    setImmediate(resolve)
+  })
+  assert.deepEqual(
+    store.events().map((event) => event.eventKey).sort(),
+    ['companion-1', 'companion-history'],
+  )
+})
+
+test('production registry ships Codex and not the fixture tool', () => {
   assert.deepEqual(
     productionAdapters.map((adapter) => adapter.descriptor.toolId),
-    [],
+    ['codex'],
   )
 })
 

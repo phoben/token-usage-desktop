@@ -23,6 +23,38 @@ export function createRegistry(adapters: readonly SourceAdapter[]): readonly Sou
   return [...adapters]
 }
 
+export function startIngestion(adapters: readonly SourceAdapter[], store: EventStore): void {
+  for (const adapter of adapters) {
+    let discoveries: readonly Discovery[]
+    try {
+      discoveries = adapter.discover()
+    } catch {
+      continue
+    }
+    for (const discovery of discoveries) {
+      if (discovery.readability !== 'readable') {
+        continue
+      }
+      try {
+        const today = adapter.readBatch(discovery.sourceId, null)
+        applyEvents(store, today.events)
+        if (!today.done) {
+          const cursor = today.cursor
+          setImmediate(() => {
+            try {
+              applyEvents(store, adapter.readBatch(discovery.sourceId, cursor).events)
+            } catch {
+              // 历史回填失败时不把路径或原文写进日志。
+            }
+          })
+        }
+      } catch {
+        // 今日读取失败时保留已打开的窗口，不写出路径。
+      }
+    }
+  }
+}
+
 export function ingest(adapters: readonly SourceAdapter[], store: EventStore): readonly IngestSourceResult[] {
   const results: IngestSourceResult[] = []
   for (const adapter of adapters) {

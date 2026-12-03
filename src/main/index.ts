@@ -7,7 +7,9 @@ import './env-setup'
 import { openLedgerDatabase } from './db/open-database'
 import { registerReportIpc } from './ipc/report'
 import { registerWindowIpc } from './ipc/window'
+import { startIngestion } from './services/ingestion/ingest'
 import { productionAdapters } from './services/ingestion/production-registry'
+import { createSqliteEventStore } from './services/usage/sqlite-store'
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url))
 const appUserModelId = 'local.token-usage.desktop'
@@ -81,6 +83,7 @@ void app.whenReady().then(() => {
     },
   })
   createWindow()
+  startIngestion(productionAdapters, createSqliteEventStore(ledger))
 })
 
 app.on('will-quit', () => {

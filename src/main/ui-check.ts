@@ -241,7 +241,7 @@ void app.whenReady().then(async () => {
     assert(all.expandLabels.length === 0, `没有项目行时不该有展开按钮：${all.expandLabels.join(',')}`)
     assert(all.status.includes('已连接本地账本'), `状态不是已连接：${all.status}`)
 
-    await choose(window, 'tool', 'codex')
+    await choose(window, 'tool', 'Codex')
     const filtered = await waitFor(window, '110')
     assert(filtered.footer.includes('110'), `筛选 Codex 后总计不是 110：${filtered.footer}`)
     assert(!filtered.footer.includes('219'), `筛选后的页脚仍是全部总计：${filtered.footer}`)
