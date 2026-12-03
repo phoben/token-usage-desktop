@@ -184,19 +184,7 @@ tests/
 
 ### Running Tests
 
-```bash
-# Run all tests
-npm test
-
-# Run specific test file
-npm test -- tests/unit/services/project/procedures/create.test.ts
-
-# Run with coverage
-npm run test:coverage
-
-# Watch mode
-npm test -- --watch
-```
+The repository command is `pnpm test`. It runs `tsx --test` on the co-located Node test `src/renderer/features/usage-ledger/build-ledger.test.ts`. There is no `test:coverage` script, no Vitest setup, and no `tests/` tree yet. Do not copy the template below as the current entry. End-to-end and installer checks are not part of this command.
 
 ### Test File Template
 

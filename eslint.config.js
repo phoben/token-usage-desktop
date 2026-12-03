@@ -12,6 +12,7 @@ export default tseslint.config(
       '.cursor/**',
       '.grok/**',
       '.agents/**',
+      '.codex/**',
       'scripts/**',
     ],
   },

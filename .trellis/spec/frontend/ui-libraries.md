@@ -1,110 +1,107 @@
 # UI Libraries
 
-Executable contract for the renderer UI stack. Product behavior stays in `docs/PRD.md`. File placement stays in `docs/project-structure.md`. This file wins over the template notes in `css-design.md` and `directory-structure.md` when they disagree about paths, Tailwind setup, or a second component kit.
+Executable contract for the frozen renderer. Product behavior stays in `docs/PRD.md`. File placement stays in `docs/project-structure.md`.
 
 ## 1. Scope / Trigger
 
-Apply this contract when a change:
+Apply this when a change:
 
 - Adds or restyles a renderer screen
-- Chooses a control, icon set, date library, or theme token
-- Changes `src/renderer/app/App.tsx` or `src/renderer/styles/index.css`
+- Chooses a control, icon, date value, or theme token
+- Edits `src/renderer/app/App.tsx`, `src/renderer/app/theme.ts`, or `src/renderer/styles/index.css`
 - Bumps `react`, `react-dom`, `antd`, `@ant-design/cssinjs`, `tailwindcss`, or `@tailwindcss/vite`
 
 ## 2. Signatures
 
-Pinned versions in the root `package.json`. Do not float these to "latest".
+Pinned versions in the root `package.json`. Do not float these to latest.
 
 | Package | Version | Role |
 | --- | --- | --- |
 | `react`, `react-dom` | `18.3.1` | Renderer runtime. Stay on React 18. |
 | `@types/react` | `18.3.32` | Matches React 18. |
 | `@types/react-dom` | `18.3.7` | Matches React 18. |
-| `antd` | `6.7.2` | Interactive components and theme. Peer range accepts React 18. |
+| `antd` | `6.7.2` | Controls and theme. |
 | `@ant-design/cssinjs` | `2.1.2` | Direct dependency. `StyleProvider` is imported from here. |
-| `tailwindcss`, `@tailwindcss/vite` | `4.3.5` | Layout utilities. Vite plugin, not a `tailwind.config.js`. |
-| `@tanstack/react-query` | `5.108.4` | Server-state client. Wrapped inside the UI providers. |
+| `tailwindcss`, `@tailwindcss/vite` | `4.3.5` | Layout utilities. There is no `tailwind.config.js`. |
+| `@tanstack/react-query` | `5.108.4` | Client is mounted. No query hook calls it yet. |
 
-Root provider tree in `src/renderer/app/App.tsx`:
+Root in `src/renderer/app/App.tsx`:
 
 ```tsx
 <StyleProvider layer>
-  <ConfigProvider>
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  </ConfigProvider>
+  <ThemeModeProvider>
+    <ConfigProvider theme={createLedgerTheme(resolved)}>
+      <AntdApp>
+        <QueryClientProvider client={queryClient}>
+          <UsageLedgerScreen />
+        </QueryClientProvider>
+      </AntdApp>
+    </ConfigProvider>
+  </ThemeModeProvider>
 </StyleProvider>
 ```
 
-`StyleProvider` comes from `@ant-design/cssinjs`. `ConfigProvider` comes from `antd`. `layer` is the boolean prop that emits Ant Design styles into `@layer antd`.
+`resolved` is `'light' | 'dark'` from `useThemeMode`. `createLedgerTheme` lives in `src/renderer/app/theme.ts`. `ThemedShell` also sets `document.documentElement.dataset.contentTheme`.
 
 CSS entry, imported once from `src/renderer/main.tsx`:
 
 ```css
-/* src/renderer/styles/index.css */
 @layer theme, base, antd, components, utilities;
 
 @import "tailwindcss";
 ```
 
-`vite.renderer.config.ts` registers `@tailwindcss/vite` next to `@vitejs/plugin-react`. There is no `tailwind.config.js`.
+`vite.renderer.config.ts` registers `@tailwindcss/vite` beside `@vitejs/plugin-react`.
 
 ## 3. Contracts
 
-**Who owns which style**
-
-| Concern | Owner | Do |
+| Concern | Owner | Frozen usage |
 | --- | --- | --- |
-| Buttons, inputs, select, table, date range, tag, progress, modal, message | Ant Design | Use the component. Theme it with `ConfigProvider` `theme`. |
-| Page layout, spacing, alignment, overflow, sizing | Tailwind utilities | Classes such as `flex`, `gap-4`, `h-screen`, `min-w-0`, `px-6`. |
-| Feature screens | `src/renderer/features/<feature>/` | Keep the component, its query hook, and private state together. |
-| Cross-feature chrome | `src/renderer/app/` or `src/renderer/components/` | Extract only after a second feature uses it. |
+| Table, date range, select, tag, modal, button, checkbox, switch, tooltip | Ant Design | `LedgerTable`, `ReportToolbar`, `AssignmentDialog`, `SettingsDialog`, `ProjectSidebar` |
+| Page layout, spacing, overflow, responsive width | Tailwind utilities | Classes on the screen shell, toolbar, and sidebar |
+| Theme tokens for Ant Design | `createLedgerTheme` | `theme.defaultAlgorithm` or `theme.darkAlgorithm`, plus component tokens for Button, Table, Modal, Select |
+| Content colors outside Ant Design | CSS variables in `styles/index.css` | `var(--fg)`, `var(--surface)`, `var(--line)`, and the chrome variables |
+| Icons drawn by this app | `features/usage-ledger/icons.tsx` and `src/renderer/assets/*.svg` | Stroke icons and tool glyphs. `@ant-design/icons` is not a dependency. |
+| Dates | `dayjs` | `date-range.ts` and `ReportToolbar.tsx` import `dayjs` directly. It is not listed in `package.json`; it currently resolves because `antd` depends on it. |
 
-PRD interaction set, until a reviewed prototype replaces it: `Table` with expandable rows and a fixed header, `DatePicker.RangePicker`, `Select`, `Tag`, `Progress`, `Modal`. Do not build a replacement table or date control.
+`StyleProvider` `layer` emits Ant Design styles into `@layer antd`.
 
-**Theme.** Component color, radius, and font are Ant Design theme tokens on `ConfigProvider`. Do not add the template HSL palette in `css-design.md` as a second source of color.
+Feedback uses `App.useApp()` from inside `AntdApp`: `message.success`, `message.warning`, `message.info`, `modal.confirm`, and `modal.info`.
 
-**Locale.** Product copy language is not locked. Do not add `ConfigProvider` `locale`, or a second i18n library, until that choice is confirmed.
+Project names, model names, and tool names are React text. Nothing in the renderer uses `dangerouslySetInnerHTML`.
 
-**Dates and icons.** `DatePicker` values are `dayjs` values; `dayjs` is already pulled in by `antd`. Icons come from `@ant-design/icons`. Do not add `moment`, `date-fns`, Lucide, or `react-icons` without an explicit dependency decision.
+The screen does not use `Progress`. Do not add it to match an older template list.
 
-**Feedback context.** `message`, `notification`, and `Modal.confirm` do not see `ConfigProvider` unless they are called through `App.useApp()`. Before the first such call, insert `App` from `antd` directly inside `ConfigProvider` and keep `QueryClientProvider` inside it.
-
-**Text.** Project names and model names render as text children of Ant Design components. Do not pass them through `dangerouslySetInnerHTML`.
-
-**Prototype boundary.** Oil UI stays in `.oil-ui/` and prototype docs. The production renderer does not import it.
+Chrome (title bar and sidebar) stays on the dark `--chrome` background in both content themes. Only the main surface follows `data-content-theme`.
 
 ## 4. Validation & Error Matrix
 
 | Condition | What goes wrong |
 | --- | --- |
-| `StyleProvider` omitted, or `layer` not set | Tailwind utilities and Ant Design rules fight. Preflight or utilities override component styles unpredictably. |
-| `ConfigProvider` placed outside `StyleProvider` | Icon styles miss the layer update Ant Design requires when `layer` is on. |
-| `antd/dist/reset.css` imported with no layer | Unlayered reset beats the lowered Ant Design styles. |
-| A `tailwind.config.js` color map, or utilities like `bg-blue-500` on `Button` | Two visual systems. Layout classes on a wrapper are fine; recoloring a control is not. |
-| React bumped to 19, or `antd` bumped off the 6.7 line, without editing this file | The React 18 pin and the peer story drift from the PRD. |
-| `@ant-design/cssinjs` removed because it is also a transitive dependency | The direct import of `StyleProvider` is no longer an explicit, version-locked contract. |
-| `window.alert`, `window.confirm`, or `window.prompt` | Blocked in Electron. Use Ant Design feedback inside `App`. |
-| New table, select, or date control written by hand | Diverges from the PRD interaction set and the shared theme. |
+| `StyleProvider` omitted, or `layer` not set | Tailwind utilities and Ant Design rules fight. |
+| `ConfigProvider` placed outside `StyleProvider` | Layered Ant Design icons miss the required update. |
+| `antd/dist/reset.css` imported with no layer | The unlayered reset beats the lowered component styles. |
+| `message` or `Modal.confirm` imported as static methods | They ignore `ConfigProvider`. The frozen call sites use `App.useApp()`. |
+| `window.alert`, `window.confirm`, or `window.prompt` | Not used. Electron blocks them. |
+| A second component kit, or `bg-blue-500` painted onto an Ant Design button | Two visual systems. Layout classes on a wrapper are fine. |
+| `@ant-design/icons`, `moment`, `date-fns`, Lucide, or `react-icons` added | New dependency. The frozen screen does not use them. |
+| React bumped to 19, or `antd` bumped off 6.7, without editing this file | The pin drifts from the package that the screen was frozen against. |
 
 ## 5. Good / Base / Bad Cases
 
-- **Good.** A ledger screen composes `Table`, `Select`, and `DatePicker.RangePicker`, lays the toolbar out with Tailwind, and leaves colors to `ConfigProvider`.
-- **Base.** The current shell renders an empty `div` with `h-screen` inside `StyleProvider`, `ConfigProvider`, and `QueryClientProvider`. No feature screen yet. That satisfies the provider and CSS contracts, and it is not a product UI.
-- **Bad.** A feature imports a second component kit, or copies `src/renderer/src/styles/tokens.css` from the template and points Tailwind v3 `theme.extend.colors` at it.
+- **Good.** A change composes the existing Ant Design controls, lays them out with Tailwind, and takes color from `createLedgerTheme` or the content-theme variables.
+- **Base.** `UsageLedgerScreen` is the frozen screen: `Table`, `DatePicker.RangePicker`, `Select`, `Tag`, `Modal`, `Button`, `Checkbox`, `Switch`, `Tooltip`, local icons, and `App.useApp()`.
+- **Bad.** A new table or date control written by hand, a static `Modal.confirm`, or a palette copied from the old template into `tailwind.config.js`.
 
 ## 6. Tests Required
 
-`package.json` has no component test runner yet. Until one exists, a UI-library change is checked by:
+`pnpm test` runs the ledger behavior tests. A UI-library change is also checked by:
 
-- `pnpm run typecheck` passes with the provider imports in `App.tsx`.
-- `pnpm run build` emits the renderer CSS from `src/renderer/styles/index.css`.
+- `pnpm run typecheck`
+- `pnpm run lint`
+- Opening the renderer and exercising the control that changed
 
-The first feature screen adds a renderer test that asserts all of the following:
-
-- The tree still mounts `StyleProvider` with `layer` and `ConfigProvider`.
-- The screen uses the Ant Design control named in the PRD for that interaction.
-- Visible project and model names are text, not HTML.
-- The test does not call `alert`, `confirm`, or `prompt`.
+There is no component test runner beyond that command. Do not report a browser or end-to-end suite as passed.
 
 ## 7. Wrong vs Correct
 
@@ -112,14 +109,13 @@ The first feature screen adds a renderer test that asserts all of the following:
 
 ```tsx
 import 'antd/dist/reset.css'
+import { Modal } from 'antd'
 
-export function App(): ReactElement {
+export function ExportAction(): ReactElement {
   return (
-    <ConfigProvider>
-      <button className="bg-blue-600 text-white" onClick={() => window.confirm('Export?')}>
-        Export
-      </button>
-    </ConfigProvider>
+    <button className="bg-blue-600 text-white" onClick={() => Modal.confirm({ title: 'Export?' })}>
+      Export
+    </button>
   )
 }
 ```
@@ -127,41 +123,37 @@ export function App(): ReactElement {
 #### Correct
 
 ```tsx
-import type { ReactElement } from 'react'
-import { StyleProvider } from '@ant-design/cssinjs'
-import { ConfigProvider, Button } from 'antd'
+import { App, Button } from 'antd'
 
 export function ExportAction(): ReactElement {
+  const { modal } = App.useApp()
   return (
-    <StyleProvider layer>
-      <ConfigProvider>
-        <div className="flex justify-end gap-3">
-          <Button type="primary">Export</Button>
-        </div>
-      </ConfigProvider>
-    </StyleProvider>
+    <div className="flex justify-end">
+      <Button
+        onClick={() => {
+          modal.info({ title: '导出当前范围', okText: '知道了' })
+        }}
+      >
+        导出当前范围
+      </Button>
+    </div>
   )
 }
 ```
 
-The correct snippet shows the library boundary only. The real root stays in `App.tsx`, so `StyleProvider` is not repeated around every feature.
+`App.useApp()` only works under the `AntdApp` already mounted in `App.tsx`. Do not wrap every feature in another `StyleProvider`.
 
 ## Design Decision: Ant Design for controls, Tailwind for layout
 
-**Context.** The screen needs a table with expandable rows, a fixed header, a date range, select, tags, progress, and modal. Maintaining those controls by hand costs more than it saves. Oil UI is the prototype tool and is not a production dependency.
+**Context.** The frozen screen needs a table, date range, selects, tags, modals, and a custom title bar. Oil UI is not a production dependency.
 
-**Options considered.**
+**Decision.** Ant Design 6 on React 18 supplies the controls. `createLedgerTheme` supplies their color, radius, and font. Tailwind 4 supplies layout. Local SVG components supply the product icons. Content surfaces use the CSS variables toggled by `data-content-theme`.
 
-1. Hand-built controls plus a CSS-variable palette.
-2. shadcn/ui or another headless kit, which the template `css-design.md` mentions.
-3. Ant Design 6 on React 18, with Tailwind 4 limited to layout.
-
-**Decision.** Option 3. Ant Design 6 declares `react >= 18`, which matches the PRD. Tailwind 4 coexists by declaring layer order and enabling `StyleProvider` `layer`, as described in the Ant Design style-compatibility guide. A second kit would split theme and focus behavior.
-
-**Extensibility.** Add a screen under `src/renderer/features/<feature>/`. Change appearance through `ConfigProvider` `theme`. If a control is outside the PRD set, confirm the dependency before adding a package.
+**Extensibility.** Add a later screen under `src/renderer/features/<feature>/`. Change Ant Design appearance through `createLedgerTheme`. A new package needs an explicit dependency decision.
 
 ## Don't
 
-- Do not create `src/renderer/src/styles/` or `tailwind.config.js`. The entry is `src/renderer/styles/index.css`.
-- Do not restyle Ant Design internals with `:global`, `!important`, or BEM classes aimed at `.ant-*`.
-- Do not treat CSS Modules as the default styling path. A feature-local CSS file is allowed only for a layout problem Tailwind and `ConfigProvider` cannot express.
+- Do not create `src/renderer/src/styles/` or `tailwind.config.js`.
+- Do not restyle `.ant-*` with `:global`, `!important`, or BEM.
+- Do not add `@ant-design/icons` for icons this screen already draws in `icons.tsx`.
+- Do not treat the mounted `QueryClient` as permission to fetch from the renderer.

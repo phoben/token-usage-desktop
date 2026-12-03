@@ -130,7 +130,7 @@ Before committing:
 
 - [ ] Code compiles (`npm run typecheck`)
 - [ ] Linting passes (`npm run lint`)
-- [ ] Tests pass (`npm test`)
+- [ ] Tests pass (`pnpm test`)
 - [ ] Commit message follows format
 - [ ] Changes are atomic
 
