@@ -150,10 +150,12 @@ test('a failing third source still lets Codex and Claude Code refresh, query, an
     today,
     timeZone: 'Asia/Shanghai',
   }
+  const codexAdapter = adapters[0]
+  assert.ok(codexAdapter !== undefined)
   const report = buildUsageReport(
     store.events().map((event) => ({ event, projectId: null, projectName: null })),
     query,
-    [adapters[0].descriptor, claudeDescriptor, failing.descriptor],
+    [codexAdapter.descriptor, claudeDescriptor, failing.descriptor],
   )
   assert.equal(metricValue(report.totals.total), 47)
   const claudeOnly = buildUsageReport(

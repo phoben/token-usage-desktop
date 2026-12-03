@@ -21,6 +21,6 @@
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "2026-12-04 复跑 parse.test.ts 3 通过，fault.test.ts 3 通过。故障隔离覆盖刷新、查询和 xlsx 回读：总量 47，明细只有 Claude Code 与 Codex。pnpm build 通过。正式注册只有 Codex 与 Claude Code。项目经理一次本机测试只记下请求，回复没有用量。实样仍阻塞，本任务不标完成。",
+  "notes": "2026-12-04 复跑 parse.test.ts 3 通过，fault.test.ts 3 通过。故障隔离覆盖刷新、查询和 xlsx 回读：总量 47，明细只有 Claude Code 与 Codex。pnpm build 通过。类型检查曾因适配器描述可能为空失败，已补判断后通过。正式注册只有 Codex 与 Claude Code。实样仍阻塞，本任务不标完成。安装版留在 C1。",
   "meta": {}
 }
