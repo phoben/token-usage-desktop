@@ -33,6 +33,7 @@ export function UsageLedgerScreen(): ReactElement {
 
   function stopResize(): void {
     dragging.current = false
+    sidebar.finishDrag()
     setDraggingUi(false)
   }
 
@@ -40,7 +41,10 @@ export function UsageLedgerScreen(): ReactElement {
     <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-[#07080a] text-[var(--fg)]">
       <TitleBar onOpenSettings={ledger.openSettings} />
       <div className="flex min-h-0 flex-1">
-        <div className="h-full shrink-0" style={{ width: sidebar.width }}>
+        <div
+          className={`h-full shrink-0 overflow-hidden ${draggingUi ? '' : 'transition-[width] duration-300 ease-out motion-reduce:transition-none'}`}
+          style={{ width: sidebar.width }}
+        >
           <ProjectSidebar
             projects={sidebarProjects}
             activeId={ledger.projectFilter}
@@ -90,7 +94,7 @@ export function UsageLedgerScreen(): ReactElement {
               onDateRange={ledger.setDateRange}
               onToolFilter={ledger.setToolFilter}
               onModelFilter={ledger.setModelFilter}
-              onExport={ledger.explainExport}
+              onExport={ledger.exportCurrent}
             />
             <MetricStrip totals={ledger.ledger.totals} />
             <LedgerTable ledger={ledger.ledger} scopeLabel={ledger.scopeLabel} expandedKeys={ledger.expandedKeys} onToggle={ledger.toggleExpanded} />
@@ -109,7 +113,7 @@ export function UsageLedgerScreen(): ReactElement {
             onRemember={ledger.setRememberWorkspace}
             onConfirm={ledger.confirmAssignment}
           />
-          <SettingsDialog open={ledger.settingsOpen} startupEnabled={ledger.startupEnabled} onClose={ledger.closeSettings} onToggleStartup={ledger.toggleStartup} />
+          <SettingsDialog open={ledger.settingsOpen} startupEnabled={ledger.startupEnabled} timeZone={ledger.timeZone} onClose={ledger.closeSettings} onToggleStartup={ledger.toggleStartup} />
         </main>
       </div>
       <StatusBar detail={ledger.statusDetail} />

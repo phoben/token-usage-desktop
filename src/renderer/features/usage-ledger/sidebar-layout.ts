@@ -1,4 +1,4 @@
-/** 展开侧栏必须放下三列不换行的用量卡片；再窄则收成首字图标。 */
+/** 展开时图标、标题和今日数值同一行；收到 72 像素时只留首字图标。 */
 export const sidebarLayout = {
   collapsedWidth: 72,
   expandedMin: 252,

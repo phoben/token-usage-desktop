@@ -5,11 +5,12 @@ import { ToolGlyph } from './icons'
 type SettingsDialogProps = {
   open: boolean
   startupEnabled: boolean
+  timeZone: string
   onClose: () => void
   onToggleStartup: () => void
 }
 
-export function SettingsDialog({ open, startupEnabled, onClose, onToggleStartup }: SettingsDialogProps): ReactElement {
+export function SettingsDialog({ open, startupEnabled, timeZone, onClose, onToggleStartup }: SettingsDialogProps): ReactElement {
   return (
     <Modal
       open={open}
@@ -46,9 +47,9 @@ export function SettingsDialog({ open, startupEnabled, onClose, onToggleStartup 
         <div className="flex items-center justify-between gap-5 border-t border-[var(--line)] px-[19px] py-4">
           <div>
             <strong className="mb-1 block text-[13px]">统计时区</strong>
-            <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">当前统计时区是 Asia/Shanghai，自然日按此时区划分。</p>
+            <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">当前统计时区是 {timeZone}，自然日按此时区划分。</p>
           </div>
-          <span className="text-[11px] text-[var(--meta)]">Asia/Shanghai</span>
+          <span className="text-[11px] text-[var(--meta)]">{timeZone}</span>
         </div>
       </section>
       <section className="mt-3.5 overflow-hidden rounded-[10px] border border-[var(--line)]">

@@ -31,7 +31,7 @@ These classes exist because Tailwind cannot express them:
 | `.ledger-titlebar` | `-webkit-app-region: drag` |
 | `.ledger-no-drag` | `-webkit-app-region: no-drag` |
 | `.project-list` | `container-type: inline-size` on the sidebar nav |
-| `.mini-metrics`, `.mini-metric` | Three nowrap metric cells |
+| `.project-row`, `.project-title`, `.project-today` | One-line sidebar item; title and today value fade with the container width |
 | `.token-amount` | Copy affordance. Hover and active styles. Motion is removed under `prefers-reduced-motion` |
 | `.scrollable` | Scrollbar thumb appears on hover |
 

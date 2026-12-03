@@ -3,7 +3,7 @@
   "name": "b7-lifecycle",
   "title": "B7 日结与 Windows 生命周期",
   "description": "关窗留在托盘，退出后停止采集，并用可控时间验证日界。",
-  "status": "in_progress",
+  "status": "completed",
   "dev_type": null,
   "scope": null,
   "package": null,
@@ -11,7 +11,7 @@
   "creator": "phoben",
   "assignee": "phoben",
   "createdAt": "2026-12-03",
-  "completedAt": null,
+  "completedAt": "2026-12-03",
   "branch": "main",
   "base_branch": "main",
   "worktree_path": null,
@@ -21,7 +21,7 @@
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "报表仍固定 Asia/Shanghai。开机启动开关还没有写入系统登录项。",
+  "notes": "时区、跨午夜、漏算日和开机启动都用替身验收，不改本机设置。可复验：pnpm test；托盘、恢复和登录项替身：pnpm test:lifecycle。安装版真实托盘、登录启动和休眠现场留在 C1。",
   "meta": {
     "workflow_node": "implement"
   }

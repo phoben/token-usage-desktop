@@ -48,13 +48,12 @@ export function buildUsageReport(
     models: modelOptions(modelEvents),
     projectReferences: projectReferences(events, todayEvents, query.timeZone),
     allToday: toUsage(aggregate(todayEvents.map((item) => item.event), openAggregate(query.timeZone))).total,
+    timeZone: query.timeZone,
   }
 }
 
 function assertReportQuery(query: ReportQuery): void {
-  if (query.timeZone !== 'Asia/Shanghai') {
-    throw new Error('统计时区无效')
-  }
+  statDay('2020-01-01T00:00:00.000Z', query.timeZone)
   for (const day of [query.startDay, query.endDay, query.today]) {
     if (!dayPattern.test(day)) {
       throw new Error('统计日期无效')

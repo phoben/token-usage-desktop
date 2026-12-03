@@ -14,6 +14,18 @@ export function writeStartupEnabled(userData: string, enabled: boolean): void {
   writeFileSync(path.join(userData, 'startup-enabled'), enabled ? '1' : '0', 'utf8')
 }
 
+export function applyStartupChoice(
+  enabled: boolean,
+  effects: {
+    readonly write: (enabled: boolean) => void
+    readonly register: (enabled: boolean) => void
+  },
+): boolean {
+  effects.write(enabled)
+  effects.register(enabled)
+  return enabled
+}
+
 export function createAppLifecycle(options: {
   readonly icon: NativeImage
   readonly startupEnabled: boolean

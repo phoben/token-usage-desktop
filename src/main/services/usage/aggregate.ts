@@ -1,3 +1,4 @@
+import { calendarDay } from '../../../shared/calendar-day'
 import { account, type BookedUsage } from './account'
 import type { StoredEvent } from './event'
 import { sumApplicable, unknownMetric, type Metric } from './metric'
@@ -9,16 +10,7 @@ export type AggregateQuery = {
 }
 
 export function statDay(occurredAt: string, timeZone: string): string {
-  const date = new Date(occurredAt)
-  if (Number.isNaN(date.getTime())) {
-    throw new Error('发生时间无效')
-  }
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date)
+  return calendarDay(occurredAt, timeZone)
 }
 
 export function aggregate(events: readonly StoredEvent[], query: AggregateQuery): BookedUsage {

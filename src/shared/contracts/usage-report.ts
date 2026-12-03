@@ -17,7 +17,7 @@ export type ReportQuery = {
   readonly startDay: string
   readonly endDay: string
   readonly today: string
-  readonly timeZone: 'Asia/Shanghai'
+  readonly timeZone: string
 }
 
 export type ReportModelNode = {
@@ -76,4 +76,5 @@ export type UsageReport = {
   readonly models: readonly string[]
   readonly projectReferences: readonly ReportProjectReference[]
   readonly allToday: ReportMetric
+  readonly timeZone: string
 }

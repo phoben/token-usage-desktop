@@ -82,6 +82,7 @@ function sampleReport(): UsageReport {
     models: [],
     projectReferences: [],
     allToday: { state: 'known', value: 219 },
+    timeZone: 'Asia/Shanghai',
   }
 }
 

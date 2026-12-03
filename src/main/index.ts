@@ -1,17 +1,21 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, Menu } from 'electron'
+import { app, BrowserWindow, dialog, Menu, powerMonitor } from 'electron'
 import type BetterSqlite3 from 'better-sqlite3'
 import './env-setup'
 import { openLedgerDatabase } from './db/open-database'
 import { registerReportIpc } from './ipc/report'
+import { registerSettingsIpc } from './ipc/settings'
 import { registerWindowIpc } from './ipc/window'
-import { createAppLifecycle, readStartupEnabled, trayIcon } from './lifecycle'
+import { applyStartupChoice, createAppLifecycle, readStartupEnabled, writeStartupEnabled, trayIcon } from './lifecycle'
 import { startIngestion } from './services/ingestion/ingest'
 import { productionAdapters } from './services/ingestion/production-registry'
 import { applyAttribution } from './services/usage/apply-attribution'
-import { createSqliteEventStore } from './services/usage/sqlite-store'
+import { checkpointFromText, checkpointText, settleCalendar } from './services/usage/day-boundary'
+import { eventIdentity } from './services/usage/event'
+import { createSqliteEventStore, readStoredEvents } from './services/usage/sqlite-store'
+import { readWindowsTimeZone } from './services/usage/windows-time-zone'
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url))
 const appUserModelId = 'local.token-usage.desktop'
@@ -95,7 +99,21 @@ void app.whenReady().then(() => {
       return window
     },
   })
+  const userData = app.getPath('userData')
   registerWindowIpc()
+  registerSettingsIpc({
+    readStartup: () => readStartupEnabled(userData),
+    setStartup(enabled) {
+      return applyStartupChoice(enabled, {
+        write: (value) => {
+          writeStartupEnabled(userData, value)
+        },
+        register: (value) => {
+          app.setLoginItemSettings({ openAtLogin: value })
+        },
+      })
+    },
+  })
   registerReportIpc({
     database() {
       if (ledger === null) {
@@ -106,6 +124,22 @@ void app.whenReady().then(() => {
     tools() {
       return productionAdapters.map((adapter) => adapter.descriptor)
     },
+    resolveTimeZone: readWindowsTimeZone,
+    async chooseExportFile(query) {
+      const picked = await dialog.showSaveDialog({
+        title: '导出当前范围',
+        defaultPath: `用量-${query.startDay}_${query.endDay}.xlsx`,
+        filters: [{ name: 'Excel 工作簿', extensions: ['xlsx'] }],
+      })
+      if (picked.canceled || picked.filePath.length === 0) {
+        return null
+      }
+      return picked.filePath
+    },
+  })
+  settleOpenDays()
+  powerMonitor.on('resume', () => {
+    settleOpenDays()
   })
   createWindow()
   ingestion = startIngestion(productionAdapters, createSqliteEventStore(ledger), {
@@ -128,3 +162,23 @@ app.on('will-quit', () => {
 app.on('window-all-closed', () => {
   // 关窗只隐藏到托盘。完全退出由托盘「退出」触发。
 })
+
+function settleOpenDays(): void {
+  if (ledger === null) {
+    return
+  }
+  const file = path.join(app.getPath('userData'), 'day-checkpoint')
+  let text: string | null = null
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    text = null
+  }
+  const settled = settleCalendar({
+    now: new Date(),
+    timeZone: readWindowsTimeZone(),
+    checkpoint: checkpointFromText(text),
+    events: readStoredEvents(ledger).map((event) => ({ id: eventIdentity(event), occurredAt: event.occurredAt })),
+  })
+  writeFileSync(file, checkpointText(settled.checkpoint), 'utf8')
+}

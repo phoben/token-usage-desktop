@@ -1,15 +1,15 @@
 import { App } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
-import type { AssignmentRequest } from '@shared/contracts/desktop-api'
+import type { AssignmentRequest, ExportResult } from '@shared/contracts/desktop-api'
+import { calendarDay } from '@shared/calendar-day'
 import { refreshIntervalMs } from '@shared/contracts/refresh'
 import type { ReportMetric, ReportQuery, ReportUsage, UnassignedItem, UsageReport } from '@shared/contracts/usage-report'
 import { describeLiveRange, type DateSelection } from './date-range'
+import { retainReportContext } from './report-context'
 import { optionLabel } from './format'
 import { presentReport } from './present-report'
 import type { AssignmentRecord, LedgerView, ToolIconName } from './types'
-
-const reportTimeZone = 'Asia/Shanghai'
 
 const unknownUsage: ReportUsage = {
   input: { state: 'unknown' },
@@ -39,6 +39,7 @@ export type LedgerReport = {
   assignmentOpen: boolean
   settingsOpen: boolean
   startupEnabled: boolean
+  timeZone: string
   selectedAssignmentIds: ReadonlySet<string>
   assignmentTarget: string | null
   rememberWorkspace: boolean
@@ -57,22 +58,27 @@ export type LedgerReport = {
   openSettings: () => void
   closeSettings: () => void
   toggleStartup: () => void
-  explainExport: () => void
+  exportCurrent: () => void
 }
 
 export function useLedgerReport(): LedgerReport {
-  const { message, modal } = App.useApp()
-  const today = useMemo(() => dayjs(shanghaiToday()), [])
+  const { message } = App.useApp()
+  const [now, setNow] = useState(() => new Date())
+  const [timeZone, setTimeZone] = useState('Asia/Shanghai')
+  const today = useMemo(() => dayjs(calendarDay(now.toISOString(), timeZone)), [now, timeZone])
   const [report, setReport] = useState<UsageReport>(emptyReport)
   const [statusDetail, setStatusDetail] = useState('正在读取本地账本')
   const [projectFilter, setProjectFilter] = useState('all')
   const [toolFilter, setToolFilter] = useState('all')
   const [modelFilter, setModelFilter] = useState('all')
-  const [dateSelection, setDateSelection] = useState<DateSelection>(() => ({
-    ...describeLiveRange(today, today, today),
-    start: today.startOf('day'),
-    end: today.startOf('day'),
-  }))
+  const [dateSelection, setDateSelection] = useState<DateSelection>(() => {
+    const initial = dayjs(calendarDay(new Date().toISOString(), 'Asia/Shanghai'))
+    return {
+      ...describeLiveRange(initial, initial, initial),
+      start: initial.startOf('day'),
+      end: initial.startOf('day'),
+    }
+  })
   const [expandedKeys, setExpandedKeys] = useState<string[]>([])
   const [assignmentOpen, setAssignmentOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -83,7 +89,23 @@ export function useLedgerReport(): LedgerReport {
   const [refreshTick, setRefreshTick] = useState(0)
 
   useEffect(() => {
+    const settings = readSettings()
+    if (settings === null) {
+      return
+    }
+    void settings.readStartup().then(
+      (enabled) => {
+        setStartupEnabled(enabled)
+      },
+      () => {
+        setStartupEnabled(false)
+      },
+    )
+  }, [])
+
+  useEffect(() => {
     const timer = setInterval(() => {
+      setNow(new Date())
       setRefreshTick((value) => value + 1)
     }, refreshIntervalMs)
     return () => {
@@ -91,18 +113,35 @@ export function useLedgerReport(): LedgerReport {
     }
   }, [])
 
-  const request = useMemo<ReportQuery>(
-    () => ({
-      projectId: projectFilter === 'all' ? null : projectFilter,
-      toolId: toolFilter === 'all' ? null : toolFilter,
-      model: modelFilter === 'all' ? null : modelFilter,
+  const view = retainReportContext(
+    {
+      key: dateSelection.key,
+      projectFilter,
+      toolFilter,
+      modelFilter,
+      expandedKeys,
       startDay: dateSelection.start.format('YYYY-MM-DD'),
       endDay: dateSelection.end.format('YYYY-MM-DD'),
-      today: today.format('YYYY-MM-DD'),
-      timeZone: reportTimeZone,
-    }),
-    [dateSelection.end, dateSelection.start, modelFilter, projectFilter, today, toolFilter],
+    },
+    { now, timeZone },
   )
+
+  const request = useMemo<ReportQuery>(
+    () => ({
+      projectId: view.projectFilter === 'all' ? null : view.projectFilter,
+      toolId: view.toolFilter === 'all' ? null : view.toolFilter,
+      model: view.modelFilter === 'all' ? null : view.modelFilter,
+      startDay: view.startDay,
+      endDay: view.endDay,
+      today: view.today,
+      timeZone,
+    }),
+    [timeZone, view.endDay, view.modelFilter, view.projectFilter, view.startDay, view.today, view.toolFilter],
+  )
+
+  useEffect(() => {
+    setDateSelection((current) => shiftSelection(current, timeZone, now))
+  }, [now, timeZone])
 
   useEffect(() => {
     const query = readReportQuery()
@@ -117,6 +156,8 @@ export function useLedgerReport(): LedgerReport {
       (next) => {
         if (!cancelled) {
           setReport(next)
+          setTimeZone(next.timeZone)
+          setDateSelection((current) => shiftSelection(current, next.timeZone, now))
           setStatusDetail('已连接本地账本')
         }
       },
@@ -130,7 +171,7 @@ export function useLedgerReport(): LedgerReport {
     return () => {
       cancelled = true
     }
-  }, [refreshTick, request])
+  }, [now, refreshTick, request])
 
   const ledger = useMemo(
     () => presentReport(report, request.projectId),
@@ -216,8 +257,19 @@ export function useLedgerReport(): LedgerReport {
   }
 
   function toggleStartup(): void {
-    setStartupEnabled((current) => !current)
-    message.info('开机启动还没有接到系统，这次不会改变登录项。')
+    const settings = readSettings()
+    if (settings === null) {
+      message.info('开机启动将在 Electron 应用中生效')
+      return
+    }
+    void settings.setStartup(!startupEnabled).then(
+      (enabled) => {
+        setStartupEnabled(enabled)
+      },
+      () => {
+        message.error('开机启动没有写入登录项')
+      },
+    )
   }
 
   return {
@@ -248,6 +300,7 @@ export function useLedgerReport(): LedgerReport {
     assignmentOpen,
     settingsOpen,
     startupEnabled,
+    timeZone,
     selectedAssignmentIds,
     assignmentTarget,
     rememberWorkspace,
@@ -282,12 +335,22 @@ export function useLedgerReport(): LedgerReport {
       setSettingsOpen(false)
     },
     toggleStartup,
-    explainExport: () => {
-      modal.info({
-        title: '导出当前范围',
-        content: `报表范围：${scopeLabel}。Excel 文件还没有接入，这次不会写文件。`,
-        okText: '知道了',
-      })
+    exportCurrent: () => {
+      const exporter = readReportExport()
+      if (exporter === null) {
+        message.info('导出将在 Electron 应用中生效')
+        return
+      }
+      void exporter(request).then(
+        (result) => {
+          if (result !== null) {
+            message.success(`已导出 ${result.fileName}`)
+          }
+        },
+        () => {
+          message.error('导出没有写入工作簿')
+        },
+      )
     },
   }
 }
@@ -303,7 +366,29 @@ function emptyReport(): UsageReport {
     models: [],
     projectReferences: [],
     allToday: { state: 'unknown' },
+    timeZone: 'Asia/Shanghai',
   }
+}
+
+function shiftSelection(current: DateSelection, zone: string, now: Date): DateSelection {
+  const next = retainReportContext(
+    {
+      key: current.key,
+      projectFilter: '',
+      toolFilter: '',
+      modelFilter: '',
+      expandedKeys: [],
+      startDay: current.start.format('YYYY-MM-DD'),
+      endDay: current.end.format('YYYY-MM-DD'),
+    },
+    { now, timeZone: zone },
+  )
+  if (next.startDay === current.start.format('YYYY-MM-DD') && next.endDay === current.end.format('YYYY-MM-DD')) {
+    return current
+  }
+  const start = dayjs(next.startDay)
+  const end = dayjs(next.endDay)
+  return { ...describeLiveRange(start, end, dayjs(next.today)), start, end }
 }
 
 function toAssignment(item: UnassignedItem): AssignmentRecord {
@@ -343,6 +428,18 @@ function readAssignment(): ((request: AssignmentRequest) => Promise<void>) | nul
   return (request: AssignmentRequest) => assign(request) as Promise<void>
 }
 
+function readReportExport(): ((request: ReportQuery) => Promise<ExportResult | null>) | null {
+  const report = readReportObject()
+  if (report === null || !('export' in report)) {
+    return null
+  }
+  const exporter = (report as { export?: unknown }).export
+  if (typeof exporter !== 'function') {
+    return null
+  }
+  return (request: ReportQuery) => exporter(request) as Promise<ExportResult | null>
+}
+
 function readReportQuery(): ((request: ReportQuery) => Promise<UsageReport>) | null {
   const report = readReportObject()
   if (report === null || !('query' in report)) {
@@ -370,11 +467,25 @@ function readReportObject(): object | null {
   return report
 }
 
-function shanghaiToday(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: reportTimeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now)
+function readSettings(): { readStartup: () => Promise<boolean>; setStartup: (enabled: boolean) => Promise<boolean> } | null {
+  if (!('api' in window)) {
+    return null
+  }
+  const candidate: unknown = window.api
+  if (typeof candidate !== 'object' || candidate === null || !('settings' in candidate)) {
+    return null
+  }
+  const settings = (candidate as { settings?: unknown }).settings
+  if (typeof settings !== 'object' || settings === null) {
+    return null
+  }
+  const readStartup = (settings as { readStartup?: unknown }).readStartup
+  const setStartup = (settings as { setStartup?: unknown }).setStartup
+  if (typeof readStartup !== 'function' || typeof setStartup !== 'function') {
+    return null
+  }
+  return {
+    readStartup: () => readStartup() as Promise<boolean>,
+    setStartup: (enabled: boolean) => setStartup(enabled) as Promise<boolean>,
+  }
 }

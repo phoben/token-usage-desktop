@@ -3,7 +3,7 @@ import path from 'node:path'
 import { app, BrowserWindow } from 'electron'
 import './lifecycle-check-env'
 import { lifecycleCodexHome } from './lifecycle-check-env'
-import { createAppLifecycle, readStartupEnabled, trayIcon } from './lifecycle'
+import { applyStartupChoice, createAppLifecycle, readStartupEnabled, trayIcon } from './lifecycle'
 import { startIngestion } from './services/ingestion/ingest'
 import { createCodexAdapter } from './services/ingestion/sources/codex/adapter'
 import { createMemoryEventStore } from './services/usage/memory-store'
@@ -51,6 +51,26 @@ void app.whenReady().then(async () => {
   })
   try {
     assert(readStartupEnabled(app.getPath('userData')) === false, '开机启动默认不是关闭')
+    const startupCalls: boolean[] = []
+    let startupFile = 'missing'
+    applyStartupChoice(true, {
+      write(enabled) {
+        startupFile = enabled ? '1' : '0'
+      },
+      register(enabled) {
+        startupCalls.push(enabled)
+      },
+    })
+    applyStartupChoice(false, {
+      write(enabled) {
+        startupFile = enabled ? '1' : '0'
+      },
+      register(enabled) {
+        startupCalls.push(enabled)
+      },
+    })
+    assert(startupCalls.join(',') === 'true,false', `开机启动替身调用不是开然后关：${startupCalls.join(',')}`)
+    assert(startupFile === '0', '关闭开机启动后标志不是关')
     const window = new BrowserWindow({ show: true, width: 480, height: 320 })
     const lifecycle = createAppLifecycle({
       icon: trayIcon(undefined),

@@ -15,6 +15,7 @@ export type SidebarFrame = {
   collapsed: boolean
   narrowWindow: boolean
   dragTo: (pointerX: number) => void
+  finishDrag: () => void
   nudge: (delta: number) => void
 }
 
@@ -22,22 +23,32 @@ export function useSidebarFrame(): SidebarFrame {
   const narrowWindow = useMediaQuery(narrowQuery)
   const [expandedWidth, setExpandedWidth] = useState(readExpandedSidebarWidth)
   const [userCollapsed, setUserCollapsed] = useState(readSidebarCollapsed)
-  const collapsed = narrowWindow || userCollapsed
+  const [dragWidth, setDragWidth] = useState<number | null>(null)
+  const collapsed = narrowWindow || (dragWidth === null && userCollapsed)
 
   function dragTo(pointerX: number): void {
     if (narrowWindow) {
       return
     }
-    if (pointerX < sidebarLayout.expandedMin) {
-      setUserCollapsed(true)
-      writeSidebarCollapsed(true)
+    const next = Math.max(sidebarLayout.collapsedWidth, Math.min(sidebarLayout.expandedMax, Math.round(pointerX)))
+    setDragWidth(next)
+  }
+
+  function finishDrag(): void {
+    if (dragWidth === null) {
       return
     }
-    const next = clampExpandedWidth(pointerX)
-    setUserCollapsed(false)
-    setExpandedWidth(next)
-    writeSidebarCollapsed(false)
-    writeExpandedSidebarWidth(next)
+    if (dragWidth < sidebarLayout.expandedMin) {
+      setUserCollapsed(true)
+      writeSidebarCollapsed(true)
+    } else {
+      const next = clampExpandedWidth(dragWidth)
+      setUserCollapsed(false)
+      setExpandedWidth(next)
+      writeSidebarCollapsed(false)
+      writeExpandedSidebarWidth(next)
+    }
+    setDragWidth(null)
   }
 
   function nudge(delta: number): void {
@@ -62,10 +73,11 @@ export function useSidebarFrame(): SidebarFrame {
   }
 
   return {
-    width: collapsed ? sidebarLayout.collapsedWidth : expandedWidth,
+    width: narrowWindow ? sidebarLayout.collapsedWidth : (dragWidth ?? (userCollapsed ? sidebarLayout.collapsedWidth : expandedWidth)),
     collapsed,
     narrowWindow,
     dragTo,
+    finishDrag,
     nudge,
   }
 }

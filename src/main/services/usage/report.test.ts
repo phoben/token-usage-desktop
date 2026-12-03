@@ -21,6 +21,34 @@ const query: ReportQuery = {
   timeZone: 'Asia/Shanghai',
 }
 
+test('one instant moves to the neighboring day when the zone changes and is not counted twice', () => {
+  const occurredAt = '2026-12-02T16:00:00.000Z'
+  const event: ReportEvent = {
+    event: {
+      ...codexEvent,
+      occurredAt,
+      usage: {
+        uncachedInput: { state: 'known', value: 10 },
+        cacheRead: { state: 'known', value: 0 },
+        cacheWrite: { state: 'known', value: 0 },
+        output: { state: 'known', value: 1 },
+      },
+    },
+    projectId: 'aoy',
+    projectName: '奥芸',
+  }
+  const shanghai = buildUsageReport([event], { ...query, startDay: '2026-12-03', endDay: '2026-12-03', today: '2026-12-03', timeZone: 'Asia/Shanghai' }, tools)
+  const utc = buildUsageReport([event], { ...query, startDay: '2026-12-02', endDay: '2026-12-02', today: '2026-12-02', timeZone: 'UTC' }, tools)
+  const previousShanghai = buildUsageReport([event], { ...query, startDay: '2026-12-02', endDay: '2026-12-02', today: '2026-12-02', timeZone: 'Asia/Shanghai' }, tools)
+  assert.equal(metricValue(shanghai.totals.total), 11)
+  assert.equal(shanghai.timeZone, 'Asia/Shanghai')
+  assert.equal(metricValue(utc.totals.total), 11)
+  assert.equal(utc.timeZone, 'UTC')
+  assert.equal(previousShanghai.totals.total.state, 'unknown')
+  const span = buildUsageReport([event], { ...query, startDay: '2026-12-02', endDay: '2026-12-03', today: '2026-12-03', timeZone: 'UTC' }, tools)
+  assert.equal(metricValue(span.totals.total), 11)
+})
+
 test('all projects include unassigned usage and omit it from project rows', () => {
   const report = buildUsageReport([attributedCodex(), unassignedClaude()], query, tools)
   assert.equal(metricValue(report.totals.total), 219)

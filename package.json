@@ -15,17 +15,19 @@
     "build": "vite build --config vite.preload.config.ts && vite build --config vite.main.config.ts && vite build --config vite.renderer.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "tsx --test src/renderer/features/usage-ledger/build-ledger.test.ts src/renderer/features/usage-ledger/present-report.test.ts src/main/services/usage/account.test.ts src/main/services/usage/report.test.ts src/main/services/usage/attribution.test.ts src/main/services/usage/day-boundary.test.ts src/main/services/ingestion/sources/codex/identity.test.ts src/main/services/ingestion/ingest.test.ts src/main/services/ingestion/refresh.test.ts src/main/services/ingestion/sources/codex/parse.test.ts src/main/services/ingestion/sources/codex/live.test.ts",
+    "test": "tsx --test src/renderer/features/usage-ledger/build-ledger.test.ts src/renderer/features/usage-ledger/present-report.test.ts src/renderer/features/usage-ledger/report-context.test.ts src/main/services/usage/account.test.ts src/main/services/usage/report.test.ts src/main/services/usage/attribution.test.ts src/main/services/usage/day-boundary.test.ts src/main/services/usage/windows-time-zone.test.ts src/main/services/usage/export-snapshot.test.ts src/main/services/ingestion/sources/codex/identity.test.ts src/main/services/ingestion/ingest.test.ts src/main/services/ingestion/refresh.test.ts src/main/services/ingestion/sources/codex/parse.test.ts src/main/services/ingestion/sources/codex/live.test.ts",
     "test:db": "vite build --config vite.db-check.config.ts && electron out/db-check/index.cjs",
     "test:ui": "vite build --config vite.preload.config.ts && vite build --config vite.renderer.config.ts && vite build --config vite.ui-check.config.ts && electron out/ui-check/index.cjs",
     "test:refresh": "vite build --config vite.preload.config.ts && vite build --config vite.renderer.config.ts && vite build --config vite.refresh-check.config.ts && electron out/refresh-check/index.cjs",
     "test:lifecycle": "vite build --config vite.lifecycle-check.config.ts && electron out/lifecycle-check/index.cjs",
+    "test:export": "vite build --config vite.preload.config.ts && vite build --config vite.renderer.config.ts && vite build --config vite.main.config.ts && vite build --config vite.export-check.config.ts && electron out/export-check/index.cjs",
     "icon": "node scripts/render-app-icon.mjs",
     "smoke:native": "electron scripts/native-check.cjs",
     "postinstall": "node node_modules/electron/install.js"
   },
   "dependencies": {
-    "better-sqlite3": "13.2.0"
+    "better-sqlite3": "13.2.0",
+    "write-excel-file": "4.1.1"
   },
   "devDependencies": {
     "@ant-design/cssinjs": "2.1.2",

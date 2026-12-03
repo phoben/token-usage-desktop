@@ -1,2 +1,4 @@
-{"file": "src/main/lifecycle-check.ts", "reason": "隐藏后继续采集，退出后停止，且不登记开机启动"}
-{"file": "src/main/services/usage/day-boundary.test.ts", "reason": "午夜分日和空的错过日"}
+{"file": "src/main/lifecycle-check.ts", "reason": "隐藏后继续采集，退出后停止；开机启动替身只记录开然后关"}
+{"file": "src/main/services/usage/day-boundary.test.ts", "reason": "跨午夜、时区切换和空的错过日"}
+{"file": "src/main/services/usage/windows-time-zone.test.ts", "reason": "用注册表文本解析时区，不读取本机设置"}
+{"file": "src/renderer/features/usage-ledger/report-context.test.ts", "reason": "今天视图跟随新时区，历史筛选和展开保留"}

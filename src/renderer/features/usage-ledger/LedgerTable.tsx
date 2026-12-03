@@ -17,15 +17,15 @@ export function LedgerTable({ ledger, scopeLabel, expandedKeys, onToggle }: Ledg
 
   return (
     <section className="mt-6 overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--surface)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
-        <h2 className="m-0 text-base tracking-[-0.02em]">{ledger.ledgerTitle}</h2>
-        <div className="flex flex-wrap items-center justify-end gap-2 text-[11px] text-[var(--muted)]">
-          <Tag className="m-0 border-0 bg-[color-mix(in_oklch,var(--info)_12%,transparent)] font-mono text-[10px] text-[var(--info)]">本地账本</Tag>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--line)] px-5 py-[18px]">
+        <h2 className="m-0 text-base leading-6 tracking-[-0.02em]">{ledger.ledgerTitle}</h2>
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 text-[11px] leading-5 text-[var(--muted)]">
+          <Tag className="m-0 border-0 bg-[color-mix(in_oklch,var(--info)_12%,transparent)] px-2 py-0.5 font-mono text-[10px] leading-4 text-[var(--info)]">本地账本</Tag>
           <span>{scopeLabel}</span>
         </div>
       </div>
       {ledger.reportMessage !== null ? (
-        <p className="mx-5 mt-4 mb-0 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3.5 py-3 text-xs leading-relaxed text-[var(--fg-2)]" role="status">
+        <p className="mx-5 mt-4 mb-4 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 text-[13px] leading-6 text-[var(--fg-2)]" role="status">
           {ledger.reportMessage}
         </p>
       ) : null}
@@ -43,13 +43,15 @@ export function LedgerTable({ ledger, scopeLabel, expandedKeys, onToggle }: Ledg
           expandedRowKeys: [...expandedKeys],
           indentSize: 0,
         }}
-        locale={{ emptyText: ledger.emptyMessage ?? '当前范围没有可显示的记录。' }}
+        locale={{
+          emptyText: <EmptyLedger message={ledger.emptyMessage ?? '当前范围没有可显示的记录。'} />,
+        }}
         onRow={(record) => ({
           style: record.kind === 'project' ? { background: 'var(--surface-warm)' } : undefined,
         })}
         summary={() => (
           <Table.Summary.Row>
-            <Table.Summary.Cell index={0} className="bg-[var(--surface-warm)] text-left font-sans text-[13px] font-semibold">
+            <Table.Summary.Cell index={0} className="bg-[var(--surface-warm)] py-[14px] pr-[18px] pl-[20px] text-left align-middle font-sans text-[13px] leading-[22px] font-semibold">
               {ledger.totalLabel}
             </Table.Summary.Cell>
             <SummaryValue index={1} value={ledger.totals?.input ?? null} />
@@ -65,10 +67,14 @@ export function LedgerTable({ ledger, scopeLabel, expandedKeys, onToggle }: Ledg
 
 function SummaryValue({ index, value }: { index: number; value: number | null }): ReactElement {
   return (
-    <Table.Summary.Cell index={index} align="right" className="bg-[var(--surface-warm)]">
+    <Table.Summary.Cell index={index} align="right" className="bg-[var(--surface-warm)] px-[18px] py-[14px] align-middle">
       <TokenAmount value={value} />
     </Table.Summary.Cell>
   )
+}
+
+function EmptyLedger({ message }: { message: string }): ReactElement {
+  return <div className="px-[20px] py-10 text-center text-[13px] leading-6 text-[var(--muted)]">{message}</div>
 }
 
 function createColumns(firstTitle: string, expandedKeys: readonly string[], onToggle: (key: string) => void): ColumnsType<LedgerRecord> {
@@ -90,7 +96,7 @@ function createColumns(firstTitle: string, expandedKeys: readonly string[], onTo
       onHeaderCell: () => ({ style: headerStyle('left') }),
       onCell: (record) =>
         record.kind === 'note'
-          ? { colSpan: 5, style: { ...bodyStyle('left'), height: 'auto', padding: '8px 16px' } }
+          ? { colSpan: 5, style: { ...bodyStyle('left'), height: 'auto', minHeight: 0, padding: '16px 20px' } }
           : { style: { ...bodyStyle('left'), paddingLeft: record.paddingLeft } },
       render: (_value, record) => <NameCell record={record} expanded={expandedKeys.includes(record.key)} onToggle={onToggle} />,
     },
@@ -103,7 +109,7 @@ function createColumns(firstTitle: string, expandedKeys: readonly string[], onTo
 
 function NameCell({ record, expanded, onToggle }: { record: LedgerRecord; expanded: boolean; onToggle: (key: string) => void }): ReactElement {
   if (record.kind === 'note') {
-    return <p className="m-0 text-left text-[11px] leading-relaxed text-[var(--muted)]">{record.name}</p>
+    return <p className="m-0 text-left text-[13px] leading-6 text-[var(--muted)]">{record.name}</p>
   }
 
   const label = (
@@ -141,11 +147,13 @@ function NameCell({ record, expanded, onToggle }: { record: LedgerRecord; expand
 
 function headerStyle(align: 'left' | 'right'): CSSProperties {
   return {
-    height: 39,
+    height: 48,
     padding: align === 'left' ? '0 18px 0 20px' : '0 18px',
     textAlign: align,
-    fontSize: 11,
+    verticalAlign: 'middle',
+    fontSize: 12,
     fontWeight: 500,
+    letterSpacing: '0.01em',
     color: 'var(--muted)',
     background: 'var(--surface-warm)',
     borderBottom: '1px solid var(--line)',
@@ -154,8 +162,8 @@ function headerStyle(align: 'left' | 'right'): CSSProperties {
 
 function bodyStyle(align: 'left' | 'right'): CSSProperties {
   return {
-    height: 51,
-    padding: align === 'left' ? '0 18px 0 20px' : '0 18px',
+    minHeight: 56,
+    padding: align === 'left' ? '8px 18px 8px 20px' : '8px 18px',
     textAlign: align,
     borderBottom: '1px solid var(--line)',
     background: 'transparent',

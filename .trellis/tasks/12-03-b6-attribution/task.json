@@ -21,7 +21,7 @@
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "只有 https 或 ssh 仓库地址会自动归属。没有地址的记录继续待归属，可手动分配。导出文件不变留在 B8。",
+  "notes": "白名单只收 https 或 ssh 仓库地址，脱敏后只留哈希。没有地址的记录手动分配。旧文件字节不变留在 B8。",
   "meta": {
     "workflow_node": "implement"
   }
