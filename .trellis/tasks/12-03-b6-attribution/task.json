@@ -21,7 +21,7 @@
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "Codex 解析尚未产出仓库身份。导出文件不变留在 B8。窄窗口不改。",
+  "notes": "Codex 解析尚未产出仓库身份。导出文件不变留在 B8。窄窗口按所有者决定保留左侧图标栏，不改布局。",
   "meta": {
     "workflow_node": "implement"
   }
