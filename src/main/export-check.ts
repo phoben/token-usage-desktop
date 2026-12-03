@@ -8,6 +8,7 @@ import './env-setup'
 import { calendarDay } from '../shared/calendar-day'
 import { openLedgerDatabase } from './db/open-database'
 import { registerReportIpc } from './ipc/report'
+import { registerStandInSettings } from './ipc/settings-stand-in'
 import { registerWindowIpc } from './ipc/window'
 import { productionAdapters } from './services/ingestion/production-registry'
 import { applyEvents } from './services/usage/apply'
@@ -104,12 +105,15 @@ void app.whenReady().then(async () => {
     const mainBundle = readFileSync(path.resolve('out/main/index.js'), 'utf8')
     assert(mainBundle.includes('汇总'), '正式主进程构建没有带上工作簿表')
     assert(mainBundle.includes('toBuffer'), '正式主进程构建没有带上 Node 写入入口')
+    assert(mainBundle.includes('settings:read-startup'), '正式入口没有开机启动读取')
+    assert(mainBundle.includes('setLoginItemSettings'), '正式入口没有登记登录项')
     applyEvents(createSqliteEventStore(ledger), [
       { ...codexEvent, occurredAt },
       { ...claudeFinal, occurredAt },
     ])
     ensureProject(ledger, sampleProjectId, '样本项目')
     registerWindowIpc()
+    registerStandInSettings([])
     let exportIndex = 0
     registerReportIpc({
       database() {

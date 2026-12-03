@@ -4,6 +4,7 @@ import './ui-check-env'
 import './env-setup'
 import { openLedgerDatabase } from './db/open-database'
 import { registerReportIpc } from './ipc/report'
+import { registerStandInSettings } from './ipc/settings-stand-in'
 import { registerWindowIpc } from './ipc/window'
 import { productionAdapters } from './services/ingestion/production-registry'
 import { applyEvents } from './services/usage/apply'
@@ -263,6 +264,8 @@ void app.whenReady().then(async () => {
       { ...claudeFinal, occurredAt },
     ])
     registerWindowIpc()
+    const startupCalls: boolean[] = []
+    registerStandInSettings(startupCalls)
     registerReportIpc({
       database() {
         return ledger
@@ -286,6 +289,16 @@ void app.whenReady().then(async () => {
       },
     })
     await window.loadFile(path.resolve('out/renderer/index.html'))
+    const startup = await window.webContents.executeJavaScript(`(async () => {
+      const first = await window.api.settings.readStartup()
+      const turnedOn = await window.api.settings.setStartup(true)
+      const afterOn = await window.api.settings.readStartup()
+      const turnedOff = await window.api.settings.setStartup(false)
+      const afterOff = await window.api.settings.readStartup()
+      return [first, turnedOn, afterOn, turnedOff, afterOff].join(',')
+    })()`)
+    assert(startup === 'false,true,true,false,false', `开机启动读取和切换不是默认关再开再关：${String(startup)}`)
+    assert(startupCalls.join(',') === 'true,false', `开机启动替身不是开然后关：${startupCalls.join(',')}`)
     const all = await waitFor(window, '当前范围总计（含待归属）')
     assert(all.body.includes('219'), `全部总计不是 219：${all.footer}`)
     assert(all.reminder.includes('2'), `待归属条数不是 2：${all.reminder}`)

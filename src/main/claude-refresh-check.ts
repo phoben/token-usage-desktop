@@ -5,6 +5,7 @@ import './claude-refresh-check-env'
 import { claudeRefreshHome } from './claude-refresh-check-env'
 import { openLedgerDatabase } from './db/open-database'
 import { registerReportIpc } from './ipc/report'
+import { registerStandInSettings } from './ipc/settings-stand-in'
 import { refreshIntervalMs, startIngestion } from './services/ingestion/ingest'
 import { productionAdapters } from './services/ingestion/production-registry'
 import { createSqliteEventStore } from './services/usage/sqlite-store'
@@ -66,6 +67,7 @@ void app.whenReady().then(async () => {
   let exitCode = 1
   const running = startIngestion(productionAdapters, createSqliteEventStore(ledger))
   try {
+    registerStandInSettings([])
     registerReportIpc({
       database() {
         return ledger
