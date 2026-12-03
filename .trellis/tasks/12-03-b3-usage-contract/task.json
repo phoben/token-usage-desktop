@@ -1,0 +1,28 @@
+{
+  "id": "b3-usage-contract",
+  "name": "b3-usage-contract",
+  "title": "B3 用量口径与工具接入",
+  "description": "统一用量口径和工具接入契约，并用虚构工具验收去重与缺值。",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "phoben",
+  "assignee": "phoben",
+  "createdAt": "2026-12-03",
+  "completedAt": null,
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "workflow_node": "acceptance"
+  }
+}

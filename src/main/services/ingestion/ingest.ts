@@ -1,0 +1,101 @@
+import { applyEvents, type ApplyResult, type EventStore } from '../usage/apply'
+import type { CanonicalEvent } from '../usage/event'
+import type { Discovery, SourceAdapter } from './types'
+
+export type IngestSourceResult = {
+  readonly toolId: string
+  readonly discovery: Discovery
+  readonly apply: ApplyResult | null
+  readonly error: string | null
+}
+
+export function createRegistry(adapters: readonly SourceAdapter[]): readonly SourceAdapter[] {
+  const seen = new Set<string>()
+  for (const adapter of adapters) {
+    if (adapter.descriptor.toolId.length === 0) {
+      throw new Error('工具 ID 不能为空')
+    }
+    if (seen.has(adapter.descriptor.toolId)) {
+      throw new Error(`工具重复注册: ${adapter.descriptor.toolId}`)
+    }
+    seen.add(adapter.descriptor.toolId)
+  }
+  return [...adapters]
+}
+
+export function ingest(adapters: readonly SourceAdapter[], store: EventStore): readonly IngestSourceResult[] {
+  const results: IngestSourceResult[] = []
+  for (const adapter of adapters) {
+    let discoveries: readonly Discovery[]
+    try {
+      discoveries = adapter.discover()
+    } catch (error) {
+      results.push({
+        toolId: adapter.descriptor.toolId,
+        discovery: {
+          sourceId: adapter.descriptor.toolId,
+          readability: 'unsupported',
+          version: null,
+          diagnostic: errorText(error),
+        },
+        apply: null,
+        error: errorText(error),
+      })
+      continue
+    }
+
+    for (const discovery of discoveries) {
+      if (discovery.readability !== 'readable') {
+        results.push({
+          toolId: adapter.descriptor.toolId,
+          discovery,
+          apply: null,
+          error: null,
+        })
+        continue
+      }
+      try {
+        const events = readAll(adapter, discovery.sourceId)
+        results.push({
+          toolId: adapter.descriptor.toolId,
+          discovery,
+          apply: applyEvents(store, events),
+          error: null,
+        })
+      } catch (error) {
+        results.push({
+          toolId: adapter.descriptor.toolId,
+          discovery,
+          apply: null,
+          error: errorText(error),
+        })
+      }
+    }
+  }
+  return results
+}
+
+function readAll(adapter: SourceAdapter, sourceId: string): CanonicalEvent[] {
+  const events: CanonicalEvent[] = []
+  let cursor: string | null = null
+  let guard = 0
+  for (;;) {
+    const batch = adapter.readBatch(sourceId, cursor)
+    events.push(...batch.events)
+    if (batch.done) {
+      return events
+    }
+    if (batch.cursor === null || batch.cursor === cursor) {
+      throw new Error(`来源游标没有前进: ${sourceId}`)
+    }
+    cursor = batch.cursor
+    guard += 1
+    if (guard > 1000) {
+      throw new Error(`来源批次过多: ${sourceId}`)
+    }
+  }
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : '来源读取失败'
+}

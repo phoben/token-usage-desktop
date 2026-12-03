@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { aggregate } from '../usage/aggregate'
+import { applyEvents } from '../usage/apply'
+import type { CanonicalEvent } from '../usage/event'
+import { createMemoryEventStore } from '../usage/memory-store'
+import { known, unsupportedMetric, type Metric } from '../usage/metric'
+
+function knownValue(metric: Metric): number {
+  assert.equal(metric.state, 'known')
+  if (metric.state !== 'known') {
+    throw new Error('用量不是已知数值')
+  }
+  return metric.value
+}
+import { createRegistry, ingest } from './ingest'
+import { productionAdapters } from './production-registry'
+import { fixtureToolAdapter } from './sources/fixture-tool/adapter'
+import type { SourceAdapter } from './types'
+
+const companionEvent: CanonicalEvent = {
+  toolId: 'companion-tool',
+  sourceId: 'companion-local',
+  eventKey: 'companion-1',
+  occurredAt: '2026-12-03T04:00:00.000Z',
+  model: null,
+  revision: 1,
+  usage: {
+    uncachedInput: known(4),
+    cacheRead: known(0),
+    cacheWrite: unsupportedMetric,
+    output: known(1),
+  },
+}
+
+const companionAdapter: SourceAdapter = {
+  descriptor: {
+    toolId: 'companion-tool',
+    displayName: 'Companion',
+    iconKey: 'companion-tool',
+    platforms: ['win32'],
+  },
+  discover() {
+    return [{ sourceId: 'companion-local', readability: 'readable', version: '1', diagnostic: '' }]
+  },
+  readBatch() {
+    return { events: [companionEvent], cursor: null, done: true }
+  },
+}
+
+test('production registry does not ship the fixture tool', () => {
+  assert.deepEqual(
+    productionAdapters.map((adapter) => adapter.descriptor.toolId),
+    [],
+  )
+})
+
+test('fixture tool is discovered, filtered, and keeps unsupported sources empty', () => {
+  const store = createMemoryEventStore()
+  const registry = createRegistry([fixtureToolAdapter, companionAdapter])
+  const results = ingest(registry, store)
+  const blocked = results.find((result) => result.discovery.sourceId === 'fixture-blocked')
+  assert.ok(blocked !== undefined)
+  assert.equal(blocked.discovery.readability, 'unsupported')
+  assert.equal(blocked.apply, null)
+  assert.equal(
+    store.events().some((event) => event.sourceId === 'fixture-blocked'),
+    false,
+  )
+
+  const today = aggregate(store.events(), {
+    toolId: 'fixture-tool',
+    day: '2026-12-03',
+    timeZone: 'Asia/Shanghai',
+  })
+  assert.equal(knownValue(today.total), 8)
+  assert.equal(today.incomplete, false)
+
+  const history = aggregate(store.events(), {
+    toolId: 'fixture-tool',
+    day: '2026-12-02',
+    timeZone: 'Asia/Shanghai',
+  })
+  assert.equal(history.incomplete, true)
+  assert.equal(history.cache.state, 'unknown')
+  assert.equal(history.knownInputSubtotal, 3)
+
+  const companion = aggregate(store.events(), {
+    toolId: 'companion-tool',
+    day: '2026-12-03',
+    timeZone: 'Asia/Shanghai',
+  })
+  assert.equal(knownValue(companion.total), 5)
+})
+
+test('one failing tool does not block another and replay adds no rows', () => {
+  const failing: SourceAdapter = {
+    descriptor: {
+      toolId: 'failing-tool',
+      displayName: 'Failing',
+      iconKey: 'failing-tool',
+      platforms: ['win32'],
+    },
+    discover() {
+      throw new Error('格式不支持')
+    },
+    readBatch() {
+      return { events: [], cursor: null, done: true }
+    },
+  }
+  const store = createMemoryEventStore()
+  const first = ingest(createRegistry([failing, companionAdapter]), store)
+  assert.equal(first[0]?.error, '格式不支持')
+  assert.equal(store.events().length, 1)
+  const replay = applyEvents(store, [companionEvent])
+  assert.equal(replay.inserted, 0)
+  assert.equal(store.events().length, 1)
+})
+
+test('duplicate registration is rejected', () => {
+  assert.throws(() => createRegistry([fixtureToolAdapter, fixtureToolAdapter]), /工具重复注册/)
+})
+
+test('fixture icon is a local svg without a script', () => {
+  const svg = readFileSync('src/renderer/assets/tool-icons/fixture-tool.svg', 'utf8')
+  assert.match(svg, /viewBox="0 0 24 24"/)
+  assert.equal(svg.includes('<script'), false)
+  assert.equal(fixtureToolAdapter.descriptor.iconKey, 'fixture-tool')
+})
