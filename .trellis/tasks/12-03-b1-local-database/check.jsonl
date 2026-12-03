@@ -1,0 +1,4 @@
+{"file": "docs/PRD.md", "reason": "核对主进程持有数据库这一边界"}
+{"file": "docs/project-structure.md", "reason": "核对库文件和迁移文件的放置"}
+{"file": ".trellis/tasks/12-03-b1-local-database/design.md", "reason": "核对路径、迁移和失败时不开窗"}
+{"file": "docs/蓝图.md", "reason": "核对 B1 验收和已发布迁移不再原地修改"}

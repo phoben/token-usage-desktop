@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "tsx --test src/renderer/features/usage-ledger/build-ledger.test.ts",
+    "test:db": "vite build --config vite.db-check.config.ts && electron out/db-check/index.cjs",
     "icon": "node scripts/render-app-icon.mjs",
     "smoke:native": "electron scripts/native-check.cjs",
     "postinstall": "node node_modules/electron/install.js"

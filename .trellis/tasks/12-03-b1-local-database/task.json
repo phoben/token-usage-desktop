@@ -1,0 +1,28 @@
+{
+  "id": "b1-local-database",
+  "name": "b1-local-database",
+  "title": "B1 本地库",
+  "description": "主进程拥有 SQLite 和版本化迁移，开发、测试、正式数据路径彼此分开。",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "phoben",
+  "assignee": "phoben",
+  "createdAt": "2026-12-03",
+  "completedAt": null,
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "workflow_node": "acceptance"
+  }
+}

@@ -2,11 +2,14 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, Menu } from 'electron'
+import type BetterSqlite3 from 'better-sqlite3'
 import './env-setup'
+import { openLedgerDatabase } from './db/open-database'
 import { registerWindowIpc } from './ipc/window'
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url))
 const appUserModelId = 'local.token-usage.desktop'
+let ledger: BetterSqlite3.Database | null = null
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(appUserModelId)
@@ -54,9 +57,22 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  try {
+    ledger = openLedgerDatabase()
+  } catch (error) {
+    console.error(error)
+    app.exit(1)
+    return
+  }
+
   Menu.setApplicationMenu(null)
   registerWindowIpc()
   createWindow()
+})
+
+app.on('will-quit', () => {
+  ledger?.close()
+  ledger = null
 })
 
 app.on('window-all-closed', () => {
