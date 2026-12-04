@@ -29,7 +29,7 @@ export function OverviewDashboard({
     return (
       <section className="overview-empty" aria-label="用量概览">
         <p className="overview-empty-title">当前范围还没有可汇总的用量</p>
-        <p className="overview-empty-copy">调整日期或工具筛选后重试；历史来源仍在回填时，稍后会出现汇总。</p>
+        <p className="overview-empty-copy">调整日期范围后重试；历史来源仍在回填时，稍后会出现汇总。</p>
       </section>
     )
   }
@@ -40,7 +40,6 @@ export function OverviewDashboard({
         <Panel
           className="overview-panel-full"
           title="用量趋势"
-          hint={view.trend.caption}
           aside={
             pendingCount > 0 ? (
               <PendingChip count={pendingCount} total={view.unassignedTotal} onOpen={onOpenAssignment} />
@@ -157,11 +156,9 @@ function Panel({
   return (
     <article className={`overview-panel${className !== undefined ? ` ${className}` : ''}`}>
       <header className="overview-panel-head">
-        <div>
-          <h2 className="overview-panel-title">{title}</h2>
-          {hint !== undefined ? <p className="overview-panel-hint">{hint}</p> : null}
-        </div>
+        <h2 className="overview-panel-title">{title}</h2>
         <div className="overview-panel-head-side">
+          {hint !== undefined ? <p className="overview-panel-hint">{hint}</p> : null}
           {aside}
           {actionLabel !== undefined && onAction !== undefined ? (
             <button type="button" className="overview-panel-action" onClick={onAction}>
@@ -300,7 +297,7 @@ function RankTable({
 }
 
 function toolIconFor(item: OverviewSegment): ToolIconName | null {
-  if (item.iconKey === 'codex' || item.iconKey === 'claude') {
+  if (item.iconKey === 'codex' || item.iconKey === 'claude' || item.iconKey === 'grok' || item.iconKey === 'cursor') {
     return item.iconKey
   }
   return null

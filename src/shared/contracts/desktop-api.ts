@@ -1,9 +1,9 @@
-import type { BackfillProgress } from './backfill-progress'
-import type { ScanActivity } from './scan-activity'
+import type { LedgerStatus } from './ledger-status'
 import type { ToolSourceStatus } from './source-status'
 import type { ScanMode } from './scan-interval'
 import type { ProjectGroupLayoutPatch } from './project-groups'
 import type { ReportQuery, UnassignedItem, UnassignedListRequest, UsageReport } from './usage-report'
+import type { UpdateCheckSource, UpdateSnapshot } from './update-state'
 
 export type AssignmentRequest = {
   readonly eventIds: readonly string[]
@@ -35,9 +35,8 @@ export type DesktopApi = {
     export: (request: ReportQuery) => Promise<ExportResult | null>
   }
   scan: {
-    onActivity: (listener: (activity: ScanActivity) => void) => () => void
+    onStatus: (listener: (status: LedgerStatus) => void) => () => void
     onUpdated: (listener: () => void) => () => void
-    onBackfill: (listener: (progress: BackfillProgress) => void) => () => void
     readSources: () => Promise<readonly ToolSourceStatus[]>
   }
   groups: {
@@ -53,5 +52,11 @@ export type DesktopApi = {
     readExcludedDirectories: () => Promise<readonly string[]>
     setExcludedDirectories: (directories: readonly string[]) => Promise<readonly string[]>
     chooseExcludedDirectories: () => Promise<readonly string[]>
+  }
+  update: {
+    state: () => Promise<UpdateSnapshot>
+    check: (source: UpdateCheckSource) => Promise<void>
+    install: () => Promise<void>
+    onChanged: (listener: (snapshot: UpdateSnapshot) => void) => () => void
   }
 }

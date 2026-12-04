@@ -2,6 +2,7 @@ import type { MessagePort } from 'node:worker_threads'
 import type { AssignmentRequest, SuppressUnassignedRequest } from '../../../shared/contracts/desktop-api'
 import type { ProjectGroupLayoutPatch } from '../../../shared/contracts/project-groups'
 import { isBackfillProgress, type BackfillProgress } from '../../../shared/contracts/backfill-progress'
+import { isLedgerStatus, type LedgerStatus } from '../../../shared/contracts/ledger-status'
 import type { ScanActivity } from '../../../shared/contracts/scan-activity'
 import type { ReportQuery, UnassignedListRequest } from '../../../shared/contracts/usage-report'
 
@@ -39,6 +40,7 @@ export type LedgerResponse = { readonly id: number; readonly ok: true; readonly 
 
 export type LedgerNotice =
   | { readonly type: 'activity'; readonly activity: ScanActivity }
+  | { readonly type: 'status'; readonly status: LedgerStatus }
   | { readonly type: 'updated' }
   | { readonly type: 'backfill'; readonly progress: BackfillProgress }
 
@@ -49,6 +51,9 @@ export function isLedgerNotice(value: unknown): value is LedgerNotice {
   const record = value as { type?: unknown; activity?: unknown; progress?: unknown }
   if (record.type === 'activity') {
     return record.activity === 'idle' || record.activity === 'scanning' || record.activity === 'writing'
+  }
+  if (record.type === 'status') {
+    return isLedgerStatus((record as { status?: unknown }).status)
   }
   if (record.type === 'updated') {
     return true

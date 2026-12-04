@@ -261,6 +261,19 @@ test('parent tool duration sums known sessions even when a sibling is unknown', 
   assert.equal(metricValue(tool?.usage.duration ?? { state: 'unknown' }), 229_000)
 })
 
+test('tool distribution merges attributed and unassigned usage and ignores the tool filter', () => {
+  const mixed = buildUsageReport([attributedCodex(), unassignedClaude()], query, tools)
+  assert.equal(mixed.toolDistribution.length, 2)
+  assert.equal(
+    mixed.toolDistribution.map((tool) => tool.toolId).sort().join(','),
+    'claude-code,codex',
+  )
+
+  const filtered = buildUsageReport([attributedCodex(), unassignedClaude()], { ...query, toolId: 'codex' }, tools)
+  assert.equal(filtered.projectsInScope[0]?.tools.length, 1)
+  assert.equal(filtered.toolDistribution.length, 2)
+})
+
 test('the same events produce the same totals without an expand input', () => {
   const events = [attributedCodex(), unassignedClaude()]
   const first = buildUsageReport(events, query, tools)
@@ -278,6 +291,8 @@ test('daily trend keeps single-day views readable with a two-week window', () =>
   assert.equal(metricValue(today?.total ?? unknownMetric), 219)
   const before = report.dailyTrend.points.find((point) => point.day === '2026-12-02')
   assert.equal(before?.total.state, 'unknown')
+  assert.deepEqual(before?.tools, [])
+  assert.deepEqual(before?.models, [])
 })
 
 test('daily trend follows the selected multi-day range', () => {
@@ -287,6 +302,20 @@ test('daily trend follows the selected multi-day range', () => {
   assert.equal(report.dailyTrend.startDay, '2026-11-27')
   const peak = report.dailyTrend.points.find((point) => point.day === '2026-12-03')
   assert.equal(metricValue(peak?.total ?? unknownMetric), 110)
+})
+
+test('daily trend includes tool and model breakdown per day', () => {
+  const report = buildUsageReport([attributedCodex(), unassignedClaude()], query, tools)
+  const today = report.dailyTrend.points.find((point) => point.day === '2026-12-03')
+  assert.equal(today?.tools.length, 2)
+  assert.equal(today?.models.length, 2)
+  assert.equal(
+    today?.tools
+      .map((tool) => tool.key)
+      .sort()
+      .join(','),
+    'claude-code,codex',
+  )
 })
 
 function attributedCodex(): ReportEvent {

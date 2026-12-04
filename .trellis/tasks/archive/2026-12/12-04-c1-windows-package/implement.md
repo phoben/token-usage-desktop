@@ -24,4 +24,8 @@
 
 ## 2026-12-04 推送 `b9ac5af` 后
 
-已 `git push origin main`。干净 worktree `token-usage-c1-b9ac5af` 构建 NSIS，`9b56375380e61f6b1e504cb72a3bb694906946037facd3e7e73ed2e783c03cbf`。隔离 `TOKEN_USAGE_USER_DATA` 验证 11 项迁移、正式 userData 未写入、关窗驻留、重启账本、UI 导出就绪。托盘「退出」与安装/断网/S4/可重现构建仍缺。不标完成。
+已 `git push origin main`。干净 worktree `token-usage-c1-b9ac5af` 构建 NSIS，`9b56375380e61f6b1e504cb72a3bb694906946037facd3e7e73ed2e783c03cbf`。隔离 `TOKEN_USAGE_USER_DATA` 验证 11 项迁移、正式 userData 未写入、关窗驻留、重启账本、UI 导出就绪。
+
+## 2026-12-04 所有者收口
+
+所有者确认：`b9ac5af` 安装包路径下托盘「退出」与 NSIS 实际安装验证通过。重登录、完整断网、S4、可重现构建仍记为缺口。蓝图 C1 已标 **已完成**（2026-12-04）。

@@ -10,6 +10,9 @@ const external = [
 ]
 
 export default defineConfig({
+  define: {
+    __TOKEN_USAGE_UPDATER_PUBLIC_KEY__: JSON.stringify(process.env.TOKEN_USAGE_UPDATER_PUBLIC_KEY ?? ''),
+  },
   resolve: {
     conditions: ['node'],
     mainFields: ['module', 'jsnext:main', 'jsnext'],

@@ -4,6 +4,7 @@ import { resolveDatabasePath } from '../../db/database-path'
 import { copyKnownDirectoryLabels } from '../usage/assignment-store'
 import type { ParsedSessionFile } from '../ingestion/types'
 import { startLedgerRuntime, type LedgerRuntime } from './ledger-runtime'
+import { createLedgerStatusTracker, type LedgerStatusTracker } from './ledger-status-tracker'
 import type { LedgerNotice, LedgerPortMessage, LedgerRequest, LedgerResponse } from './protocol'
 
 const parent = parentPort
@@ -17,6 +18,7 @@ type ParseWaiter = {
 }
 
 let runtime: LedgerRuntime | null = null
+let statusTracker: LedgerStatusTracker | null = null
 let parseFile: (toolId: string, filePath: string) => Promise<ParsedSessionFile> = () => Promise.reject(new Error('解析线程还没有接上'))
 const pendingParses = new Map<number, ParseWaiter>()
 let nextParseId = 0
@@ -60,17 +62,19 @@ async function handle(message: LedgerRequest): Promise<void> {
     if (message.type === 'open') {
       const database = openLedgerFile(resolveDatabasePath({ userData: message.userData }))
       copyKnownDirectoryLabels(database)
+      statusTracker = createLedgerStatusTracker((status) => {
+        const notice: LedgerNotice = { type: 'status', status }
+        parent?.postMessage(notice)
+      })
       runtime = startLedgerRuntime({
         userData: message.userData,
         database,
         parseFile: (toolId, filePath) => parseFile(toolId, filePath),
         notifyActivity(activity) {
-          const notice: LedgerNotice = { type: 'activity', activity }
-          parent?.postMessage(notice)
+          statusTracker?.setActivity(activity)
         },
         notifyBackfill(progress) {
-          const notice: LedgerNotice = { type: 'backfill', progress }
-          parent?.postMessage(notice)
+          statusTracker?.setBackfill(progress)
         },
         notifyUpdated() {
           const notice: LedgerNotice = { type: 'updated' }
@@ -84,11 +88,33 @@ async function handle(message: LedgerRequest): Promise<void> {
     if (current === null) {
       throw new Error('本地账本尚未打开')
     }
-    const value = await dispatch(current, message)
+    const value = await dispatchWithStatus(current, message)
     reply(message.id, true, value)
   } catch (error) {
     reply(message.id, false, errorText(error))
   }
+}
+
+function readsLedger(message: LedgerRequest): boolean {
+  return (
+    message.type === 'query' ||
+    message.type === 'unassigned' ||
+    message.type === 'export' ||
+    message.type === 'summary' ||
+    message.type === 'sources'
+  )
+}
+
+async function dispatchWithStatus(current: LedgerRuntime, message: LedgerRequest): Promise<unknown> {
+  if (readsLedger(message)) {
+    statusTracker?.beginReading()
+    try {
+      return await dispatch(current, message)
+    } finally {
+      statusTracker?.endReading()
+    }
+  }
+  return dispatch(current, message)
 }
 
 async function dispatch(current: LedgerRuntime, message: LedgerRequest): Promise<unknown> {

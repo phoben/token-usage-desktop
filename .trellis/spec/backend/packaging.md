@@ -89,3 +89,7 @@ pnpm exec electron-builder --win nsis --publish never
 ```
 
 Do not run the NSIS installer on the owner's machine. A packaged `Token Usage.exe` may be started only when `TOKEN_USAGE_USER_DATA` points at an empty directory that is not the owner's ledger. Without that variable it uses the real user-data directory and must not be launched.
+
+## 8. Online update artifact (D7)
+
+`pnpm pack:win` and the C1 unsigned acceptance path stay `--publish never`. Production update installers are built only by `.github/workflows/release.yml` after a `vX.Y.Z` tag, with `TOKEN_USAGE_UPDATER_PUBLIC_KEY` injected at build time and a Minisign `.exe.sig` beside the NSIS output. Those artifacts publish to `https://lsupdates.yugasoft.cn/token-usage/` using the same Tencent COS bucket and CAM identity as LingoStack, with object prefix `token-usage` only. Do not upload to `lingostack/` or change LingoStack CDN rewrite rules. C1 rules still forbid starting an unreviewed local `release/*.exe` on the owner's machine.

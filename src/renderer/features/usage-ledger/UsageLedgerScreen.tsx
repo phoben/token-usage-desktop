@@ -4,13 +4,15 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactEle
 import { LedgerViewTransition } from './LedgerViewTransition'
 import { DownloadIcon } from './icons'
 import { AssignmentDialog } from './AssignmentDialog'
-import { BackfillBanner } from './BackfillBanner'
 import { LedgerTable } from './LedgerTable'
 import { OverviewDashboard } from './OverviewDashboard'
 import { MetricStrip } from './MetricStrip'
 import { ProjectSidebar } from './ProjectSidebar'
+import { DateRangeCapsule } from './DateRangeCapsule'
 import { ReportToolbar } from './ReportToolbar'
 import { SettingsDialog } from './SettingsDialog'
+import { UpdateConfirmDialog } from './UpdateConfirmDialog'
+import { useAppUpdate } from './useAppUpdate'
 import { sidebarLayout } from './sidebar-layout'
 import { StatusBar } from './StatusBar'
 import { TitleBar } from './TitleBar'
@@ -21,6 +23,7 @@ import { WorkspacePathList } from './WorkspacePathList'
 
 export function UsageLedgerScreen(): ReactElement {
   const ledger = useLedgerReport()
+  const appUpdate = useAppUpdate()
   const sidebar = useSidebarFrame()
   const dragging = useRef(false)
   const [draggingUi, setDraggingUi] = useState(false)
@@ -61,6 +64,7 @@ export function UsageLedgerScreen(): ReactElement {
             projectReferences={ledger.projectReferences}
             activeId={ledger.projectFilter}
             pendingCount={ledger.pendingCount}
+            backfillBanner={ledger.backfillBanner}
             collapsed={sidebar.collapsed}
             narrow={sidebar.narrowWindow}
             onSelect={ledger.setProjectFilter}
@@ -102,16 +106,38 @@ export function UsageLedgerScreen(): ReactElement {
             <div className="mx-auto flex min-h-full w-full max-w-[1430px] flex-col">
               <LedgerViewTransition viewKey={ledger.isOverview ? 'overview' : 'ledger'}>
                 <>
-                  <h1 className="m-0 mb-1.5 text-[30px] leading-tight tracking-[-0.035em]">{ledger.pageTitle}</h1>
-                  {ledger.pageSubtitle.length > 0 ? (
-                    <p className="m-0 text-[13px] leading-relaxed text-[var(--muted)]">{ledger.pageSubtitle}</p>
-                  ) : null}
-                  <BackfillBanner model={ledger.backfillBanner} onDismiss={ledger.dismissBackfill} />
+                  <div className={`page-head${ledger.isOverview ? ' page-head-overview' : ''}`}>
+                    <div className="page-head-main">
+                      <h1 className="m-0 mb-1.5 text-[30px] leading-tight tracking-[-0.035em]">{ledger.pageTitle}</h1>
+                      {ledger.pageSubtitle.length > 0 ? (
+                        <p className="m-0 text-[13px] leading-relaxed text-[var(--muted)]">{ledger.pageSubtitle}</p>
+                      ) : null}
+                    </div>
+                    {ledger.isOverview ? (
+                      <div className="page-head-actions">
+                        <DateRangeCapsule
+                          dateLabel={ledger.dateLabel}
+                          dateStart={ledger.dateStart}
+                          dateEnd={ledger.dateEnd}
+                          today={ledger.today}
+                          onDateRange={ledger.setDateRange}
+                        />
+                        <Button
+                          type="text"
+                          className="overview-export grid h-9 w-9 shrink-0 place-items-center p-0 text-[var(--muted)] hover:text-[var(--fg)]"
+                          icon={<DownloadIcon className="h-[15px] w-[15px]" />}
+                          aria-label="导出当前范围"
+                          title="导出当前范围"
+                          onClick={ledger.exportCurrent}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
                   <div className="mt-6">
                     <MetricStrip totals={ledger.ledger.totals} />
                   </div>
                   <div className="mt-6">
-                    <div className={`flex flex-wrap items-start gap-2.5${ledger.isOverview ? ' overview-toolbar' : ''}`}>
+                    {ledger.isOverview ? null : (
                       <ReportToolbar
                         dateLabel={ledger.dateLabel}
                         dateStart={ledger.dateStart}
@@ -126,17 +152,7 @@ export function UsageLedgerScreen(): ReactElement {
                         onToolFilter={ledger.setToolFilter}
                         onModelFilter={ledger.setModelFilter}
                       />
-                      {ledger.isOverview ? (
-                        <Button
-                          type="text"
-                          className="overview-export grid h-9 w-9 shrink-0 place-items-center p-0 text-[var(--muted)] hover:text-[var(--fg)]"
-                          icon={<DownloadIcon className="h-[15px] w-[15px]" />}
-                          aria-label="导出当前范围"
-                          title="导出当前范围"
-                          onClick={ledger.exportCurrent}
-                        />
-                      ) : null}
-                    </div>
+                    )}
                     {ledger.isOverview ? (
                       <OverviewDashboard
                         view={ledger.overview}
@@ -186,6 +202,11 @@ export function UsageLedgerScreen(): ReactElement {
             excludedDirectories={ledger.excludedDirectories}
             settingsGroups={ledger.settingsGroups}
             sourceStatuses={ledger.sourceStatuses}
+            appVersion={appUpdate.snapshot.currentVersion}
+            updateActionLabel={appUpdate.actionLabel}
+            updateHint={appUpdate.hint}
+            updateBusy={appUpdate.busy}
+            onUpdateAction={appUpdate.runAction}
             onClose={ledger.closeSettings}
             onToggleStartup={ledger.toggleStartup}
             onScanMode={ledger.chooseScanMode}
@@ -193,6 +214,12 @@ export function UsageLedgerScreen(): ReactElement {
             onRemoveExcluded={ledger.removeExcludedDirectory}
             onCreateGroup={ledger.createGroup}
             onDeleteGroup={ledger.deleteGroup}
+          />
+          <UpdateConfirmDialog
+            open={appUpdate.confirmOpen}
+            snapshot={appUpdate.snapshot}
+            onClose={appUpdate.closeConfirm}
+            onConfirm={appUpdate.confirmInstall}
           />
         </main>
       </div>

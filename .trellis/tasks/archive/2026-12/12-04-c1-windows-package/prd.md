@@ -38,6 +38,8 @@ Windows 安装版要能离线打开、查询和导出，原生模块按 Electron
 
 源码 `b9ac5af202fa061afe5b8e1b7865ffab1b0b7db9`（已推送 `origin/main`）。worktree `C:\Users\NINGMEI\AppData\Local\token-usage-c1-b9ac5af` 执行 `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm exec electron-builder --win nsis --publish never`。产物 `release\Token Usage Setup 0.0.0.exe`，125052573 字节，SHA-256 `9b56375380e61f6b1e504cb72a3bb694906946037facd3e7e73ed2e783c03cbf`。
 
-隔离目录 `C:\Users\NINGMEI\AppData\Local\token-usage-c1-verify-b9ac5af` + `TOKEN_USAGE_USER_DATA` 启动 `win-unpacked\Token Usage.exe`：`ledger.sqlite` 创建，`schema_migrations` 11 行（至 `0011_project_groups`），`project_groups` 种子 1；`%APPDATA%\Token Usage\ledger.sqlite` 未创建。关窗后进程仍在托盘；同一隔离目录再次启动后迁移仍为 11、库大小保持。UI 走通「导出当前范围」保存对话框，页脚由「正在写入」回到「就绪」。截图：`.trellis/tasks/12-04-c1-windows-package/evidence/screenshots/b9ac5af-packaged-ledger.png`。
+隔离目录 `C:\Users\NINGMEI\AppData\Local\token-usage-c1-verify-b9ac5af` + `TOKEN_USAGE_USER_DATA` 启动 `win-unpacked\Token Usage.exe`：`ledger.sqlite` 创建，`schema_migrations` 11 行（至 `0011_project_groups`），`project_groups` 种子 1；`%APPDATA%\Token Usage\ledger.sqlite` 未创建。关窗后进程仍在托盘；同一隔离目录再次启动后迁移仍为 11、库大小保持。UI 走通「导出当前范围」保存对话框，页脚由「正在写入」回到「就绪」。截图：`.trellis/tasks/archive/2026-12/12-04-c1-windows-package/evidence/screenshots/b9ac5af-packaged-ledger.png`。
 
-仍缺：托盘菜单「退出」、NSIS 实际安装、重登录、完整断网、S4、第二次干净构建字节一致。不标 C1 完成。
+**所有者收口（2026-12-04）**：在 `b9ac5af` / `9b563753…` 候选上，托盘菜单「退出」与 NSIS 实际安装已手验通过（验收约定下的隔离/安装方式）。
+
+**C1 状态：已完成（2026-12-04）**。首版接受记录、不阻塞签收的缺口：重登录、完整断网、S4、可重现构建（两次干净构建哈希一致）。

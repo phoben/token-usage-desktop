@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { isBackfillProgress, type BackfillProgress } from '../shared/contracts/backfill-progress'
-import { isScanActivity, scanChannels, type ScanActivity } from '../shared/contracts/scan-activity'
+import { isLedgerStatus, type LedgerStatus } from '../shared/contracts/ledger-status'
+import { scanChannels } from '../shared/contracts/scan-activity'
 import type { ScanMode } from '../shared/contracts/scan-interval'
 import type { AssignmentRequest, DesktopApi, ExportResult, SuppressUnassignedRequest } from '../shared/contracts/desktop-api'
 import { groupChannels } from '../shared/contracts/group-channels'
@@ -8,6 +8,8 @@ import { reportChannels } from '../shared/contracts/report-channels'
 import type { ProjectGroupLayoutPatch } from '../shared/contracts/project-groups'
 import type { ReportQuery, UnassignedItem, UnassignedListRequest } from '../shared/contracts/usage-report'
 import { settingsChannels } from '../shared/contracts/settings-channels'
+import { isUpdateSnapshot, updateChannels } from '../shared/contracts/update-channels'
+import type { UpdateCheckSource, UpdateSnapshot } from '../shared/contracts/update-state'
 import { windowChannels } from '../shared/contracts/window-channels'
 
 const api: DesktopApi = {
@@ -32,9 +34,8 @@ const api: DesktopApi = {
     applyLayout: (patch: ProjectGroupLayoutPatch) => ipcRenderer.invoke(groupChannels.applyLayout, patch),
   },
   scan: {
-    onActivity: (listener) => subscribeActivity(listener),
+    onStatus: (listener) => subscribeStatus(listener),
     onUpdated: (listener) => subscribeUpdated(listener),
-    onBackfill: (listener) => subscribeBackfill(listener),
     readSources: () => ipcRenderer.invoke(scanChannels.sources),
   },
   settings: {
@@ -47,31 +48,37 @@ const api: DesktopApi = {
       ipcRenderer.invoke(settingsChannels.setExcludedDirectories, directories),
     chooseExcludedDirectories: (): Promise<readonly string[]> => ipcRenderer.invoke(settingsChannels.chooseExcludedDirectories),
   },
+  update: {
+    state: (): Promise<UpdateSnapshot> => ipcRenderer.invoke(updateChannels.state),
+    check: (source: UpdateCheckSource) => ipcRenderer.invoke(updateChannels.check, { source }),
+    install: () => ipcRenderer.invoke(updateChannels.install),
+    onChanged: (listener) => subscribeUpdateSnapshot(listener),
+  },
 }
 
 contextBridge.exposeInMainWorld('api', api)
 
-function subscribeActivity(listener: (activity: ScanActivity) => void): () => void {
+function subscribeStatus(listener: (status: LedgerStatus) => void): () => void {
   const wrapped = (_event: IpcRendererEvent, value: unknown): void => {
-    if (isScanActivity(value)) {
+    if (isLedgerStatus(value)) {
       listener(value)
     }
   }
-  ipcRenderer.on(scanChannels.activity, wrapped)
+  ipcRenderer.on(scanChannels.status, wrapped)
   return () => {
-    ipcRenderer.removeListener(scanChannels.activity, wrapped)
+    ipcRenderer.removeListener(scanChannels.status, wrapped)
   }
 }
 
-function subscribeBackfill(listener: (progress: BackfillProgress) => void): () => void {
+function subscribeUpdateSnapshot(listener: (snapshot: UpdateSnapshot) => void): () => void {
   const wrapped = (_event: IpcRendererEvent, value: unknown): void => {
-    if (isBackfillProgress(value)) {
+    if (isUpdateSnapshot(value)) {
       listener(value)
     }
   }
-  ipcRenderer.on(scanChannels.backfill, wrapped)
+  ipcRenderer.on(updateChannels.changed, wrapped)
   return () => {
-    ipcRenderer.removeListener(scanChannels.backfill, wrapped)
+    ipcRenderer.removeListener(updateChannels.changed, wrapped)
   }
 }
 

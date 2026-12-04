@@ -70,6 +70,22 @@ const base: UsageReport = {
   unassignedUsage: usage(0),
   unassignedEventCount: 0,
   unassignedWorkspaceCount: 0,
+  toolDistribution: [
+    {
+      toolId: 'codex',
+      toolName: 'Codex',
+      iconKey: 'codex',
+      usage: usage(220),
+      sessions: [],
+    },
+    {
+      toolId: 'claude',
+      toolName: 'Claude Code',
+      iconKey: 'claude',
+      usage: usage(80),
+      sessions: [],
+    },
+  ],
   tools: [
     { toolId: 'codex', displayName: 'Codex', iconKey: 'codex' },
     { toolId: 'claude', displayName: 'Claude Code', iconKey: 'claude' },
@@ -129,9 +145,30 @@ const base: UsageReport = {
     rangeStartDay: '2026-12-01',
     rangeEndDay: '2026-12-03',
     points: [
-      { day: '2026-12-01', total: { state: 'known', value: 50 } },
-      { day: '2026-12-02', total: { state: 'known', value: 80 } },
-      { day: '2026-12-03', total: { state: 'known', value: 300 } },
+      {
+        day: '2026-12-01',
+        total: { state: 'known', value: 50 },
+        tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 50 } }],
+        models: [{ key: 'gpt-5', label: 'gpt-5', iconKey: null, total: { state: 'known', value: 50 } }],
+      },
+      {
+        day: '2026-12-02',
+        total: { state: 'known', value: 80 },
+        tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 80 } }],
+        models: [{ key: 'gpt-5', label: 'gpt-5', iconKey: null, total: { state: 'known', value: 80 } }],
+      },
+      {
+        day: '2026-12-03',
+        total: { state: 'known', value: 300 },
+        tools: [
+          { key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 200 } },
+          { key: 'claude-code', label: 'Claude Code', iconKey: 'claude', total: { state: 'known', value: 100 } },
+        ],
+        models: [
+          { key: 'gpt-5', label: 'gpt-5', iconKey: null, total: { state: 'known', value: 200 } },
+          { key: 'claude-3', label: 'claude-3', iconKey: null, total: { state: 'known', value: 100 } },
+        ],
+      },
     ],
   },
   timeZone: 'Asia/Shanghai',
@@ -142,10 +179,13 @@ test('presentOverview ranks projects and merges tools', () => {
   assert.equal(view.totals?.total, 300)
   assert.equal(view.projects[0]?.id, 'a')
   assert.ok((view.projects[0]?.share ?? 0) > (view.projects[1]?.share ?? 0))
+  assert.equal(view.tools.length, 2)
   assert.equal(view.tools[0]?.id, 'codex')
   assert.equal(view.groups.length, 2)
   assert.equal(view.todayLeaders[0]?.id, 'a')
   assert.equal(view.todayShareOfRange, 50 / 300)
   assert.equal(view.trend.points.length, 3)
   assert.equal(view.trend.peak, 300)
+  assert.equal(view.trend.points[2]?.models.length, 2)
+  assert.equal(view.trend.points[2]?.tools[0]?.label, 'Codex')
 })

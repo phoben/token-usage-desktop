@@ -56,6 +56,15 @@ export function DownloadIcon(props: IconProps): ReactElement {
   )
 }
 
+export function BackfillActivityIcon(props: IconProps): ReactElement {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M12 3a9 9 0 0 1 9 9" />
+      <path d="M12 3v4" />
+    </StrokeIcon>
+  )
+}
+
 export function MinimizeIcon(props: IconProps): ReactElement {
   return (
     <StrokeIcon {...props}>

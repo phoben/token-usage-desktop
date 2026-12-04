@@ -2,8 +2,7 @@ import path from 'node:path'
 import { MessageChannel, Worker } from 'node:worker_threads'
 import { fileURLToPath } from 'node:url'
 import type { AssignmentRequest, SuppressUnassignedRequest } from '../../../shared/contracts/desktop-api'
-import type { BackfillProgress } from '../../../shared/contracts/backfill-progress'
-import type { ScanActivity } from '../../../shared/contracts/scan-activity'
+import type { LedgerStatus } from '../../../shared/contracts/ledger-status'
 import type { ProjectGroupLayoutPatch } from '../../../shared/contracts/project-groups'
 import type { ReportQuery, UnassignedItem, UnassignedListRequest, UsageReport } from '../../../shared/contracts/usage-report'
 import { isToolSourceStatusList, type ToolSourceStatus } from '../../../shared/contracts/source-status'
@@ -37,8 +36,7 @@ type Waiter = {
 }
 
 export function createLedgerHost(listeners: {
-  onActivity: (activity: ScanActivity) => void
-  onBackfill: (progress: BackfillProgress) => void
+  onStatus: (status: LedgerStatus) => void
   onUpdated: () => void
 }): LedgerHost {
   const directory = path.dirname(fileURLToPath(import.meta.url))
@@ -169,17 +167,12 @@ export function createLedgerHost(listeners: {
 function deliverNotice(
   message: LedgerNotice,
   listeners: {
-    onActivity: (activity: ScanActivity) => void
-    onBackfill: (progress: BackfillProgress) => void
+    onStatus: (status: LedgerStatus) => void
     onUpdated: () => void
   },
 ): void {
-  if (message.type === 'activity') {
-    listeners.onActivity(message.activity)
-    return
-  }
-  if (message.type === 'backfill') {
-    listeners.onBackfill(message.progress)
+  if (message.type === 'status') {
+    listeners.onStatus(message.status)
     return
   }
   listeners.onUpdated()

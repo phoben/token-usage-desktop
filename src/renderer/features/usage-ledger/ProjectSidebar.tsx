@@ -36,6 +36,8 @@ import { projectInitial, projectMarkColor } from './sidebar-layout'
 import { sidebarTipLines } from './sidebar-tip'
 import { TokenAmount } from './TokenAmount'
 import { FlowCount } from './overview-primitives'
+import { BackfillSidebarCard } from './BackfillSidebarCard'
+import type { BackfillBannerModel } from './backfill-banner'
 import { ChevronIcon, OverviewIcon } from './icons'
 
 const expandedStorageKey = 'ledger-group-expanded'
@@ -59,6 +61,7 @@ type ProjectSidebarProps = {
   projectReferences: readonly ReportProjectReference[]
   activeId: string
   pendingCount: number
+  backfillBanner: BackfillBannerModel | null
   collapsed: boolean
   narrow: boolean
   onSelect: (filterId: string) => void
@@ -109,6 +112,7 @@ export function ProjectSidebar({
   projectReferences,
   activeId,
   pendingCount,
+  backfillBanner,
   collapsed,
   narrow,
   onSelect,
@@ -400,7 +404,10 @@ export function ProjectSidebar({
           </DragOverlay>
         </DndContext>
       </nav>
-      {pendingCount > 0 ? <PendingItem count={pendingCount} collapsed={collapsed} onOpen={onOpenAssignment} /> : null}
+      <div className="sidebar-foot shrink-0">
+        <BackfillSidebarCard model={backfillBanner} />
+        {pendingCount > 0 ? <PendingItem count={pendingCount} collapsed={collapsed} onOpen={onOpenAssignment} /> : null}
+      </div>
     </aside>
   )
 }

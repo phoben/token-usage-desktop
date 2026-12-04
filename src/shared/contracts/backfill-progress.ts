@@ -43,3 +43,28 @@ export function isBackfillProgress(value: unknown): value is BackfillProgress {
 function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0
 }
+
+export function backfillHasPending(progress: BackfillProgress): boolean {
+  return progress.tools.some((tool) => toolRowPending(tool))
+}
+
+export function overallBackfillRatio(tools: readonly BackfillToolProgress[]): number {
+  let indexed = 0
+  let total = 0
+  for (const tool of tools) {
+    indexed += tool.todayIndexed + tool.historyIndexed
+    total += tool.todayTotal + tool.historyTotal
+  }
+  if (total <= 0) {
+    return 0
+  }
+  return indexed / total
+}
+
+function toolRowPending(tool: BackfillToolProgress): boolean {
+  const total = tool.todayTotal + tool.historyTotal
+  if (total <= 0) {
+    return false
+  }
+  return tool.todayIndexed + tool.historyIndexed < total
+}

@@ -44,7 +44,10 @@ export function CompositionPieChart({ composition }: CompositionPieChartProps): 
                 <Cell key={slice.key} fill={compositionColor(theme, slice.key)} />
               ))}
             </Pie>
-            <Tooltip content={<PieTooltip />} />
+            <Tooltip
+              content={<PieTooltip />}
+              wrapperStyle={{ zIndex: 40, outline: 'none' }}
+            />
           </PieChart>
         </ResponsiveContainer>
         <div className="composition-pie-center" aria-hidden>
@@ -89,10 +92,11 @@ function PieTooltip({
     return null
   }
   return (
-    <div className="ledger-chart-tooltip">
+    <div className="ledger-chart-tooltip composition-pie-tooltip">
       <span className="ledger-chart-tooltip-label">{row.label}</span>
-      <span className="ledger-chart-tooltip-value">
-        {row.value.toLocaleString('zh-CN')} · {Math.round(row.share * 1000) / 10}%
+      <span className="ledger-chart-tooltip-value composition-pie-tooltip-metrics">
+        <TokenAmount value={row.value} size="mini" />
+        <SharePercent value={row.share} />
       </span>
     </div>
   )

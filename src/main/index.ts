@@ -4,8 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, dialog, Menu, powerMonitor } from 'electron'
 import { chromeBackground } from '../shared/chrome-color'
-import type { BackfillProgress } from '../shared/contracts/backfill-progress'
-import type { ScanActivity } from '../shared/contracts/scan-activity'
+import type { LedgerStatus } from '../shared/contracts/ledger-status'
 import { scanChannels } from '../shared/contracts/scan-activity'
 import { scanIntervalMs } from '../shared/contracts/scan-interval'
 import './env-setup'
@@ -13,7 +12,9 @@ import { registerGroupIpc } from './ipc/groups'
 import { registerReportIpc } from './ipc/report'
 import { registerScanIpc } from './ipc/scan'
 import { registerSettingsIpc } from './ipc/settings'
+import { registerUpdateIpc } from './ipc/update'
 import { registerWindowIpc } from './ipc/window'
+import { createUpdateHost } from './services/update/update-host'
 import { applyStartupChoice, createAppLifecycle, readStartupEnabled, writeStartupEnabled, trayIcon } from './lifecycle'
 import { readExcludedDirectories, writeExcludedDirectories } from './excluded-directories'
 import { readScanMode, writeScanMode } from './scan-mode'
@@ -23,6 +24,8 @@ import { readWindowsTimeZone } from './services/usage/windows-time-zone'
 const mainDir = path.dirname(fileURLToPath(import.meta.url))
 const appUserModelId = 'local.token-usage.desktop'
 let ledgerHost: LedgerHost | null = null
+let updateHost: ReturnType<typeof createUpdateHost> | null = null
+let unregisterUpdateIpc: (() => void) | null = null
 let lifecycle: ReturnType<typeof createAppLifecycle> | null = null
 let windowsBorderApplied = false
 let quitting = false
@@ -124,8 +127,7 @@ function createWindow(): void {
 
 void app.whenReady().then(async () => {
   const host = createLedgerHost({
-    onActivity: publishActivity,
-    onBackfill: publishBackfill,
+    onStatus: publishStatus,
     onUpdated: publishUpdated,
   })
   ledgerHost = host
@@ -239,6 +241,10 @@ void app.whenReady().then(async () => {
       return host.applyGroupLayout(patch)
     },
   })
+  updateHost = createUpdateHost()
+  unregisterUpdateIpc = registerUpdateIpc(updateHost)
+  updateHost.scheduleAutomaticChecks()
+
   registerReportIpc({
     resolveTimeZone: readWindowsTimeZone,
     queryReport(query) {
@@ -287,6 +293,10 @@ app.on('will-quit', (event) => {
   quitting = true
   const host = ledgerHost
   ledgerHost = null
+  unregisterUpdateIpc?.()
+  unregisterUpdateIpc = null
+  updateHost?.dispose()
+  updateHost = null
   void host.close().finally(() => {
     app.quit()
   })
@@ -296,18 +306,10 @@ app.on('window-all-closed', () => {
   // 关窗只隐藏到托盘。完全退出由托盘「退出」触发。
 })
 
-function publishBackfill(progress: BackfillProgress): void {
+function publishStatus(status: LedgerStatus): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
-      window.webContents.send(scanChannels.backfill, progress)
-    }
-  }
-}
-
-function publishActivity(activity: ScanActivity): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) {
-      window.webContents.send(scanChannels.activity, activity)
+      window.webContents.send(scanChannels.status, status)
     }
   }
 }

@@ -24,6 +24,11 @@ type SettingsDialogProps = {
   onRemoveExcluded: (directory: string) => void
   onCreateGroup: (name: string) => void
   onDeleteGroup: (groupId: string) => void
+  appVersion: string
+  updateActionLabel: string | null
+  updateHint: string | null
+  updateBusy: boolean
+  onUpdateAction: () => void
 }
 
 export function SettingsDialog({
@@ -41,6 +46,11 @@ export function SettingsDialog({
   onRemoveExcluded,
   onCreateGroup,
   onDeleteGroup,
+  appVersion,
+  updateActionLabel,
+  updateHint,
+  updateBusy,
+  onUpdateAction,
 }: SettingsDialogProps): ReactElement {
   const [groupName, setGroupName] = useState('')
 
@@ -148,6 +158,24 @@ export function SettingsDialog({
           </div>
           <Switch aria-label="开机启动" checked={startupEnabled} onChange={onToggleStartup} />
         </div>
+        {updateActionLabel !== null ? (
+          <div className="flex items-center justify-between gap-5 border-t border-[var(--line)] px-[19px] py-4">
+            <div>
+              <strong className="mb-1 block text-[13px]">版本与更新</strong>
+              <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">
+                当前版本 {appVersion}。{updateHint}
+              </p>
+            </div>
+            <Button aria-label={updateActionLabel} loading={updateBusy} onClick={onUpdateAction}>
+              {updateActionLabel}
+            </Button>
+          </div>
+        ) : (
+          <div className="border-t border-[var(--line)] px-[19px] py-4">
+            <strong className="mb-1 block text-[13px]">当前版本</strong>
+            <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">{appVersion}。当前构建未启用在线更新。</p>
+          </div>
+        )}
         <div className="border-t border-[var(--line)] px-[19px] py-4">
           <strong className="mb-1 block text-[13px]">扫描间隔</strong>
           <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">

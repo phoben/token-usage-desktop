@@ -233,19 +233,19 @@ export function useLedgerReport(): LedgerReport {
     { now, timeZone },
   )
 
-  const reportRequest = useMemo<ReportQuery>(
-    () => ({
+  const reportRequest = useMemo<ReportQuery>(() => {
+    const overviewScope = projectFilter === ALL_SCOPE
+    return {
       projectId: null,
       groupId: null,
-      toolId: view.toolFilter === 'all' ? null : view.toolFilter,
-      model: view.modelFilter === 'all' ? null : view.modelFilter,
+      toolId: overviewScope || view.toolFilter === 'all' ? null : view.toolFilter,
+      model: overviewScope || view.modelFilter === 'all' ? null : view.modelFilter,
       startDay: view.startDay,
       endDay: view.endDay,
       today: view.today,
       timeZone,
-    }),
-    [timeZone, view.endDay, view.modelFilter, view.startDay, view.today, view.toolFilter],
-  )
+    }
+  }, [projectFilter, timeZone, view.endDay, view.modelFilter, view.startDay, view.today, view.toolFilter])
 
   const scopedRequest = useMemo<ReportQuery>(
     () => ({
@@ -792,6 +792,7 @@ function emptyReport(): UsageReport {
     unassignedUsage: unknownUsage,
     unassignedEventCount: 0,
     unassignedWorkspaceCount: 0,
+    toolDistribution: [],
     tools: [],
     models: [],
     projectReferences: [],

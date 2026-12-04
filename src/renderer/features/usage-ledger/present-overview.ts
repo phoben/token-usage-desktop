@@ -1,4 +1,11 @@
-import type { ReportDailyTrend, ReportMetric, ReportProjectNode, ReportUsage, UsageReport } from '@shared/contracts/usage-report'
+import type {
+  ReportDailyTrend,
+  ReportDailyTrendSlice,
+  ReportMetric,
+  ReportProjectNode,
+  ReportUsage,
+  UsageReport,
+} from '@shared/contracts/usage-report'
 import type { UsageTotals } from './types'
 import { mergeUsage } from './present-report'
 
@@ -22,11 +29,20 @@ export type OverviewComposition = {
   readonly cacheShare: number | null
 }
 
+export type OverviewTrendSlice = {
+  readonly key: string
+  readonly label: string
+  readonly iconKey: string | null
+  readonly total: number | null
+}
+
 export type OverviewTrendPoint = {
   readonly day: string
   readonly label: string
   readonly total: number | null
   readonly inRange: boolean
+  readonly tools: readonly OverviewTrendSlice[]
+  readonly models: readonly OverviewTrendSlice[]
 }
 
 export type OverviewTrend = {
@@ -75,30 +91,12 @@ export function presentOverview(report: UsageReport): OverviewView {
     return segment(group.groupId, group.name, merged.total, groupToday, grandTotal, null, `${String(group.projects.length)} 个仓库`)
   })
 
-  const toolMap = new Map<string, { label: string; iconKey: string | null; totals: UsageTotals[] }>()
-  for (const project of report.projectsInScope) {
-    for (const workspace of project.workspaces) {
-      for (const tool of workspace.tools) {
-        const current = toolMap.get(tool.toolId)
-        const nextTotals = toTotals(tool.usage)
-        if (current === undefined) {
-          toolMap.set(tool.toolId, {
-            label: tool.toolName,
-            iconKey: tool.iconKey,
-            totals: [nextTotals],
-          })
-        } else {
-          current.totals.push(nextTotals)
-        }
-      }
-    }
-  }
-
-  const tools = [...toolMap.entries()]
-    .map(([toolId, item]) => {
-      const merged = mergeUsage(item.totals)
-      return segment(toolId, item.label, merged.total, null, grandTotal, item.iconKey, null)
-    })
+  const distributionGrandTotal = mergeUsage(report.toolDistribution.map((tool) => toTotals(tool.usage))).total
+  const tools = [...report.toolDistribution]
+    .map((tool) =>
+      segment(tool.toolId, tool.toolName, metricNumber(tool.usage.total), null, distributionGrandTotal, tool.iconKey, null),
+    )
+    .filter((item) => item.total !== null && item.total > 0)
     .sort((left, right) => compareNullableDesc(left.total, right.total))
 
   const projects = [...report.projectsInScope]
@@ -166,6 +164,8 @@ function presentTrend(daily: ReportDailyTrend): OverviewTrend {
     label: formatTrendLabel(point.day),
     total: metricNumber(point.total),
     inRange: point.day >= daily.rangeStartDay && point.day <= daily.rangeEndDay,
+    tools: point.tools.map(mapTrendSlice),
+    models: point.models.map(mapTrendSlice),
   }))
   let peak: number | null = null
   for (const point of points) {
@@ -188,12 +188,21 @@ function presentTrend(daily: ReportDailyTrend): OverviewTrend {
   }
 }
 
+function mapTrendSlice(slice: ReportDailyTrendSlice): OverviewTrendSlice {
+  return {
+    key: slice.key,
+    label: slice.label,
+    iconKey: slice.iconKey,
+    total: metricNumber(slice.total),
+  }
+}
+
 function formatTrendLabel(day: string): string {
   const parts = day.split('-')
   if (parts.length !== 3) {
     return day
   }
-  return `${String(Number(parts[1]))}/${String(Number(parts[2]))}`
+  return `${String(Number(parts[1]))}月${String(Number(parts[2]))}日`
 }
 
 function segment(

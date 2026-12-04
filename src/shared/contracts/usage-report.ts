@@ -110,9 +110,18 @@ export type OmittedWorkspace = {
   readonly excludedBy: string
 }
 
+export type ReportDailyTrendSlice = {
+  readonly key: string
+  readonly label: string
+  readonly iconKey: string | null
+  readonly total: ReportMetric
+}
+
 export type ReportDailyTrendPoint = {
   readonly day: string
   readonly total: ReportMetric
+  readonly tools: readonly ReportDailyTrendSlice[]
+  readonly models: readonly ReportDailyTrendSlice[]
 }
 
 export type ReportDailyTrend = {
@@ -130,6 +139,7 @@ export type UsageReport = {
   readonly unassignedUsage: ReportUsage
   readonly unassignedEventCount: number
   readonly unassignedWorkspaceCount: number
+  readonly toolDistribution: readonly ReportToolNode[]
   readonly tools: readonly ReportToolOption[]
   readonly models: readonly string[]
   readonly projectReferences: readonly ReportProjectReference[]

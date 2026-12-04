@@ -1,10 +1,9 @@
 import type { ReactElement } from 'react'
-import type { ScanActivity } from '@shared/contracts/scan-activity'
+import type { LedgerStatus } from '@shared/contracts/ledger-status'
 
-export function StatusBar({ detail, activity }: { detail: string; activity: ScanActivity }): ReactElement {
-  const busy = activity === 'scanning' || activity === 'writing' || detail === '正在读取本地账本'
-  const label =
-    activity === 'scanning' ? '正在扫描' : activity === 'writing' ? '正在写入' : detail === '未连接主进程账本' || detail === '账本查询没有完成' ? detail : '已是最新'
+export function StatusBar({ status, error }: { status: LedgerStatus; error: string | null }): ReactElement {
+  const label = error ?? status.label
+  const busy = error !== null || status.busy
   return (
     <footer className="flex h-[29px] shrink-0 items-center justify-between gap-4 overflow-hidden border-t border-[var(--border)] bg-[var(--surface)] px-4 font-mono text-[10px] whitespace-nowrap text-[var(--meta)]">
       <div className="flex items-center gap-2">

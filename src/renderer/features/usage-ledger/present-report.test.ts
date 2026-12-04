@@ -137,6 +137,7 @@ function sampleReport(): UsageReport {
     unassignedUsage: unassigned,
     unassignedEventCount: 1,
     unassignedWorkspaceCount: 1,
+    toolDistribution: [],
     tools: [],
     models: [],
     projectReferences: [],

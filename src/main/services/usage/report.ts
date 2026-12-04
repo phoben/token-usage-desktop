@@ -2,6 +2,7 @@ import { calendarDaySpan, enumerateCalendarDays, shiftCalendarDay } from '../../
 import { countUnassignedWorkspaces } from '../../../shared/unassigned-workspace'
 import type {
   ReportDailyTrend,
+  ReportDailyTrendSlice,
   ReportModelNode,
   ReportProjectNode,
   ReportSessionNode,
@@ -66,7 +67,9 @@ export function buildUsageReport(
   const scoped = select(sourceEvents, query, { project: true, tool: true, model: true }, groupMemberIds)
   const omitted = omittedWorkspaces(scoped, options?.excludedDirectories)
   const events = sourceEvents.filter((item) => !isExcludedWorkspace(item.directory?.label ?? null, options?.excludedDirectories))
-  const pageEvents = select(events, query, { project: true, tool: true, model: true }, groupMemberIds)
+  const pageFilters = { project: true, tool: true, model: true } as const
+  const pageEvents = select(events, query, pageFilters, groupMemberIds)
+  const distributionEvents = select(events, { ...query, toolId: null }, pageFilters, groupMemberIds)
   const attributed = pageEvents.filter((item) => item.projectId !== null)
   const unassignedCandidates = select(events, query, { project: false, tool: true, model: true }, groupMemberIds).filter(
     (item) => item.projectId === null,
@@ -79,7 +82,6 @@ export function buildUsageReport(
   const modelEvents = select(events, query, { project: true, tool: true, model: false }, groupMemberIds)
   const todayEvents = events.filter((item) => dayOf(item, query.timeZone) === query.today)
 
-  const pageFilters = { project: true, tool: true, model: true } as const
   return {
     projectsInScope: projectNodes(attributed, tools, query.timeZone, durationContext),
     unassigned:
@@ -104,6 +106,7 @@ export function buildUsageReport(
     ),
     unassignedEventCount: unassignedEvents.length,
     unassignedWorkspaceCount: countUnassignedWorkspaces(unassignedEvents.map(workspaceCountParts)),
+    toolDistribution: toolNodes(distributionEvents, tools, query.timeZone, durationContext),
     tools: toolOptions(optionEvents, tools),
     models: modelOptions(modelEvents),
     projectReferences: projectReferences(
@@ -118,7 +121,7 @@ export function buildUsageReport(
     sidebarLayout: [],
     omittedWorkspaces: omitted,
     allToday: toTokenUsage(aggregate(todayEvents.map((item) => item.event), openAggregate(query.timeZone))).total,
-    dailyTrend: dailyTrend(events, query, durationContext, groupMemberIds),
+    dailyTrend: dailyTrend(events, query, durationContext, tools, groupMemberIds),
     timeZone: query.timeZone,
   }
 }
@@ -127,21 +130,27 @@ function dailyTrend(
   events: readonly ReportEvent[],
   query: ReportQuery,
   duration: DurationContext,
+  tools: readonly ToolDescriptor[],
   groupMemberIds?: ReadonlySet<string>,
 ): ReportDailyTrend {
   const filters = { project: true, tool: true, model: true } as const
   const window = trendWindow(query)
   const trendEvents = select(events, { ...query, startDay: window.startDay, endDay: window.endDay }, filters, groupMemberIds)
-  const points = enumerateCalendarDays(window.startDay, window.endDay).map((day) => ({
-    day,
-    total: usageFrom(
-      trendEvents.filter((item) => dayOf(item, query.timeZone) === day).map((item) => item.event),
-      query.timeZone,
-      duration,
-      filters,
-      () => true,
-    ).total,
-  }))
+  const points = enumerateCalendarDays(window.startDay, window.endDay).map((day) => {
+    const dayEvents = trendEvents.filter((item) => dayOf(item, query.timeZone) === day)
+    return {
+      day,
+      total: usageFrom(
+        dayEvents.map((item) => item.event),
+        query.timeZone,
+        duration,
+        filters,
+        () => true,
+      ).total,
+      tools: trendBreakdownSlices(dayEvents, 'tool', tools, query, duration),
+      models: trendBreakdownSlices(dayEvents, 'model', tools, query, duration),
+    }
+  })
   return {
     startDay: window.startDay,
     endDay: window.endDay,
@@ -149,6 +158,66 @@ function dailyTrend(
     rangeEndDay: query.endDay,
     points,
   }
+}
+
+function trendBreakdownSlices(
+  dayEvents: readonly ReportEvent[],
+  dimension: 'tool' | 'model',
+  tools: readonly ToolDescriptor[],
+  query: ReportQuery,
+  duration: DurationContext,
+): ReportDailyTrendSlice[] {
+  if (dayEvents.length === 0) {
+    return []
+  }
+  const filters = { project: true, tool: true, model: true } as const
+  const grouped = new Map<string, ReportEvent[]>()
+  for (const item of dayEvents) {
+    const key = dimension === 'tool' ? item.event.toolId : modelTrendKey(item.event.model)
+    const bucket = grouped.get(key) ?? []
+    bucket.push(item)
+    grouped.set(key, bucket)
+  }
+  return [...grouped.entries()]
+    .map(([key, group]) => ({
+      key,
+      label: dimension === 'tool' ? describeTool(tools, key).name : modelTrendLabel(key),
+      iconKey: dimension === 'tool' ? describeTool(tools, key).iconKey : null,
+      total: usageFrom(
+        group.map((entry) => entry.event),
+        query.timeZone,
+        duration,
+        filters,
+        () => true,
+      ).total,
+    }))
+    .sort((left, right) => compareMetricDesc(left.total, right.total))
+}
+
+function modelTrendKey(model: string | null): string {
+  if (model === null || model.length === 0) {
+    return '__unknown__'
+  }
+  return model
+}
+
+function modelTrendLabel(key: string): string {
+  return key === '__unknown__' ? '未标明模型' : key
+}
+
+function compareMetricDesc(left: ReportUsage['total'], right: ReportUsage['total']): number {
+  const leftValue = left.state === 'known' ? left.value : null
+  const rightValue = right.state === 'known' ? right.value : null
+  if (leftValue === null && rightValue === null) {
+    return 0
+  }
+  if (leftValue === null) {
+    return 1
+  }
+  if (rightValue === null) {
+    return -1
+  }
+  return rightValue - leftValue
 }
 
 function trendWindow(query: ReportQuery): { readonly startDay: string; readonly endDay: string } {
