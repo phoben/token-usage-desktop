@@ -66,6 +66,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "pnpm build failed with exit code $LASTEXITCODE" }
           & pnpm exec electron-builder --win nsis --publish never
           if ($LASTEXITCODE -ne 0) { throw "electron-builder failed with exit code $LASTEXITCODE" }
+      - name: Install Minisign
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '0.12'
+          $zip = "minisign-$version-win64.zip"
+          $dest = Join-Path $env:RUNNER_TEMP 'minisign'
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Invoke-WebRequest -UseBasicParsing "https://github.com/jedisct1/minisign/releases/download/$version/$zip" -OutFile (Join-Path $env:RUNNER_TEMP $zip)
+          Expand-Archive -Path (Join-Path $env:RUNNER_TEMP $zip) -DestinationPath $dest -Force
+          $exe = Get-ChildItem -Path $dest -Filter 'minisign.exe' -Recurse | Select-Object -First 1
+          if (-not $exe) { throw 'minisign.exe was not extracted' }
+          "$($exe.DirectoryName)" | Out-File -Append -FilePath $env:GITHUB_PATH -Encoding utf8
       - name: Sign updater artifact with Minisign
         shell: pwsh
         run: |
@@ -74,7 +87,11 @@ jobs:
           if (-not $artifact) { throw 'NSIS artifact was not produced' }
           $keyPath = Join-Path $env:RUNNER_TEMP 'updater.key'
           Set-Content -NoNewline -Path $keyPath -Value $env:TOKEN_USAGE_UPDATER_PRIVATE_KEY
-          & minisign -S -s $keyPath -x "$($artifact.FullName).sig" -m $artifact.FullName -p $env:TOKEN_USAGE_UPDATER_PRIVATE_KEY_PASSWORD
+          $signArgs = @('-S', '-s', $keyPath, '-x', "$($artifact.FullName).sig", '-m', $artifact.FullName)
+          if ($env:TOKEN_USAGE_UPDATER_PRIVATE_KEY_PASSWORD) {
+            $signArgs += @('-p', $env:TOKEN_USAGE_UPDATER_PRIVATE_KEY_PASSWORD)
+          }
+          & minisign @signArgs
           if ($LASTEXITCODE -ne 0) { throw "minisign failed with exit code $LASTEXITCODE" }
           "ARTIFACT=$($artifact.FullName)" | Out-File -Append -FilePath $env:GITHUB_ENV
       - name: Install verified Tencent COS publisher
