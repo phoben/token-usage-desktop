@@ -4,7 +4,7 @@ import { projectMarkColor } from './sidebar-layout'
 import { TokenAmount } from './TokenAmount'
 import { ToolGlyph } from './icons'
 import { CompositionPieChart } from './CompositionPieChart'
-import { SharePercent } from './overview-primitives'
+import { FlowCount, SharePercent } from './overview-primitives'
 import { RankResizeHandle, useOverviewRankColumns } from './resizable-table'
 import type { OverviewSegment, OverviewView } from './present-overview'
 import { UsageTrendChart } from './UsageTrendChart'
@@ -129,7 +129,9 @@ function PendingChip({
   return (
     <button type="button" className="overview-pending-chip" onClick={onOpen}>
       <span className="overview-pending-chip-title">待归属</span>
-      <span className="overview-pending-chip-count">{count}</span>
+      <span className="overview-pending-chip-count">
+        <FlowCount value={count} />
+      </span>
       <TokenAmount value={total} size="mini" />
     </button>
   )

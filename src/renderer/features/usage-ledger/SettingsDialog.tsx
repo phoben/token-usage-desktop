@@ -66,7 +66,6 @@ export function SettingsDialog({
               />
             ))
           )}
-          <p className="m-0 px-[19px] py-3 text-xs leading-relaxed text-[var(--muted)]">来源不可读时说明影响范围，不将缺失解释为零用量。</p>
         </>
       ),
     },
@@ -242,7 +241,7 @@ export function SettingsDialog({
       title="设置"
       styles={{ body: { maxHeight: 'calc(100vh - 180px)', overflow: 'auto' }, mask: { backgroundColor: 'rgba(0, 0, 0, 0.58)' } }}
     >
-      <p className="-mt-2 mb-4 text-xs text-[var(--muted)]">本机来源与运行方式</p>
+      <p className="mb-4 mt-0 text-xs leading-relaxed text-[var(--muted)]">本机来源与运行方式</p>
       <Collapse
         className="settings-collapse"
         bordered={false}

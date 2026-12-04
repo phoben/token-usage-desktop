@@ -21,7 +21,7 @@ export function MetricStrip({ totals }: { totals: UsageTotals | null }): ReactEl
         <MetricCell key={metric.key}>
           <div className="mb-3 text-xs text-[var(--muted)]">{metric.label}</div>
           <div className="metric-value-shell min-h-[1.8125rem]">
-            <TokenAmount value={totals === null ? null : totals[metric.key]} tone={metric.emphasize ? 'info' : 'default'} size="metric" animate={false} />
+            <TokenAmount value={totals === null ? null : totals[metric.key]} tone={metric.emphasize ? 'info' : 'default'} size="metric" />
           </div>
           <div className="mt-2.5 text-[11px] leading-relaxed text-[var(--meta)]">{metric.foot}</div>
         </MetricCell>
@@ -40,7 +40,7 @@ export function MetricStrip({ totals }: { totals: UsageTotals | null }): ReactEl
       <MetricCell>
         <div className="mb-3 text-xs text-[var(--muted)]">总量 Token</div>
         <div className="metric-value-shell min-h-[1.8125rem]">
-          <TokenAmount value={totals === null ? null : totals.total} tone="info" size="metric" animate={false} />
+          <TokenAmount value={totals === null ? null : totals.total} tone="info" size="metric" />
         </div>
         <div className="mt-2.5 text-[11px] leading-relaxed text-[var(--meta)]">输入 + 输出 · 不叠加缓存</div>
       </MetricCell>

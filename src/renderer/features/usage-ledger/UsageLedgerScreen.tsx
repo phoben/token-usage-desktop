@@ -50,6 +50,7 @@ export function UsageLedgerScreen(): ReactElement {
     <WindowChrome>
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--chrome)] text-[var(--fg)]">
       <TitleBar onOpenSettings={ledger.openSettings} />
+      <NumberFlowGroup>
       <div className="flex min-h-0 flex-1">
         <div
           className={`h-full shrink-0 overflow-hidden ${draggingUi ? '' : 'transition-[width] duration-300 ease-out motion-reduce:transition-none'}`}
@@ -98,7 +99,6 @@ export function UsageLedgerScreen(): ReactElement {
           </div>
         )}
         <main className="scrollable min-h-0 min-w-0 flex-1 overflow-auto rounded-tl-2xl bg-[var(--surface-warm)] px-[clamp(20px,3.3vw,52px)] pt-7 pb-6" style={{ scrollbarGutter: 'stable' }}>
-          <NumberFlowGroup>
             <div className="mx-auto flex min-h-full w-full max-w-[1430px] flex-col">
               <LedgerViewTransition viewKey={ledger.isOverview ? 'overview' : 'ledger'}>
                 <>
@@ -161,7 +161,6 @@ export function UsageLedgerScreen(): ReactElement {
                 </>
               </LedgerViewTransition>
             </div>
-          </NumberFlowGroup>
           <AssignmentDialog
             open={ledger.assignmentOpen}
             records={ledger.pending}
@@ -197,6 +196,7 @@ export function UsageLedgerScreen(): ReactElement {
           />
         </main>
       </div>
+      </NumberFlowGroup>
       <StatusBar detail={ledger.statusDetail} activity={ledger.scanActivity} />
     </div>
     </WindowChrome>

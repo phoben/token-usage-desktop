@@ -35,6 +35,7 @@ import { ALL_SCOPE, groupFilterId, parseScopeFilter } from './scope-filter'
 import { projectInitial, projectMarkColor } from './sidebar-layout'
 import { sidebarTipLines } from './sidebar-tip'
 import { TokenAmount } from './TokenAmount'
+import { FlowCount } from './overview-primitives'
 import { ChevronIcon, OverviewIcon } from './icons'
 
 const expandedStorageKey = 'ledger-group-expanded'
@@ -826,7 +827,9 @@ function PendingItem({ count, collapsed, onOpen }: { count: number; collapsed: b
           <span className="pending-card-title">待归属提醒</span>
           <span className="pending-card-hint">这些用量还没写入项目</span>
         </span>
-        <span className="pending-card-count">{count}</span>
+        <span className="pending-card-count">
+          <FlowCount value={count} />
+        </span>
       </button>
     </Tooltip>
   )

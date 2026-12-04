@@ -1,14 +1,13 @@
 import NumberFlow from '@number-flow/react'
 import type { ReactElement } from 'react'
 import { App } from 'antd'
-import { formatToken, tokenFlowDisplay } from './format'
+import { tokenFlowDisplay } from './format'
 
 type TokenAmountProps = {
   value: number | null
   tone?: 'default' | 'info' | 'chrome'
   size?: 'metric' | 'cell' | 'mini'
   missingTitle?: string
-  animate?: boolean
 }
 
 export function TokenAmount({
@@ -16,7 +15,6 @@ export function TokenAmount({
   tone = 'default',
   size = 'cell',
   missingTitle,
-  animate = true,
 }: TokenAmountProps): ReactElement {
   const { message } = App.useApp()
   if (value === null || !Number.isFinite(value)) {
@@ -30,7 +28,6 @@ export function TokenAmount({
   const full = value.toLocaleString('zh-CN')
   const color = tone === 'info' ? 'text-[var(--info)]' : tone === 'chrome' ? 'text-inherit' : 'text-inherit'
   const flow = tokenFlowDisplay(value)
-  const useFlip = animate
 
   return (
     <button
@@ -43,28 +40,24 @@ export function TokenAmount({
         void copyToken(value, full, message)
       }}
     >
-      {useFlip ? (
-        flow.mode === 'compact' ? (
-          <NumberFlow
-            key="compact"
-            className="token-amount-flow"
-            value={flow.value}
-            format={{ minimumFractionDigits: 0, maximumFractionDigits: 1 }}
-            suffix="M"
-            respectMotionPreference
-          />
-        ) : (
-          <NumberFlow
-            key="full"
-            className="token-amount-flow"
-            value={flow.value}
-            locales="zh-CN"
-            format={{ maximumFractionDigits: 0 }}
-            respectMotionPreference
-          />
-        )
+      {flow.mode === 'compact' ? (
+        <NumberFlow
+          key="compact"
+          className="token-amount-flow"
+          value={flow.value}
+          format={{ minimumFractionDigits: 0, maximumFractionDigits: 1 }}
+          suffix="M"
+          respectMotionPreference
+        />
       ) : (
-        formatToken(value)
+        <NumberFlow
+          key="full"
+          className="token-amount-flow"
+          value={flow.value}
+          locales="zh-CN"
+          format={{ maximumFractionDigits: 0 }}
+          respectMotionPreference
+        />
       )}
     </button>
   )

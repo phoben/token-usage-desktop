@@ -1,5 +1,21 @@
 const hourMs = 3_600_000
 
+export type DurationClockParts =
+  | { readonly kind: 'ms'; readonly ms: number }
+  | { readonly kind: 'clock'; readonly hours: number; readonly minutes: number; readonly seconds: number }
+
+export function durationClockParts(ms: number): DurationClockParts {
+  if (ms < 1000) {
+    return { kind: 'ms', ms }
+  }
+  const totalSeconds = Math.floor(ms / 1000)
+  const seconds = totalSeconds % 60
+  const totalMinutes = Math.floor(totalSeconds / 60)
+  const minutes = totalMinutes % 60
+  const hours = Math.floor(totalMinutes / 60)
+  return { kind: 'clock', hours, minutes, seconds }
+}
+
 export function formatDurationMetric(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) {
     return '—'

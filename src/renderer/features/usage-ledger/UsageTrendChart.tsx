@@ -11,6 +11,7 @@ import {
 } from 'recharts'
 import { useLedgerChartTheme } from './chart-theme'
 import { formatToken } from './format'
+import { TokenAmount } from './TokenAmount'
 import type { OverviewTrend } from './present-overview'
 
 type UsageTrendChartProps = {
@@ -45,7 +46,9 @@ export function UsageTrendChart({ trend }: UsageTrendChartProps): ReactElement {
       <div className="usage-trend-meta">
         <div>
           <span className="usage-trend-kicker">每日 Token 总量</span>
-          <span className="usage-trend-peak">峰值 {trend.peak === null ? '—' : formatToken(trend.peak)}</span>
+          <span className="usage-trend-peak">
+            峰值 {trend.peak === null ? '—' : <TokenAmount value={trend.peak} size="mini" />}
+          </span>
         </div>
         <span className="usage-trend-range">{trend.caption}</span>
       </div>
@@ -119,7 +122,13 @@ function TrendTooltip({
   return (
     <div className="ledger-chart-tooltip">
       <span className="ledger-chart-tooltip-label">{String(label ?? '')}</span>
-      <span className="ledger-chart-tooltip-value">{value === null || !Number.isFinite(value) ? '—' : `${formatToken(value)} Token`}</span>
+      <span className="ledger-chart-tooltip-value">
+        {value === null || !Number.isFinite(value) ? '—' : (
+          <>
+            <TokenAmount value={value} size="mini" /> Token
+          </>
+        )}
+      </span>
     </div>
   )
 }
