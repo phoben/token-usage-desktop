@@ -169,10 +169,7 @@ test('a failing third source still lets Codex and Claude Code refresh, query, an
   )
   assert.equal(metricValue(claudeOnly.totals.total), 25)
   const snapshot = buildWorkbookSnapshot(report, query, now)
-  assert.deepEqual(
-    snapshot.details.map((row) => row.tool),
-    ['Claude Code', 'Codex'],
-  )
+  assert.equal(snapshot.details.some((row) => row.name === 'Fixture Tool'), false)
   const sheets = readXlsxSheets(new Uint8Array(await workbookBytes(snapshot)))
   assert.equal(sheets.find((item) => item.name === '汇总')?.rows.find((row) => row[0] === '总量')?.[1], 47)
   const detail = sheets.find((item) => item.name === '明细')

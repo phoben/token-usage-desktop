@@ -1,8 +1,17 @@
-import type { ReportMetric, ReportQuery, ReportUsage, UsageReport } from '../../../shared/contracts/usage-report'
+import type { ReportQuery, ReportUsage, UsageReport } from '../../../shared/contracts/usage-report'
+import {
+  buildLedgerTree,
+  flattenLedgerTree,
+  ledgerScopeFromQuery,
+  ledgerTreeFirstColumnTitle,
+  ledgerTreeKindLabel,
+  type LedgerTreeKind,
+} from '../../../shared/ledger-tree'
 
 export type SnapshotDetail = {
-  readonly group: string
-  readonly tool: string
+  readonly kind: LedgerTreeKind
+  readonly name: string
+  readonly detail: string | null
   readonly usage: ReportUsage
 }
 
@@ -20,16 +29,19 @@ export type WorkbookSnapshot = {
     readonly totals: ReportUsage
     readonly unassignedCount: number
     readonly unassignedUsage: ReportUsage
+    readonly detailColumnTitle: string
   }
   readonly details: readonly SnapshotDetail[]
 }
 
 export function buildWorkbookSnapshot(report: UsageReport, query: ReportQuery, exportedAt: string): WorkbookSnapshot {
-  const unassigned = new Map<string, ReportUsage>()
-  for (const item of report.unassigned) {
-    const current = unassigned.get(item.toolName)
-    unassigned.set(item.toolName, current === undefined ? item.usage : addUsage(current, item.usage))
-  }
+  const scope = ledgerScopeFromQuery(query)
+  const details = flattenLedgerTree(buildLedgerTree(report, scope)).map((row) => ({
+    kind: row.kind,
+    name: row.name,
+    detail: row.detail,
+    usage: row.usage,
+  }))
   return {
     summary: {
       startDay: query.startDay,
@@ -44,13 +56,9 @@ export function buildWorkbookSnapshot(report: UsageReport, query: ReportQuery, e
       totals: report.totals,
       unassignedCount: report.unassignedEventCount,
       unassignedUsage: report.unassignedUsage,
+      detailColumnTitle: ledgerTreeFirstColumnTitle(scope),
     },
-    details: [
-      ...report.projectsInScope.flatMap((project) =>
-        project.tools.map((tool) => ({ group: project.projectName, tool: tool.toolName, usage: tool.usage })),
-      ),
-      ...[...unassigned.entries()].map(([tool, usage]) => ({ group: '待归属', tool, usage })),
-    ],
+    details,
   }
 }
 
@@ -70,22 +78,7 @@ export function scopeSummaryLabel(query: ReportQuery, report: UsageReport): stri
   return '全部'
 }
 
-function addUsage(left: ReportUsage, right: ReportUsage): ReportUsage {
-  return {
-    input: addMetric(left.input, right.input),
-    output: addMetric(left.output, right.output),
-    cache: addMetric(left.cache, right.cache),
-    total: addMetric(left.total, right.total),
-    duration: addMetric(left.duration, right.duration),
-  }
-}
-
-function addMetric(left: ReportMetric, right: ReportMetric): ReportMetric {
-  if (left.state === 'known' && right.state === 'known') {
-    return { state: 'known', value: left.value + right.value }
-  }
-  return { state: 'unknown' }
-}
+export { ledgerTreeKindLabel }
 
 function stableJson(value: unknown): string {
   return JSON.stringify(sortValue(value))

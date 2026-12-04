@@ -5,6 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import type { ReportQuery } from '../../../shared/contracts/usage-report'
 import type { ToolDescriptor } from '../ingestion/types'
+import { flattenLedgerTree, buildLedgerTree, ledgerScopeFromQuery } from '../../../shared/ledger-tree'
 import { known, unknownMetric } from './metric'
 import { createHash } from 'node:crypto'
 import { buildWorkbookSnapshot, snapshotBytes } from './export-snapshot'
@@ -29,31 +30,30 @@ const query: ReportQuery = {
   timeZone: 'Asia/Shanghai',
 }
 
-test('the snapshot matches the filtered report, including unassigned, and an old file stays byte-for-byte', async () => {
+test('the snapshot matches the ledger tree for the filtered report and an old file stays byte-for-byte', async () => {
   const codex = projectEvent('codex-response-1', 'aoy', '样本项目')
   const claude = unassignedEvent()
   const open = buildUsageReport([codex, claude], query, tools)
   const snapshot = buildWorkbookSnapshot(open, query, '2026-12-03T08:00:00.000Z')
+  const ledgerRows = flattenLedgerTree(buildLedgerTree(open, ledgerScopeFromQuery(query)))
   assert.equal(snapshot.summary.projectId, null)
   assert.equal(snapshot.summary.timeZone, 'Asia/Shanghai')
   assert.equal(metricValue(snapshot.summary.totals.total), metricValue(open.totals.total))
   assert.equal(snapshot.summary.unassignedCount, 1)
   assert.equal(metricValue(snapshot.summary.unassignedUsage.total), metricValue(open.unassignedUsage.total))
+  assert.equal(snapshot.details.length, ledgerRows.length)
   assert.deepEqual(
-    snapshot.details.map((row) => `${row.group}/${row.tool}`),
-    ['样本项目/Codex', '待归属/Claude Code'],
+    snapshot.details.map((row) => `${row.kind}:${row.name}`),
+    ledgerRows.map((row) => `${row.kind}:${row.name}`),
   )
-  assert.equal(snapshot.details.some((row) => row.group === '待归属' && row.tool === 'Claude Code'), true)
+  assert.equal(snapshot.details.some((row) => row.name === '待归属'), false)
 
   const filteredQuery = { ...query, model: 'gpt-5' }
   const filtered = buildUsageReport([codex, claude], filteredQuery, tools)
   const filteredSnapshot = buildWorkbookSnapshot(filtered, filteredQuery, '2026-12-03T08:00:00.000Z')
   assert.equal(filteredSnapshot.summary.model, 'gpt-5')
   assert.equal(metricValue(filteredSnapshot.summary.totals.total), metricValue(filtered.totals.total))
-  assert.deepEqual(
-    filteredSnapshot.details.map((row) => row.group),
-    ['样本项目'],
-  )
+  assert.ok(filteredSnapshot.details.some((row) => row.kind === 'model' && row.name === 'gpt-5'))
 
   const directory = mkdtempSync(path.join(tmpdir(), 'ledger-export-'))
   const file = path.join(directory, 'range.snapshot')
@@ -71,14 +71,10 @@ test('the snapshot matches the filtered report, including unassigned, and an old
   const filteredWorkbook = await workbookBytes(filteredSnapshot)
   const filteredSheets = readXlsxSheets(filteredWorkbook)
   assert.equal(sheetValue(filteredSheets, '汇总', '模型'), 'gpt-5')
-  assert.deepEqual(
-    filteredSheets.find((item) => item.name === '明细')?.rows.slice(1).map((row) => row[0]),
-    ['样本项目'],
-  )
   assert.equal(sheetValue(sheets, '汇总', '总量'), metricValue(open.totals.total))
   assert.deepEqual(
     sheets.find((item) => item.name === '明细')?.rows.slice(1).map((row) => `${row[0]}/${row[1]}`),
-    ['样本项目/Codex', '待归属/Claude Code'],
+  ledgerRows.map((row) => `${row.kind === 'group' ? '分组' : row.kind === 'project' ? '仓库' : row.kind === 'workspace' ? '工作区' : row.kind === 'tool' ? '工具' : row.kind === 'session' ? '会话' : '模型'}/${row.name}`),
   )
   const workbookFile = path.join(directory, 'range.xlsx')
   writeFileSync(workbookFile, workbook)
@@ -88,10 +84,6 @@ test('the snapshot matches the filtered report, including unassigned, and an old
   assert.equal(createHash('sha256').update(readFileSync(workbookFile)).digest('hex'), workbookHash)
   const correctedSheets = readXlsxSheets(correctedWorkbook)
   assert.equal(sheetValue(correctedSheets, '汇总', '待归属条数'), 0)
-  assert.deepEqual(
-    correctedSheets.find((item) => item.name === '明细')?.rows.slice(1).map((row) => row[0]),
-    ['样本项目', '样本项目'],
-  )
 })
 
 test('a group scope label and totals follow the member filter', () => {
@@ -103,10 +95,8 @@ test('a group scope label and totals follow the member filter', () => {
   assert.equal(snapshot.summary.scopeLabel, 'default')
   assert.equal(snapshot.summary.groupId, 'default')
   assert.equal(metricValue(snapshot.summary.totals.total), metricValue(scoped.totals.total))
-  assert.deepEqual(
-    snapshot.details.map((row) => row.group),
-    ['样本项目'],
-  )
+  assert.ok(snapshot.details.some((row) => row.kind === 'project' && row.name === '样本项目'))
+  assert.equal(snapshot.details.some((row) => row.name === '其他项目'), false)
 })
 
 test('a third tool stays in the project detail and unknown usage is not written as zero', async () => {
@@ -116,13 +106,11 @@ test('a third tool stays in the project detail and unknown usage is not written 
   ]
   const report = buildUsageReport([thirdToolEvent()], query, registered)
   const snapshot = buildWorkbookSnapshot(report, query, '2026-12-03T08:00:00.000Z')
-  assert.deepEqual(
-    snapshot.details.map((row) => `${row.group}/${row.tool}`),
-    ['样本项目/Fixture Tool'],
-  )
+  assert.ok(snapshot.details.some((row) => row.kind === 'tool' && row.name === 'Fixture Tool'))
   const sheets = readXlsxSheets(new Uint8Array(await workbookBytes(snapshot)))
   const detail = sheets.find((item) => item.name === '明细')
-  assert.deepEqual(detail?.rows[1], ['样本项目', 'Fixture Tool', '未知', '未知', '未知', '不适用', '未知'])
+  const toolRow = detail?.rows.find((row) => row[1] === 'Fixture Tool')
+  assert.deepEqual(toolRow, ['工具', 'Fixture Tool', '1 个会话', '未知', '未知', '未知', '不适用', '未知'])
   assert.equal(detail?.rows.some((row) => row.includes(0) || row.includes('0')), false)
 })
 

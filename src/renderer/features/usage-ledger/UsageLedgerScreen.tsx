@@ -124,14 +124,16 @@ export function UsageLedgerScreen(): ReactElement {
                         pending={ledger.reportRefreshing}
                         onDateRange={ledger.setDateRange}
                       />
-                      <Button
-                        type="text"
-                        className="overview-export grid h-9 w-9 shrink-0 place-items-center p-0 text-[var(--muted)] hover:text-[var(--fg)]"
-                        icon={<DownloadIcon className="h-[15px] w-[15px]" />}
-                        aria-label="导出当前范围"
-                        title="导出当前范围"
-                        onClick={ledger.exportCurrent}
-                      />
+                      {ledger.isOverview ? null : (
+                        <Button
+                          type="text"
+                          className="overview-export grid h-9 w-9 shrink-0 place-items-center p-0 text-[var(--muted)] hover:text-[var(--fg)]"
+                          icon={<DownloadIcon className="h-[15px] w-[15px]" />}
+                          aria-label="导出当前范围"
+                          title="导出当前范围"
+                          onClick={ledger.exportCurrent}
+                        />
+                      )}
                     </div>
                   </div>
                   <div className={`mt-6${ledger.reportRefreshing ? ' ledger-metrics-stale' : ''}`}>

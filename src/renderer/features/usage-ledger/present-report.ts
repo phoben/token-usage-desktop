@@ -1,13 +1,5 @@
-import type {
-  OmittedWorkspace,
-  ReportMetric,
-  ReportProjectNode,
-  ReportSessionNode,
-  ReportToolNode,
-  ReportUsage,
-  ReportWorkspaceNode,
-  UsageReport,
-} from '@shared/contracts/usage-report'
+import type { OmittedWorkspace, ReportMetric, ReportUsage, UsageReport } from '@shared/contracts/usage-report'
+import { buildLedgerTree, type LedgerScope, type LedgerTreeKind, type LedgerTreeNode } from '@shared/ledger-tree'
 import type { LedgerRecord, LedgerView, UsageTotals } from './types'
 import { normalizeToolIconKey } from './tool-icon'
 import { parseScopeFilter, type ScopeFilter } from './scope-filter'
@@ -30,7 +22,7 @@ const padding = {
 
 export function presentReport(report: UsageReport, filterId: string): LedgerView {
   const scope = parseScopeFilter(filterId)
-  const records = recordsForScope(report, scope)
+  const records = treeToRecords(buildLedgerTree(report, toLedgerScope(scope)), paddingMode(scope))
   const totals = totalsForScope(report, scope)
   const pendingInScope = scope.kind === 'all' && report.unassignedWorkspaceCount > 0
   const hasRows = records.length > 0
@@ -84,24 +76,67 @@ export function mergeUsage(items: readonly (UsageTotals | null)[]): UsageTotals 
   }
 }
 
-function recordsForScope(report: UsageReport, scope: ScopeFilter): LedgerRecord[] {
-  if (scope.kind === 'all') {
-    return allScopeRecords(report)
-  }
-  if (scope.kind === 'group') {
-    return groupScopeRecords(report, scope.groupId)
-  }
-  const selected = report.projectsInScope.find((project) => project.projectId === scope.projectId)
-  return (selected?.workspaces ?? []).map((workspace) => workspaceRecord(scope.projectId, workspace, 'project'))
+function treeToRecords(nodes: readonly LedgerTreeNode[], mode: PaddingMode): LedgerRecord[] {
+  return nodes.map((node) => treeToRecord(node, mode))
 }
 
-function groupScopeRecords(report: UsageReport, groupId: string): LedgerRecord[] {
-  const group = report.sidebarLayout.find((entry) => entry.groupId === groupId)
-  const projectById = new Map(report.projectsInScope.map((project) => [project.projectId, project]))
-  return (group?.projects ?? [])
-    .map((entry) => projectById.get(entry.projectId))
-    .filter((project): project is ReportProjectNode => project !== undefined)
-    .map((project) => projectRecord(project, 'group'))
+function treeToRecord(node: LedgerTreeNode, mode: PaddingMode): LedgerRecord {
+  const children = node.children?.map((child) => treeToRecord(child, mode))
+  const ownTotals = toTotals(node.usage)
+  const totals =
+    node.kind === 'group' && children !== undefined
+      ? (() => {
+          const merged = mergeUsage(children.map((child) => child.totals))
+          return hasAny(merged) ? merged : null
+        })()
+      : ownTotals
+  return {
+    key: node.key,
+    kind: node.kind,
+    name: node.name,
+    detail: node.detail,
+    detailPlacement: node.detailPlacement,
+    toolIcon: node.kind === 'tool' ? normalizeToolIconKey(node.iconKey) : null,
+    paddingLeft: paddingFor(node.kind, mode),
+    totals,
+    ...(children !== undefined ? { children } : {}),
+  }
+}
+
+function toLedgerScope(scope: ScopeFilter): LedgerScope {
+  if (scope.kind === 'all') {
+    return { kind: 'all' }
+  }
+  if (scope.kind === 'group') {
+    return { kind: 'group', groupId: scope.groupId }
+  }
+  return { kind: 'project', projectId: scope.projectId }
+}
+
+function paddingMode(scope: ScopeFilter): PaddingMode {
+  if (scope.kind === 'all') {
+    return 'all'
+  }
+  if (scope.kind === 'group') {
+    return 'group'
+  }
+  return 'project'
+}
+
+function paddingFor(kind: LedgerTreeKind, mode: PaddingMode): number {
+  if (mode === 'all') {
+    return padding.all[kind]
+  }
+  if (mode === 'group') {
+    if (kind === 'group') {
+      return padding.all.group
+    }
+    return padding.group[kind as keyof (typeof padding)['group']]
+  }
+  if (kind === 'group' || kind === 'project') {
+    return kind === 'group' ? padding.all.group : padding.all.project
+  }
+  return padding.project[kind as keyof (typeof padding)['project']]
 }
 
 function totalsForScope(report: UsageReport, scope: ScopeFilter): UsageTotals {
@@ -110,106 +145,11 @@ function totalsForScope(report: UsageReport, scope: ScopeFilter): UsageTotals {
     return toTotals(selected?.usage ?? unknownUsage)
   }
   if (scope.kind === 'group') {
-    return mergeUsage(groupScopeRecords(report, scope.groupId).map((record) => record.totals))
+    return mergeUsage(
+      treeToRecords(buildLedgerTree(report, { kind: 'group', groupId: scope.groupId }), 'group').map((record) => record.totals),
+    )
   }
   return toTotals(report.totals)
-}
-
-function allScopeRecords(report: UsageReport): LedgerRecord[] {
-  const projectById = new Map(report.projectsInScope.map((project) => [project.projectId, project]))
-  return report.sidebarLayout.map((group) => {
-    const children = group.projects
-      .map((entry) => projectById.get(entry.projectId))
-      .filter((project): project is ReportProjectNode => project !== undefined)
-      .map((project) => projectRecord(project, 'all'))
-    const merged = mergeUsage(children.map((child) => child.totals))
-    return {
-      key: `group:${group.groupId}`,
-      kind: 'group',
-      name: group.name,
-      detail: null,
-      detailPlacement: 'block',
-      toolIcon: null,
-      paddingLeft: padding.all.group,
-      totals: hasAny(merged) ? merged : null,
-      children,
-    }
-  })
-}
-
-function projectRecord(project: ReportProjectNode, mode: 'all' | 'group'): LedgerRecord {
-  const offsets = mode === 'all' ? padding.all : padding.group
-  return {
-    key: `project:${project.projectId}`,
-    kind: 'project',
-    name: project.projectName,
-    detail: null,
-    detailPlacement: 'block',
-    toolIcon: null,
-    paddingLeft: offsets.project,
-    totals: toTotals(project.usage),
-    children: project.workspaces.map((workspace) => workspaceRecord(project.projectId, workspace, mode)),
-  }
-}
-
-function workspaceRecord(projectId: string, workspace: ReportWorkspaceNode, mode: PaddingMode): LedgerRecord {
-  const offsets = padding[mode]
-  return {
-    key: `workspace:${projectId}:${workspace.directoryKey}`,
-    kind: 'workspace',
-    name: workspace.name,
-    detail: null,
-    detailPlacement: 'block',
-    toolIcon: null,
-    paddingLeft: offsets.workspace,
-    totals: toTotals(workspace.usage),
-    children: workspace.tools.map((tool) => toolRecord(projectId, workspace.directoryKey, tool, mode)),
-  }
-}
-
-function toolRecord(projectId: string, directoryKey: string, tool: ReportToolNode, mode: PaddingMode): LedgerRecord {
-  const offsets = padding[mode]
-  return {
-    key: `tool:${projectId}:${directoryKey}:${tool.toolId}`,
-    kind: 'tool',
-    name: tool.toolName,
-    detail: `${tool.sessions.length} 个会话`,
-    detailPlacement: 'inline',
-    toolIcon: normalizeToolIconKey(tool.iconKey),
-    paddingLeft: offsets.tool,
-    totals: toTotals(tool.usage),
-    children: tool.sessions.map((session) => sessionRecord(projectId, directoryKey, tool.toolId, session, mode)),
-  }
-}
-
-function sessionRecord(
-  projectId: string,
-  directoryKey: string,
-  toolId: string,
-  session: ReportSessionNode,
-  mode: PaddingMode,
-): LedgerRecord {
-  const offsets = padding[mode]
-  return {
-    key: `session:${projectId}:${directoryKey}:${toolId}:${session.sessionKey}`,
-    kind: 'session',
-    name: session.label,
-    detail: session.label === session.timeLabel ? `${session.models.length} 个模型` : `${session.timeLabel} · ${session.models.length} 个模型`,
-    detailPlacement: 'inline',
-    toolIcon: null,
-    paddingLeft: offsets.session,
-    totals: toTotals(session.usage),
-    children: session.models.map((model) => ({
-      key: `model:${projectId}:${directoryKey}:${toolId}:${session.sessionKey}:${model.model ?? ''}`,
-      kind: 'model' as const,
-      name: model.model ?? '未标明模型',
-      detail: null,
-      detailPlacement: 'block' as const,
-      toolIcon: null,
-      paddingLeft: offsets.model,
-      totals: toTotals(model.usage),
-    })),
-  }
 }
 
 function firstColumnTitle(scope: ScopeFilter): string {
@@ -254,7 +194,6 @@ function hasAny(totals: UsageTotals): boolean {
     totals.total !== null
   )
 }
-
 
 function totalLabel(scope: ScopeFilter, pendingInScope: boolean, omittedCount: number): string {
   if (scope.kind === 'project') {

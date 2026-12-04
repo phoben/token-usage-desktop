@@ -1,6 +1,6 @@
 import writeXlsxFile from 'write-excel-file/node'
 import type { ReportMetric } from '../../../shared/contracts/usage-report'
-import type { WorkbookSnapshot } from './export-snapshot'
+import { ledgerTreeKindLabel, type WorkbookSnapshot } from './export-snapshot'
 
 export async function workbookBytes(snapshot: WorkbookSnapshot): Promise<Buffer> {
   const summary = snapshot.summary
@@ -31,10 +31,11 @@ export async function workbookBytes(snapshot: WorkbookSnapshot): Promise<Buffer>
     {
       sheet: '明细',
       data: [
-        ['分组', '工具', '输入', '输出', '缓存命中', '耗时', '总量'],
+        ['层级', '名称', '补充说明', '输入', '输出', '缓存命中', '耗时', '总量'],
         ...snapshot.details.map((row) => [
-          row.group,
-          row.tool,
+          ledgerTreeKindLabel(row.kind),
+          row.name,
+          row.detail ?? '',
           metricCell(row.usage.input),
           metricCell(row.usage.output),
           metricCell(row.usage.cache),

@@ -933,17 +933,37 @@
   .usage-trend-dimension .ant-select {
     min-width: 88px;
     height: 100%;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    padding-inline: 0 !important;
+    padding-block: 0 !important;
     color: var(--fg);
     font-size: 12px;
+  }
+
+  .usage-trend-dimension .ant-select:has(input:focus-visible),
+  .usage-trend-dimension .ant-select-focused,
+  .usage-trend-dimension .ant-select-open {
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  .usage-trend-dimension .ant-select input:focus-visible {
+    outline: none !important;
   }
 
   .usage-trend-dimension .ant-select .ant-select-selector {
     height: 100% !important;
     align-items: center;
     border: 0 !important;
-    border-radius: 999px !important;
+    border-radius: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
+    outline: none !important;
     padding-inline: 0 !important;
   }
 

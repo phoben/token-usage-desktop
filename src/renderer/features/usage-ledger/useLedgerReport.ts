@@ -552,6 +552,9 @@ export function useLedgerReport(): LedgerReport {
 
   liveActions.current.toggleExpanded = toggleExpanded
   liveActions.current.exportCurrent = () => {
+    if (projectFilter === ALL_SCOPE) {
+      return
+    }
     const exporter = readReportExport()
     if (exporter === null) {
       message.info('导出将在 Electron 应用中生效')
