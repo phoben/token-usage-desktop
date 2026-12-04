@@ -12,4 +12,6 @@
 
 ## 2026-12-04 排除可见性之后
 
-路径卡片已经给已排除目录标「已排除」，合计会写明扣掉的排除目录和少计的工作区个数。这些改动还在工作区，不在 SHA-256 `0906210841cfb269b8f9bdb0829c976ea817f699d581fdeb11065dc83d2a9a93` 里。下一步仍是第 1 步：工作区先提交成完整源码 SHA，再在隔离目录打包，不执行安装，也不覆盖现用账本。旧包的 3 项迁移记录保持不动。
+路径卡片已经给已排除目录标「已排除」，合计会写明扣掉的排除目录和少计的工作区个数。这些改动进入提交 `c1101de814d167807dfb219bd743e72fe34e56e7`。
+
+同日在隔离目录 `C:\Users\NINGMEI\AppData\Local\token-usage-c1-c1101de` 执行 `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm exec electron-builder --win nsis --publish never`。未签名安装包是 `release\Token Usage Setup 0.0.0.exe`，121975131 字节，SHA-256 `0abf279159ba724fce502f2e286930df693622e8cd6f0c7c99578b90cbd5c47b`。签名被跳过。没有执行安装，没有启动打包产物，没有覆盖 `token-usage-b-isolate` 里的已验包。旧包的 3 项迁移记录保持不动。第 3 步和第 4 步仍未做，不标完成。
