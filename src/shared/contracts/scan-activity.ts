@@ -1,0 +1,12 @@
+export const scanActivities = ['idle', 'scanning', 'writing'] as const
+
+export type ScanActivity = (typeof scanActivities)[number]
+
+export function isScanActivity(value: unknown): value is ScanActivity {
+  return value === 'idle' || value === 'scanning' || value === 'writing'
+}
+
+export const scanChannels = {
+  activity: 'scan:activity',
+  updated: 'scan:updated',
+} as const

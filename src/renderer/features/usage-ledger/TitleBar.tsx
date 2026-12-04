@@ -93,7 +93,7 @@ function WindowButton({ label, onClick, children }: { label: string; onClick: ()
   )
 }
 
-async function runWindow(action: keyof DesktopApi['window'], message: ReturnType<typeof App.useApp>['message']): Promise<void> {
+async function runWindow(action: 'minimize' | 'toggleMaximize' | 'close', message: ReturnType<typeof App.useApp>['message']): Promise<void> {
   const api = readDesktopApi()
   if (api === null) {
     message.info('窗口控制将在 Electron 应用中生效')

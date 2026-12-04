@@ -2,8 +2,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { statDay } from '../../../usage/aggregate'
 import type { CanonicalEvent } from '../../../usage/event'
-import type { Discovery, ReadBatch, SourceAdapter } from '../../types'
-import { parseClaudeTranscript } from './parse'
+import { listJsonlTree } from '../../list-session-files'
+import { forEachLine } from '../../read-lines'
+import type { Discovery, ParsedSessionFile, ReadBatch, SourceAdapter } from '../../types'
+import { claudeSessionFromLine, claudeUserTitleFromLine, resolveSessionStamp, type SessionStamp } from '../../../usage/session-identity'
+import { createClaudeLineParser, parseClaudeTranscript } from './parse'
 
 const sourceId = 'claude-sessions'
 const timeZone = 'Asia/Shanghai'
@@ -52,6 +55,29 @@ export function createClaudeAdapter(claudeHome: string): SourceAdapter {
         return { events: historyEvents, cursor: null, done: true }
       }
       return { events: [], cursor: null, done: true }
+    },
+    listSessionFiles() {
+      return listJsonlTree(path.join(claudeHome, 'projects'))
+    },
+    async parseSessionFile(filePath: string): Promise<ParsedSessionFile> {
+      const parser = createClaudeLineParser(sourceId)
+      let session: SessionStamp | null = null
+      let title: string | null = null
+      await forEachLine(filePath, (line) => {
+        parser.push(line)
+        if (session === null) {
+          session = claudeSessionFromLine(line)
+        }
+        if (title === null) {
+          title = claudeUserTitleFromLine(line)
+        }
+      })
+      const events = parser.finish().events
+      return {
+        events,
+        evidence: [],
+        session: resolveSessionStamp('claude-code', filePath, session, events[0]?.occurredAt ?? null, title),
+      }
     },
   }
 }
@@ -110,6 +136,7 @@ function collectJsonl(directory: string, names: readonly string[]): string[] {
       files.push(...collectJsonl(child, nested))
       continue
     }
+    // 整目录读入内存的旧路径仍跳过 30 MB 以上的文件。正式扫描使用 listSessionFiles，不因大小跳过。
     if (name.endsWith('.jsonl') && info.isFile() && info.size > 0 && info.size < 30_000_000) {
       files.push(child)
     }

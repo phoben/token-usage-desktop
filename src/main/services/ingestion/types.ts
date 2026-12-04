@@ -1,4 +1,5 @@
 import type { WorkspaceEvidence } from '../usage/attribution'
+import type { SessionStamp } from '../usage/session-identity'
 import type { CanonicalEvent } from '../usage/event'
 
 export type EventEvidence = {
@@ -31,8 +32,22 @@ export type ReadBatch = {
   readonly done: boolean
 }
 
+export type ListedSessionFile = {
+  readonly path: string
+  readonly size: number
+  readonly mtimeMs: number
+}
+
+export type ParsedSessionFile = {
+  readonly events: readonly CanonicalEvent[]
+  readonly evidence: readonly EventEvidence[]
+  readonly session?: SessionStamp | null
+}
+
 export type SourceAdapter = {
   readonly descriptor: ToolDescriptor
   discover(): readonly Discovery[]
   readBatch(sourceId: string, cursor: string | null): ReadBatch
+  listSessionFiles?(): readonly ListedSessionFile[]
+  parseSessionFile?(filePath: string): Promise<ParsedSessionFile>
 }

@@ -25,6 +25,12 @@ export type AssignmentRecord = {
   name: string
   tool: string
   model: string
+  workspace: string | null
+  workspacePath: string | null
+  sessionLabel: string | null
+  statDay: string
+  occurredAt: string
+  hidden: boolean
   input: number | null
   output: number | null
   cache: number | null
@@ -34,7 +40,7 @@ export type AssignmentRecord = {
 
 export type DateKey = 'today' | 'yesterday' | 'week' | 'month' | 'calendar-month' | 'custom'
 
-export type LedgerKind = 'project' | 'workspace' | 'tool' | 'model' | 'note'
+export type LedgerKind = 'project' | 'workspace' | 'tool' | 'session' | 'model' | 'note'
 
 export type ToolIconName = 'codex' | 'claude'
 
@@ -57,6 +63,7 @@ export type LedgerView = {
   ledgerTitle: string
   firstColumnTitle: string
   totalLabel: string
+  exclusionNote: string | null
   reportMessage: string | null
   emptyMessage: string | null
 }

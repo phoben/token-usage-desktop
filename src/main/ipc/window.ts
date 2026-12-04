@@ -38,4 +38,9 @@ export function registerWindowIpc(): void {
     assertNoPayload(args)
     senderWindow(event)?.close()
   })
+
+  ipcMain.handle(windowChannels.shown, (event, ...args: unknown[]): boolean => {
+    assertNoPayload(args)
+    return senderWindow(event)?.isVisible() ?? false
+  })
 }

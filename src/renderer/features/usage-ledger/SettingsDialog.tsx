@@ -1,16 +1,33 @@
 import type { ReactElement } from 'react'
-import { Modal, Switch, Tag } from 'antd'
+import { Button, Modal, Radio, Switch, Tag } from 'antd'
+import type { ScanMode } from '@shared/contracts/scan-interval'
 import { ToolGlyph } from './icons'
 
 type SettingsDialogProps = {
   open: boolean
   startupEnabled: boolean
+  scanMode: ScanMode
   timeZone: string
+  excludedDirectories: readonly string[]
   onClose: () => void
   onToggleStartup: () => void
+  onScanMode: (mode: ScanMode) => void
+  onAddExcluded: () => void
+  onRemoveExcluded: (directory: string) => void
 }
 
-export function SettingsDialog({ open, startupEnabled, timeZone, onClose, onToggleStartup }: SettingsDialogProps): ReactElement {
+export function SettingsDialog({
+  open,
+  startupEnabled,
+  scanMode,
+  timeZone,
+  excludedDirectories,
+  onClose,
+  onToggleStartup,
+  onScanMode,
+  onAddExcluded,
+  onRemoveExcluded,
+}: SettingsDialogProps): ReactElement {
   return (
     <Modal
       open={open}
@@ -37,6 +54,57 @@ export function SettingsDialog({ open, startupEnabled, timeZone, onClose, onTogg
           </div>
           <Switch aria-label="开机启动" checked={startupEnabled} onChange={onToggleStartup} />
         </div>
+        <div className="border-t border-[var(--line)] px-[19px] py-4">
+          <strong className="mb-1 block text-[13px]">扫描间隔</strong>
+          <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">
+            实时 10 秒，标准 60 秒，延迟 300 秒。默认标准。窗口在托盘里仍按此间隔采集，回到窗口后再查询。
+          </p>
+          <Radio.Group
+            className="mt-3"
+            aria-label="扫描间隔"
+            value={scanMode}
+            onChange={(event) => {
+              const value: unknown = event.target.value
+              if (value === 'live' || value === 'standard' || value === 'delayed') {
+                onScanMode(value)
+              }
+            }}
+          >
+            <Radio value="live">实时</Radio>
+            <Radio value="standard">标准</Radio>
+            <Radio value="delayed">延迟</Radio>
+          </Radio.Group>
+        </div>
+        <div className="border-t border-[var(--line)] px-[19px] py-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <strong className="mb-1 block text-[13px]">排除工作区</strong>
+              <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">
+                选中的本地目录及其子目录不再采集，也不会出现在项目或待归属中。取消排除后，已经入账的用量会重新显示。
+              </p>
+            </div>
+            <Button onClick={onAddExcluded}>添加目录</Button>
+          </div>
+          {excludedDirectories.length === 0 ? <p className="mt-3 mb-0 text-xs text-[var(--meta)]">当前没有排除目录。</p> : null}
+          <ul className="m-0 mt-3 list-none p-0">
+            {excludedDirectories.map((directory) => (
+              <li key={directory} className="flex items-center gap-3 border-t border-[var(--line)] py-2 first:border-t-0">
+                <span className="min-w-0 flex-1 truncate font-mono text-[11px]" title={directory}>
+                  {directory}
+                </span>
+                <Button
+                  size="small"
+                  aria-label={`移除排除目录 ${directory}`}
+                  onClick={() => {
+                    onRemoveExcluded(directory)
+                  }}
+                >
+                  移除
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
         <div className="flex items-center justify-between gap-5 border-t border-[var(--line)] px-[19px] py-4">
           <div>
             <strong className="mb-1 block text-[13px]">关闭窗口后驻留托盘</strong>
@@ -57,7 +125,7 @@ export function SettingsDialog({ open, startupEnabled, timeZone, onClose, onTogg
         <div className="flex items-center justify-between gap-5 border-t border-[var(--line)] px-[19px] py-4">
           <div>
             <strong className="mb-1 block text-[13px]">离线使用 · 无需登录</strong>
-            <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">只保存统计必需信息，不保存会话正文、标题或认证信息。</p>
+            <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">保存用量、归属和一句会话标题。不保存完整回复或认证信息。</p>
           </div>
           <span className="text-[11px] text-[var(--meta)]">零遥测</span>
         </div>

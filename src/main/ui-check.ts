@@ -207,16 +207,22 @@ async function clickNamed(window: BrowserWindow, selector: string): Promise<void
 async function clickDialogText(window: BrowserWindow, text: string): Promise<void> {
   const clicked = await window.webContents.executeJavaScript(`(() => {
     const node = [...document.querySelectorAll('.ant-modal label, .ant-modal button')].find((item) => item.textContent?.includes(${JSON.stringify(text)}))
-    if (!(node instanceof HTMLElement)) {
-      return false
+    if (node instanceof HTMLElement) {
+      const input = node.querySelector('input')
+      if (input instanceof HTMLElement) {
+        input.click()
+      } else {
+        node.click()
+      }
+      return true
     }
-    const input = node.querySelector('input')
+    const row = [...document.querySelectorAll('.ant-modal tr')].find((item) => item.textContent?.includes(${JSON.stringify(text)}))
+    const input = row?.querySelector('input')
     if (input instanceof HTMLElement) {
       input.click()
-    } else {
-      node.click()
+      return true
     }
-    return true
+    return false
   })()`)
   assert(clicked === true, `弹窗里没有点到${text}`)
 }
@@ -304,7 +310,7 @@ void app.whenReady().then(async () => {
     assert(all.reminder.includes('2'), `待归属条数不是 2：${all.reminder}`)
     assert(!all.projectNames.some((name) => name.includes('待归属')), `项目表出现了待归属：${all.projectNames.join(',')}`)
     assert(all.expandLabels.length === 0, `没有项目行时不该有展开按钮：${all.expandLabels.join(',')}`)
-    assert(all.status.includes('已连接本地账本'), `状态不是已连接：${all.status}`)
+    assert(all.status.includes('已是最新'), `状态不是已是最新：${all.status}`)
 
     await choose(window, 'tool', 'Codex')
     const filtered = await waitFor(window, '110')
@@ -325,6 +331,7 @@ void app.whenReady().then(async () => {
       { directoryKey: 'dir-wt-b', label: '工作区二' },
       { directoryKey: 'dir-clone', label: '克隆' },
     ])
+    writeWorkspace(ledger, codexEvent, { directoryKey: 'dir-main', label: 'D:/sample/主目录', repoId: 'sample-repo' })
     writeWorkspace(ledger, claudeFinal, { directoryKey: 'dir-shared', label: '共用目录', repoId: 'sample-repo' })
     assignSelected(ledger, {
       identities: [codexEvent],
@@ -333,20 +340,24 @@ void app.whenReady().then(async () => {
     })
     await window.loadFile(path.resolve('out/renderer/index.html'))
     const placed = await waitFor(window, sampleProjectName)
-    assert(placed.body.includes('主目录 · 工作区一 · 工作区二 · 克隆'), `项目没有列出四个目录：${placed.body}`)
+    assert(!placed.body.includes('D:/sample'), `项目行仍显示目录绝对路径：${placed.body}`)
     assert(placed.footer.includes('219'), `写入归属后总计不是 219：${placed.footer}`)
     assert(placed.reminder.includes('1'), `写入归属后待归属不是 1：${placed.reminder}`)
     assert(placed.expandLabels.includes(`展开${sampleProjectName}`), `没有项目展开按钮：${placed.expandLabels.join(',')}`)
     const beforeExpand = placed.footer
     const queriesBeforeExpand = queries
     await clickExpand(window, `展开${sampleProjectName}`)
-    const expanded = await waitForKey(window, `tool:${sampleProjectId}:codex`)
+    const openedProject = await waitForKey(window, `workspace:${sampleProjectId}:dir-main`)
+    assert(openedProject.body.includes('主目录'), `展开后没有工作区名称：${openedProject.body}`)
+    assert(!openedProject.body.includes('D:/sample'), `工作区仍显示绝对路径：${openedProject.body}`)
+    await clickExpand(window, '展开主目录')
+    const expanded = await waitForKey(window, `tool:${sampleProjectId}:dir-main:codex`)
     assert(expanded.expandLabels.includes(`收起${sampleProjectName}`), `项目行没有展开：${expanded.expandLabels.join(',')}`)
     assert(expanded.footer === beforeExpand, `展开改变了总计：${beforeExpand} -> ${expanded.footer}`)
     assert(queries === queriesBeforeExpand, `展开触发了新的报表查询：${queriesBeforeExpand} -> ${queries}`)
     await clickExpand(window, `收起${sampleProjectName}`)
     const collapsed = await waitForLabel(window, `展开${sampleProjectName}`)
-    assert(!collapsed.expandKeys.includes(`tool:${sampleProjectId}:codex`), `收起后仍有工具行：${collapsed.expandKeys.join(',')}`)
+    assert(!collapsed.expandKeys.includes(`tool:${sampleProjectId}:dir-main:codex`), `收起后仍有工具行：${collapsed.expandKeys.join(',')}`)
     assert(collapsed.footer === beforeExpand, `收起改变了总计：${collapsed.footer}`)
     assert(queries === queriesBeforeExpand, `收起触发了新的报表查询：${queries}`)
 

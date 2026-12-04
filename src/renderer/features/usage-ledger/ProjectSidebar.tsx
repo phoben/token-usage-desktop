@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import { Tooltip } from 'antd'
-import { projectInitial } from './sidebar-layout'
+import { projectInitial, projectMarkColor } from './sidebar-layout'
 import { TokenAmount } from './TokenAmount'
 
 export type SidebarProject = {
@@ -101,7 +101,7 @@ export function ProjectSidebar({
       >
         <span
           aria-hidden
-          className={`pointer-events-none absolute top-0 left-0 rounded-lg bg-white/[0.07] shadow-[inset_2px_0_0_#57c1ff] ${motion ? 'transition-[transform,width,height,opacity] duration-300 ease-out motion-reduce:transition-none' : ''}`}
+          className={`pointer-events-none absolute top-0 left-0 rounded-xl border-l-[3px] border-solid border-[#57c1ff] bg-[color-mix(in_oklch,#57c1ff_16%,#121417)] ${motion ? 'transition-[transform,width,height,opacity] duration-300 ease-out motion-reduce:transition-none' : ''}`}
           style={{
             width: indicator.width,
             height: indicator.height,
@@ -161,7 +161,8 @@ function ProjectMark({ name }: { name: string }): ReactElement {
   return (
     <span
       aria-hidden
-      className="project-mark grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-transparent bg-white/[0.06] text-[13px] font-semibold text-[#f3f3f3] transition-colors duration-150"
+      className="project-mark grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-transparent text-[13px] font-semibold text-[#f7f7f7]"
+      style={{ backgroundColor: projectMarkColor(name) }}
     >
       {projectInitial(name)}
     </span>
@@ -171,22 +172,12 @@ function ProjectMark({ name }: { name: string }): ReactElement {
 function PendingItem({ count, collapsed, onOpen }: { count: number; collapsed: boolean; onOpen: () => void }): ReactElement {
   return (
     <Tooltip title={collapsed ? `待归属提醒 · ${count} 项` : undefined} placement="right">
-      <button
-        type="button"
-        className="project-row group relative z-10 mt-3 shrink-0 rounded-lg border border-white/10 bg-white/[0.04] text-[#f9f9f9] hover:border-white/20"
-        aria-haspopup="dialog"
-        aria-label={`管理 ${count} 条待归属记录`}
-        onClick={onOpen}
-      >
-        <span className="project-balance" />
-        <span className="project-mark relative grid h-8 w-8 shrink-0 place-items-center text-sm font-semibold">
-          待
-          <span className="pending-badge absolute -top-1 -right-1 min-w-4 rounded-full bg-[#101111] px-1 text-center font-mono text-[10px] leading-4 text-[var(--warn)]">{count}</span>
+      <button type="button" className="pending-card" aria-haspopup="dialog" aria-label={`管理 ${count} 条待归属记录`} onClick={onOpen}>
+        <span className="pending-card-copy">
+          <span className="pending-card-title">待归属提醒</span>
+          <span className="pending-card-hint">这些用量还没写入项目</span>
         </span>
-        <span className="project-title text-[13px] leading-5 font-semibold">待归属提醒</span>
-        <span className="project-gap" />
-        <span className="project-today font-mono text-xs font-medium text-[var(--warn)]">{count}</span>
-        <span className="project-balance" />
+        <span className="pending-card-count">{count}</span>
       </button>
     </Tooltip>
   )

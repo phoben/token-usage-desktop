@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3'
 import type { EventStore } from './apply'
-import type { StoredEvent } from './event'
+import { eventIdentity, type StoredEvent } from './event'
 import { metricValue, type Metric } from './metric'
 
 type SqliteDatabase = BetterSqlite3.Database
@@ -20,6 +20,19 @@ type UsageRow = {
   cache_write_value: number | null
   output_state: string
   output_value: number | null
+}
+
+export function readEventTimes(db: SqliteDatabase): { id: string; occurredAt: string }[] {
+  const rows = db.prepare('SELECT tool_id, source_id, event_key, occurred_at FROM usage_events').all()
+  return rows.map((row) => {
+    if (!isTimeRow(row)) {
+      throw new Error('用量事件发生时间无法读取')
+    }
+    return {
+      id: eventIdentity({ toolId: row.tool_id, sourceId: row.source_id, eventKey: row.event_key }),
+      occurredAt: row.occurred_at,
+    }
+  })
 }
 
 export function readStoredEvents(db: SqliteDatabase): StoredEvent[] {
@@ -147,6 +160,19 @@ function toMetric(state: string, value: number | null): Metric {
     return { state: 'unsupported' }
   }
   throw new Error('用量指标无效')
+}
+
+function isTimeRow(row: unknown): row is { tool_id: string; source_id: string; event_key: string; occurred_at: string } {
+  if (typeof row !== 'object' || row === null) {
+    return false
+  }
+  const record = row as Record<string, unknown>
+  return (
+    typeof record.tool_id === 'string' &&
+    typeof record.source_id === 'string' &&
+    typeof record.event_key === 'string' &&
+    typeof record.occurred_at === 'string'
+  )
 }
 
 function isUsageRow(row: unknown): row is UsageRow {

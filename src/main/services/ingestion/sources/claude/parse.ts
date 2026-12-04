@@ -19,63 +19,78 @@ type Draft = {
 }
 
 export function parseClaudeTranscript(jsonl: string, sourceId: string): ClaudeParseResult {
+  const parser = createClaudeLineParser(sourceId)
+  for (const line of jsonl.split('\n')) {
+    parser.push(line)
+  }
+  return parser.finish()
+}
+
+export function createClaudeLineParser(sourceId: string): {
+  push(line: string): void
+  finish(): ClaudeParseResult
+} {
   const drafts = new Map<string, Draft>()
   let ignoredRollups = 0
   let gaps = 0
-  for (const line of jsonl.split('\n')) {
-    if (line.trim().length === 0) {
-      continue
-    }
-    let row: unknown
-    try {
-      row = JSON.parse(line) as unknown
-    } catch {
-      if (line.includes('"usage"')) {
-        gaps += 1
-      }
-      continue
-    }
-    if (!isRecord(row)) {
-      continue
-    }
-    if (row.type === 'result') {
-      ignoredRollups += 1
-      continue
-    }
-    if (row.type !== 'assistant' || !isRecord(row.message)) {
-      continue
-    }
-    const usage = readUsage(row.message.usage)
-    const messageId = typeof row.message.id === 'string' ? row.message.id : ''
-    const occurredAt = typeof row.timestamp === 'string' && !Number.isNaN(Date.parse(row.timestamp)) ? row.timestamp : null
-    if (usage === null || messageId.length === 0 || occurredAt === null) {
-      if (row.message.usage !== undefined) {
-        gaps += 1
-      }
-      continue
-    }
-    const eventKey = digest(messageId)
-    const existing = drafts.get(eventKey)
-    drafts.set(eventKey, {
-      eventKey,
-      occurredAt,
-      model: readModel(row.message.model),
-      revision: existing === undefined ? 1 : existing.revision + 1,
-      usage,
-    })
-  }
   return {
-    events: [...drafts.values()].map((draft) => ({
-      toolId,
-      sourceId,
-      eventKey: draft.eventKey,
-      occurredAt: draft.occurredAt,
-      model: draft.model,
-      revision: draft.revision,
-      usage: draft.usage,
-    })),
-    ignoredRollups,
-    gaps,
+    push(line: string) {
+      if (line.trim().length === 0) {
+        return
+      }
+      let row: unknown
+      try {
+        row = JSON.parse(line) as unknown
+      } catch {
+        if (line.includes('"usage"')) {
+          gaps += 1
+        }
+        return
+      }
+      if (!isRecord(row)) {
+        return
+      }
+      if (row.type === 'result') {
+        ignoredRollups += 1
+        return
+      }
+      if (row.type !== 'assistant' || !isRecord(row.message)) {
+        return
+      }
+      const usage = readUsage(row.message.usage)
+      const messageId = typeof row.message.id === 'string' ? row.message.id : ''
+      const occurredAt = typeof row.timestamp === 'string' && !Number.isNaN(Date.parse(row.timestamp)) ? row.timestamp : null
+      if (usage === null || messageId.length === 0 || occurredAt === null) {
+        if (row.message.usage !== undefined) {
+          gaps += 1
+        }
+        return
+      }
+      const eventKey = digest(messageId)
+      const existing = drafts.get(eventKey)
+      drafts.set(eventKey, {
+        eventKey,
+        occurredAt,
+        model: readModel(row.message.model),
+        revision: existing === undefined ? 1 : existing.revision + 1,
+        usage,
+      })
+    },
+    finish() {
+      return {
+        events: [...drafts.values()].map((draft) => ({
+          toolId,
+          sourceId,
+          eventKey: draft.eventKey,
+          occurredAt: draft.occurredAt,
+          model: draft.model,
+          revision: draft.revision,
+          usage: draft.usage,
+        })),
+        ignoredRollups,
+        gaps,
+      }
+    },
   }
 }
 

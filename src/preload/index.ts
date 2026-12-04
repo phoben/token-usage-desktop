@@ -1,8 +1,10 @@
-import { contextBridge, ipcRenderer } from 'electron'
-import type { AssignmentRequest, DesktopApi, ExportResult } from '../shared/contracts/desktop-api'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { isScanActivity, scanChannels, type ScanActivity } from '../shared/contracts/scan-activity'
+import type { ScanMode } from '../shared/contracts/scan-interval'
+import type { AssignmentRequest, DesktopApi, ExportResult, SuppressUnassignedRequest } from '../shared/contracts/desktop-api'
 import { reportChannels } from '../shared/contracts/report-channels'
+import type { ReportQuery, UnassignedItem, UnassignedListRequest } from '../shared/contracts/usage-report'
 import { settingsChannels } from '../shared/contracts/settings-channels'
-import type { ReportQuery } from '../shared/contracts/usage-report'
 import { windowChannels } from '../shared/contracts/window-channels'
 
 const api: DesktopApi = {
@@ -10,16 +12,52 @@ const api: DesktopApi = {
     minimize: () => ipcRenderer.invoke(windowChannels.minimize),
     toggleMaximize: () => ipcRenderer.invoke(windowChannels.toggleMaximize),
     close: () => ipcRenderer.invoke(windowChannels.close),
+    isShown: () => ipcRenderer.invoke(windowChannels.shown),
   },
   report: {
     query: (request: ReportQuery) => ipcRenderer.invoke(reportChannels.query, request),
+    unassigned: (request: UnassignedListRequest): Promise<readonly UnassignedItem[]> =>
+      ipcRenderer.invoke(reportChannels.unassigned, request),
     assign: (request: AssignmentRequest) => ipcRenderer.invoke(reportChannels.assign, request),
+    suppress: (request: SuppressUnassignedRequest) => ipcRenderer.invoke(reportChannels.suppress, request),
     export: (request: ReportQuery): Promise<ExportResult | null> => ipcRenderer.invoke(reportChannels.export, request),
+  },
+  scan: {
+    onActivity: (listener) => subscribeActivity(listener),
+    onUpdated: (listener) => subscribeUpdated(listener),
   },
   settings: {
     readStartup: () => ipcRenderer.invoke(settingsChannels.readStartup),
     setStartup: (enabled: boolean) => ipcRenderer.invoke(settingsChannels.setStartup, enabled),
+    readScanMode: () => ipcRenderer.invoke(settingsChannels.readScanMode),
+    setScanMode: (mode: ScanMode) => ipcRenderer.invoke(settingsChannels.setScanMode, mode),
+    readExcludedDirectories: (): Promise<readonly string[]> => ipcRenderer.invoke(settingsChannels.readExcludedDirectories),
+    setExcludedDirectories: (directories: readonly string[]): Promise<readonly string[]> =>
+      ipcRenderer.invoke(settingsChannels.setExcludedDirectories, directories),
+    chooseExcludedDirectories: (): Promise<readonly string[]> => ipcRenderer.invoke(settingsChannels.chooseExcludedDirectories),
   },
 }
 
 contextBridge.exposeInMainWorld('api', api)
+
+function subscribeActivity(listener: (activity: ScanActivity) => void): () => void {
+  const wrapped = (_event: IpcRendererEvent, value: unknown): void => {
+    if (isScanActivity(value)) {
+      listener(value)
+    }
+  }
+  ipcRenderer.on(scanChannels.activity, wrapped)
+  return () => {
+    ipcRenderer.removeListener(scanChannels.activity, wrapped)
+  }
+}
+
+function subscribeUpdated(listener: () => void): () => void {
+  const wrapped = (): void => {
+    listener()
+  }
+  ipcRenderer.on(scanChannels.updated, wrapped)
+  return () => {
+    ipcRenderer.removeListener(scanChannels.updated, wrapped)
+  }
+}

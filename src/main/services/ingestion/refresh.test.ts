@@ -7,7 +7,7 @@ import { statDay } from '../usage/aggregate'
 import { createMemoryEventStore } from '../usage/memory-store'
 import { metricValue } from '../usage/metric'
 import { buildUsageReport } from '../usage/report'
-import { refreshIntervalMs, startIngestion } from './ingest'
+import { delayedScanIntervalMs, liveScanIntervalMs, standardScanIntervalMs, startIngestion } from './ingest'
 import { createCodexAdapter } from './sources/codex/adapter'
 import { digest } from './sources/codex/parse'
 
@@ -15,9 +15,11 @@ const sampleCount = 20
 const sampleIntervalMs = 200
 const visibilityThresholdMs = 60_000
 
-test('the shipped refresh interval stays inside the one-minute visibility threshold', () => {
-  assert.equal(refreshIntervalMs, 5_000)
-  assert.equal(refreshIntervalMs < visibilityThresholdMs, true)
+test('the live scan interval stays inside the one-minute visibility threshold', () => {
+  assert.equal(liveScanIntervalMs, 10_000)
+  assert.equal(standardScanIntervalMs, 60_000)
+  assert.equal(delayedScanIntervalMs, 300_000)
+  assert.equal(liveScanIntervalMs < visibilityThresholdMs, true)
 })
 
 test('a running ingestion sees new files and appends once', async () => {
@@ -69,7 +71,7 @@ test('a running ingestion sees new files and appends once', async () => {
     assert.equal(metricValue(report.totals.total), sampleCount * 2 * 11)
     const failures = [...newLatencies, ...appendLatencies].filter((elapsed) => elapsed >= visibilityThresholdMs)
     console.log(
-      `refresh samples new=${sampleCount} append=${sampleCount} interval=${sampleIntervalMs} shippedInterval=${refreshIntervalMs} threshold=${visibilityThresholdMs} fail=${failures.length} maxNew=${Math.max(...newLatencies)} maxAppend=${Math.max(...appendLatencies)}`,
+      `refresh samples new=${sampleCount} append=${sampleCount} interval=${sampleIntervalMs} shippedInterval=${standardScanIntervalMs} threshold=${visibilityThresholdMs} fail=${failures.length} maxNew=${Math.max(...newLatencies)} maxAppend=${Math.max(...appendLatencies)}`,
     )
     assert.equal(failures.length, 0)
   } finally {
@@ -103,10 +105,8 @@ test('today is stored before history and a second scan does not add either again
     { intervalMs: 60_000 },
   )
   try {
-    assert.deepEqual(order, [digest('response', todayId)])
-    await new Promise<void>((resolve) => {
-      setImmediate(resolve)
-    })
+    assert.equal(order.length, 0)
+    await running.whenIdle()
     assert.deepEqual(order, [digest('response', todayId), digest('response', historyId)])
     await delay(50)
     assert.equal(inner.events().length, 2)

@@ -4,6 +4,8 @@ import type { ReportQuery } from '../../../shared/contracts/usage-report'
 import type { ToolDescriptor } from '../ingestion/types'
 import { claudeFinal, codexEvent } from './examples'
 import { unknownMetric, type Metric } from './metric'
+import { eventIdentity } from './event'
+import type { ProjectCatalogEntry } from './assignment-store'
 import { buildUsageReport, type ReportEvent } from './report'
 
 const tools: readonly ToolDescriptor[] = [
@@ -89,6 +91,108 @@ test('an empty range stays unknown instead of zero', () => {
   assert.equal(report.projectsInScope.length, 0)
   assert.equal(report.unassignedEventCount, 0)
   assert.equal(report.allToday.state, 'known')
+})
+
+test('an excluded workspace leaves projects, unassigned rows, and totals', () => {
+  const hidden = {
+    ...attributedCodex(),
+    directory: { directoryKey: 'bots', label: 'D:/work/bots/super-2' },
+  }
+  const visible = unassignedClaude()
+  const report = buildUsageReport([hidden, visible], query, tools, { excludedDirectories: ['D:/work/bots'] })
+  assert.equal(report.projectsInScope.length, 0)
+  assert.equal(report.unassignedEventCount, 1)
+  assert.equal(metricValue(report.totals.total), 109)
+  assert.deepEqual(report.omittedWorkspaces, [{ label: 'D:/work/bots/super-2', excludedBy: 'D:/work/bots' }])
+})
+
+test('a project catalog keeps an excluded path visible and marks it', () => {
+  const hidden = {
+    ...attributedCodex(),
+    directory: { directoryKey: 'bots', label: 'D:/work/bots/super-2' },
+  }
+  const visible = {
+    ...attributedCodex(),
+    event: { ...attributedCodex().event, eventKey: 'visible-call' },
+    directory: { directoryKey: 'app', label: 'D:/work/app' },
+  }
+  const catalog = new Map<string, ProjectCatalogEntry>([
+    [
+      'aoy',
+      {
+        remoteUrl: null,
+        ownerName: null,
+        authorName: null,
+        authorEmail: null,
+        branchName: null,
+        workspaceLabels: ['D:/work/bots/super-2', 'D:/work/app', 'D:/work/bots-other'],
+      },
+    ],
+  ])
+  const report = buildUsageReport([hidden, visible], query, tools, {
+    excludedDirectories: ['D:/work/bots'],
+    projectCatalog: catalog,
+  })
+  const reference = report.projectReferences.find((item) => item.projectId === 'aoy')
+  assert.deepEqual(reference?.workspaceLabels, ['D:/work/bots/super-2', 'D:/work/app', 'D:/work/bots-other'])
+  assert.deepEqual(reference?.excludedWorkspaceLabels, ['D:/work/bots/super-2'])
+  assert.equal(report.projectsInScope[0]?.workspaces.length, 1)
+  assert.equal(report.projectsInScope[0]?.workspaces[0]?.name, 'app')
+})
+
+test('an unassigned record shows the folder context instead of the full path', () => {
+  const hidden = unassignedClaude()
+  const report = buildUsageReport(
+    [{ ...hidden, directory: { directoryKey: 'dir', label: 'D:/bots/super-2' } }],
+    query,
+    tools,
+  )
+  assert.equal(report.unassigned[0]?.workspaceName, 'super-2')
+  assert.equal(report.unassigned[0]?.workspacePath, 'D:/bots/super-2')
+})
+
+test('suppressed unassigned records stay out of reminders and visible totals', () => {
+  const hidden = unassignedClaude()
+  const suppressed = new Set([eventIdentity(hidden.event)])
+  const report = buildUsageReport([attributedCodex(), hidden], query, tools, { suppressedUnassignedIds: suppressed })
+  assert.equal(report.unassignedEventCount, 0)
+  assert.equal(metricValue(report.totals.total), 219)
+  assert.equal(report.unassignedUsage.total.state, 'unknown')
+  const listed = buildUsageReport([attributedCodex(), hidden], query, tools, {
+    suppressedUnassignedIds: suppressed,
+    includeHiddenUnassigned: true,
+  }).unassigned
+  assert.equal(listed.length, 1)
+  assert.equal(listed[0]?.hidden, true)
+})
+
+test('sessions sit between a tool and its models', () => {
+  const first = attributedCodex()
+  const second: ReportEvent = {
+    ...attributedCodex(),
+    event: { ...first.event, eventKey: 'second-call', occurredAt: '2026-12-03T02:00:00.000Z' },
+    session: { sessionKey: 'later', startedAt: '2026-12-03T02:00:00.000Z', title: '整理稍后的会话' },
+  }
+  const early: ReportEvent = {
+    ...first,
+    session: { sessionKey: 'early', startedAt: '2026-12-03T01:00:00.000Z', title: '' },
+  }
+  const report = buildUsageReport([early, second], query, tools)
+  const sessions = report.projectsInScope[0]?.workspaces[0]?.tools[0]?.sessions
+  assert.equal(sessions?.length, 2)
+  assert.equal(sessions?.[0]?.label, '整理稍后的会话')
+  assert.equal(sessions?.[0]?.timeLabel, '2026-12-03 10:00:00')
+  assert.equal(sessions?.[0]?.models[0]?.model, 'gpt-5')
+  assert.equal(sessions?.[1]?.label, '2026-12-03 09:00:00')
+  assert.equal(metricValue(report.totals.total), 220)
+  const missing = buildUsageReport([attributedCodex()], query, tools)
+  assert.equal(missing.projectsInScope[0]?.workspaces[0]?.tools[0]?.sessions[0]?.label, '未标明会话')
+  const listed = buildUsageReport(
+    [{ ...unassignedClaude(), session: { sessionKey: 'one', startedAt: '2026-12-03T01:00:00.000Z', title: '核对未归属会话' } }],
+    query,
+    tools,
+  )
+  assert.equal(listed.unassigned[0]?.sessionLabel, '核对未归属会话')
 })
 
 test('the same events produce the same totals without an expand input', () => {

@@ -5,8 +5,10 @@ import './refresh-check-env'
 import { refreshCodexHome, representativeFileCount } from './refresh-check-env'
 import { openLedgerDatabase } from './db/open-database'
 import { registerReportIpc } from './ipc/report'
+import { registerWindowIpc } from './ipc/window'
 import { registerStandInSettings } from './ipc/settings-stand-in'
-import { refreshIntervalMs, startIngestion } from './services/ingestion/ingest'
+import { writeScanMode } from './scan-mode'
+import { liveScanIntervalMs, startIngestion } from './services/ingestion/ingest'
 import { productionAdapters } from './services/ingestion/production-registry'
 import { statDay } from './services/usage/aggregate'
 import { createSqliteEventStore, readStoredEvents } from './services/usage/sqlite-store'
@@ -73,9 +75,11 @@ void app.whenReady().then(async () => {
   }
   const ledger = openLedgerDatabase()
   let exitCode = 1
-  const running = startIngestion(productionAdapters, createSqliteEventStore(ledger))
+  writeScanMode(app.getPath('userData'), 'live')
+  const running = startIngestion(productionAdapters, createSqliteEventStore(ledger), { intervalMs: liveScanIntervalMs })
   try {
     registerStandInSettings([])
+    registerWindowIpc()
     registerReportIpc({
       database() {
         return ledger
@@ -96,11 +100,13 @@ void app.whenReady().then(async () => {
       },
     })
     await window.loadFile(path.resolve('out/renderer/index.html'))
+    window.show()
+    window.focus()
     await waitForText(window, '已连接本地账本')
     const today = statDay(new Date().toISOString(), timeZone)
     const historyReady = await waitForCount(ledger, representativeFileCount)
     assert(historyReady, `首次历史回填没有在 ${visibilityThresholdMs} ms 内完成`)
-    await delay(refreshIntervalMs + 500)
+    await delay(liveScanIntervalMs + 500)
     const stored = readStoredEvents(ledger)
     const historyCount = stored.filter((event) => statDay(event.occurredAt, timeZone) !== today).length
     const todayBefore = stored.filter((event) => statDay(event.occurredAt, timeZone) === today).length
@@ -121,7 +127,7 @@ void app.whenReady().then(async () => {
         failures.push(index)
       }
     }
-    await delay(refreshIntervalMs + 500)
+    await delay(liveScanIntervalMs + 500)
     const after = readStoredEvents(ledger)
     const historyAfter = after.filter((event) => statDay(event.occurredAt, timeZone) !== today).length
     const todayAfter = after.filter((event) => statDay(event.occurredAt, timeZone) === today).length
@@ -131,10 +137,10 @@ void app.whenReady().then(async () => {
     const version = JSON.parse(readFileSync(path.resolve('package.json'), 'utf8')) as { version?: string }
     const maxMs = latencies.length === 0 ? 0 : Math.max(...latencies)
     console.log(
-      `refresh-window visible=${sampleCount - failures.length}/${sampleCount} ratio=${ratio.toFixed(2)} interval=${refreshIntervalMs} historyFiles=${representativeFileCount} threshold=${visibilityThresholdMs} fail=${failures.length} maxMs=${Math.round(maxMs)} app=${version.version ?? 'unknown'} electron=${process.versions.electron}`,
+      `refresh-window visible=${sampleCount - failures.length}/${sampleCount} ratio=${ratio.toFixed(2)} mode=live interval=${liveScanIntervalMs} historyFiles=${representativeFileCount} threshold=${visibilityThresholdMs} fail=${failures.length} maxMs=${Math.round(maxMs)} app=${version.version ?? 'unknown'} electron=${process.versions.electron}`,
     )
     assert(ratio >= 0.95, `当日可见比例低于 95%：${ratio}`)
-    assert(refreshIntervalMs === 5_000, '正式复扫间隔不是 5 秒')
+    assert(liveScanIntervalMs === 10_000, '实时复扫间隔不是 10 秒')
     exitCode = 0
   } catch (error) {
     console.error(error)

@@ -1,7 +1,17 @@
+export type RepositoryProfile = {
+  readonly name: string
+  readonly remoteUrl: string
+  readonly owner: string | null
+  readonly authorName: string | null
+  readonly authorEmail: string | null
+  readonly branch: string | null
+}
+
 export type WorkspaceEvidence = {
   readonly directoryKey: string
   readonly label: string
   readonly repoId: string | null
+  readonly profile?: RepositoryProfile | null
 }
 
 export type DirectorySource = {

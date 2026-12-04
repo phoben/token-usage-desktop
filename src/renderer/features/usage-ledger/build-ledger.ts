@@ -33,6 +33,7 @@ export function buildLedger(input: BuildInput): LedgerView {
     ledgerTitle: scopeAll ? '项目账本' : '工作区账本',
     firstColumnTitle: scopeAll ? '项目 / 工作区 / 工具 / 模型' : '工作区 / 工具 / 模型',
     totalLabel: totalLabel(scopeAll, pendingInScope),
+    exclusionNote: null,
     reportMessage: reportMessage(visible.length > 0, input.hasSample),
     emptyMessage: emptyMessage(visible.length > 0, input.hasSample),
   }

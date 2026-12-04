@@ -1,9 +1,13 @@
-import { refreshIntervalMs } from '../../../shared/contracts/refresh'
+import { standardScanIntervalMs } from '../../../shared/contracts/refresh'
+import type { ScanActivity } from '../../../shared/contracts/scan-activity'
 import { applyEvents, type ApplyResult, type EventStore } from '../usage/apply'
 import type { CanonicalEvent } from '../usage/event'
+import { scanSessionFiles } from './session-scan'
+import { createMemoryCheckpointStore, type CheckpointStore } from './source-file-store'
+import type { SessionStamp } from '../usage/session-identity'
 import type { Discovery, EventEvidence, SourceAdapter } from './types'
 
-export { refreshIntervalMs }
+export { delayedScanIntervalMs, liveScanIntervalMs, refreshIntervalMs, standardScanIntervalMs } from '../../../shared/contracts/refresh'
 
 export type IngestSourceResult = {
   readonly toolId: string
@@ -28,17 +32,130 @@ export function createRegistry(adapters: readonly SourceAdapter[]): readonly Sou
 
 export type IngestionRun = {
   stop(): void
+  setIntervalMs(intervalMs: number): void
+  whenIdle(): Promise<void>
+}
+
+export type IngestionOptions = {
+  readonly intervalMs?: number
+  readonly timeZone?: string
+  readonly parserVersion?: number
+  readonly attribute?: (evidence: readonly EventEvidence[]) => void
+  readonly rememberSession?: (events: readonly CanonicalEvent[], session: SessionStamp) => void
+  readonly checkpoints?: CheckpointStore
+  readonly commit?: (work: () => void) => void
+  readonly afterWrite?: () => void
+  readonly onActivity?: (activity: ScanActivity) => void
+  readonly onCommitted?: () => void
+  readonly excludedDirectories?: () => readonly string[]
 }
 
 export function startIngestion(
   adapters: readonly SourceAdapter[],
   store: EventStore,
-  options?: {
-    readonly intervalMs?: number
-    readonly attribute?: (evidence: readonly EventEvidence[]) => void
-  },
+  options?: IngestionOptions,
 ): IngestionRun {
-  const intervalMs = options?.intervalMs ?? refreshIntervalMs
+  if (adapters.length > 0 && adapters.every(hasSessionFiles)) {
+    return startFileIngestion(adapters, store, options)
+  }
+  return startBatchIngestion(adapters, store, options)
+}
+
+function startFileIngestion(
+  adapters: readonly SourceAdapter[],
+  store: EventStore,
+  options?: IngestionOptions,
+): IngestionRun {
+  const checkpoints = options?.checkpoints ?? createMemoryCheckpointStore()
+  let stopped = false
+  let running = true
+  let queued = false
+  let intervalMs = options?.intervalMs ?? standardScanIntervalMs
+  let resolveIdle: (() => void) | null = null
+  let idleWait = Promise.resolve()
+
+  function beginWait(): void {
+    idleWait = new Promise<void>((resolve) => {
+      resolveIdle = resolve
+    })
+  }
+
+  async function pass(): Promise<void> {
+    try {
+      await scanSessionFiles({
+        adapters,
+        store,
+        checkpoints,
+        timeZone: options?.timeZone ?? 'Asia/Shanghai',
+        ...(options?.parserVersion === undefined ? {} : { parserVersion: options.parserVersion }),
+        stopped: () => stopped,
+        ...(options?.attribute === undefined ? {} : { attribute: options.attribute }),
+        ...(options?.rememberSession === undefined ? {} : { rememberSession: options.rememberSession }),
+        ...(options?.commit === undefined ? {} : { commit: options.commit }),
+        ...(options?.afterWrite === undefined ? {} : { afterWrite: options.afterWrite }),
+        ...(options?.onActivity === undefined ? {} : { onActivity: options.onActivity }),
+        ...(options?.onCommitted === undefined ? {} : { onCommitted: options.onCommitted }),
+        ...(options?.excludedDirectories === undefined ? {} : { excludedDirectories: options.excludedDirectories }),
+      })
+    } finally {
+      if (!stopped && queued) {
+        queued = false
+        await pass()
+        return
+      }
+      running = false
+      const resolve = resolveIdle
+      resolveIdle = null
+      resolve?.()
+    }
+  }
+
+  function kick(): void {
+    if (stopped) {
+      return
+    }
+    if (running) {
+      queued = true
+      return
+    }
+    running = true
+    beginWait()
+    void pass()
+  }
+
+  beginWait()
+  setImmediate(() => {
+    void pass()
+  })
+  let timer = setInterval(kick, intervalMs)
+  return {
+    stop() {
+      stopped = true
+      clearInterval(timer)
+    },
+    setIntervalMs(next: number) {
+      intervalMs = next
+      clearInterval(timer)
+      if (!stopped) {
+        timer = setInterval(kick, intervalMs)
+      }
+    },
+    whenIdle() {
+      return running ? idleWait : Promise.resolve()
+    },
+  }
+}
+
+function hasSessionFiles(adapter: SourceAdapter): boolean {
+  return typeof adapter.listSessionFiles === 'function' && typeof adapter.parseSessionFile === 'function'
+}
+
+function startBatchIngestion(
+  adapters: readonly SourceAdapter[],
+  store: EventStore,
+  options?: IngestionOptions,
+): IngestionRun {
+  let intervalMs = options?.intervalMs ?? standardScanIntervalMs
   let stopped = false
   let scanning = false
 
@@ -95,13 +212,25 @@ export function startIngestion(
   }
 
   scan(true)
-  const timer = setInterval(() => {
+  let timer = setInterval(() => {
     scan(false)
   }, intervalMs)
   return {
     stop() {
       stopped = true
       clearInterval(timer)
+    },
+    setIntervalMs(next: number) {
+      intervalMs = next
+      clearInterval(timer)
+      if (!stopped) {
+        timer = setInterval(() => {
+          scan(false)
+        }, intervalMs)
+      }
+    },
+    whenIdle() {
+      return Promise.resolve()
     },
   }
 

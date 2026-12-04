@@ -106,6 +106,7 @@ void app.whenReady().then(async () => {
     assert(mainBundle.includes('汇总'), '正式主进程构建没有带上工作簿表')
     assert(mainBundle.includes('toBuffer'), '正式主进程构建没有带上 Node 写入入口')
     assert(mainBundle.includes('settings:read-startup'), '正式入口没有开机启动读取')
+    assert(mainBundle.includes('settings:read-scan-mode'), '正式入口没有扫描间隔读取')
     assert(mainBundle.includes('setLoginItemSettings'), '正式入口没有登记登录项')
     applyEvents(createSqliteEventStore(ledger), [
       { ...codexEvent, occurredAt },

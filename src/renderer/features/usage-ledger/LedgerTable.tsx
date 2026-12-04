@@ -1,28 +1,27 @@
 import type { CSSProperties, ReactElement } from 'react'
-import { Table, Tag } from 'antd'
+import { Button, Table } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { ChevronIcon, ToolGlyph } from './icons'
+import { ChevronIcon, DownloadIcon, ToolGlyph } from './icons'
 import { TokenAmount } from './TokenAmount'
 import type { LedgerRecord, LedgerView } from './types'
 
 type LedgerTableProps = {
   ledger: LedgerView
-  scopeLabel: string
   expandedKeys: readonly string[]
   onToggle: (key: string) => void
+  onExport: () => void
 }
 
-export function LedgerTable({ ledger, scopeLabel, expandedKeys, onToggle }: LedgerTableProps): ReactElement {
+export function LedgerTable({ ledger, expandedKeys, onToggle, onExport }: LedgerTableProps): ReactElement {
   const columns = createColumns(ledger.firstColumnTitle, expandedKeys, onToggle)
 
   return (
-    <section className="mt-6 overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--surface)]">
+    <section className="overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--surface)]">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--line)] px-5 py-[18px]">
         <h2 className="m-0 text-base leading-6 tracking-[-0.02em]">{ledger.ledgerTitle}</h2>
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 text-[11px] leading-5 text-[var(--muted)]">
-          <Tag className="m-0 border-0 bg-[color-mix(in_oklch,var(--info)_12%,transparent)] px-2 py-0.5 font-mono text-[10px] leading-4 text-[var(--info)]">本地账本</Tag>
-          <span>{scopeLabel}</span>
-        </div>
+        <Button className="h-[38px] shrink-0" icon={<DownloadIcon className="h-[15px] w-[15px]" />} onClick={onExport}>
+          导出当前范围
+        </Button>
       </div>
       {ledger.reportMessage !== null ? (
         <p className="mx-5 mt-4 mb-4 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 text-[13px] leading-6 text-[var(--fg-2)]" role="status">
@@ -114,8 +113,18 @@ function NameCell({ record, expanded, onToggle }: { record: LedgerRecord; expand
 
   const label = (
     <span className="min-w-0">
-      <span className={`text-[13px] font-semibold ${record.kind === 'model' ? 'font-normal text-[var(--fg-2)]' : 'text-[var(--fg)]'}`}>
-        {record.name}
+      <span
+        className={`text-[13px] ${
+          record.kind === 'model'
+            ? 'font-normal text-[var(--fg-2)]'
+            : record.kind === 'session'
+              ? 'font-normal text-[var(--fg)]'
+              : 'font-semibold text-[var(--fg)]'
+        }`}
+      >
+        <span className="inline-block max-w-full truncate align-bottom" title={record.name}>
+          {record.name}
+        </span>
         {record.detail !== null && record.detailPlacement === 'inline' ? <span className="text-[11px] font-normal text-[var(--meta)]"> · {record.detail}</span> : null}
       </span>
       {record.detail !== null && record.detailPlacement === 'block' ? <span className="mt-0.5 block text-[11px] font-normal text-[var(--meta)]">{record.detail}</span> : null}

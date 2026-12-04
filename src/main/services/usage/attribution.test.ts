@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mergeByRepository, projectForNewRecord, rememberSelected, type WorkspaceEvidence } from './attribution'
+import { preferredDirectoryLabel } from './assignment-store'
 
 const sameRepo = 'sample-repo'
+
+test('a placeholder directory label yields to the stored working directory', () => {
+  assert.equal(preferredDirectoryLabel('目录 fa48', 'D:/sample/aoy-erp'), 'D:/sample/aoy-erp')
+  assert.equal(preferredDirectoryLabel('D:/sample/worktree', 'D:/sample/other'), 'D:/sample/worktree')
+  assert.equal(preferredDirectoryLabel('目录 7753', null), '目录 7753')
+})
 
 test('one repository with four directories becomes one project', () => {
   const merged = mergeByRepository([

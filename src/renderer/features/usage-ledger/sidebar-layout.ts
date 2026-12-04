@@ -42,6 +42,28 @@ export function projectInitial(name: string): string {
   return first ?? '·'
 }
 
+const markPalette = [
+  'hsl(210 16% 38%)',
+  'hsl(168 14% 36%)',
+  'hsl(28 18% 40%)',
+  'hsl(250 12% 40%)',
+  'hsl(86 12% 36%)',
+  'hsl(340 14% 40%)',
+  'hsl(196 16% 36%)',
+  'hsl(48 16% 38%)',
+] as const
+
+/** 按名称稳定分配低饱和底色，同一个项目每次打开颜色不变。 */
+export function projectMarkColor(name: string): string {
+  let hash = 2166136261
+  for (const char of name) {
+    hash ^= char.codePointAt(0) ?? 0
+    hash = Math.imul(hash, 16777619)
+  }
+  const index = (hash >>> 0) % markPalette.length
+  return markPalette[index] ?? 'hsl(210 16% 38%)'
+}
+
 function readNumber(key: string): number {
   try {
     const raw = localStorage.getItem(key)

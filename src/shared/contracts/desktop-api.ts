@@ -1,9 +1,15 @@
-import type { ReportQuery, UsageReport } from './usage-report'
+import type { ScanActivity } from './scan-activity'
+import type { ScanMode } from './scan-interval'
+import type { ReportQuery, UnassignedItem, UnassignedListRequest, UsageReport } from './usage-report'
 
 export type AssignmentRequest = {
   readonly eventIds: readonly string[]
   readonly projectId: string
   readonly remember: boolean
+}
+
+export type SuppressUnassignedRequest = {
+  readonly eventIds: readonly string[]
 }
 
 export type ExportResult = {
@@ -15,14 +21,26 @@ export type DesktopApi = {
     minimize: () => Promise<void>
     toggleMaximize: () => Promise<void>
     close: () => Promise<void>
+    isShown: () => Promise<boolean>
   }
   report: {
     query: (request: ReportQuery) => Promise<UsageReport>
+    unassigned: (request: UnassignedListRequest) => Promise<readonly UnassignedItem[]>
     assign: (request: AssignmentRequest) => Promise<void>
+    suppress: (request: SuppressUnassignedRequest) => Promise<void>
     export: (request: ReportQuery) => Promise<ExportResult | null>
+  }
+  scan: {
+    onActivity: (listener: (activity: ScanActivity) => void) => () => void
+    onUpdated: (listener: () => void) => () => void
   }
   settings: {
     readStartup: () => Promise<boolean>
     setStartup: (enabled: boolean) => Promise<boolean>
+    readScanMode: () => Promise<ScanMode>
+    setScanMode: (mode: ScanMode) => Promise<ScanMode>
+    readExcludedDirectories: () => Promise<readonly string[]>
+    setExcludedDirectories: (directories: readonly string[]) => Promise<readonly string[]>
+    chooseExcludedDirectories: () => Promise<readonly string[]>
   }
 }

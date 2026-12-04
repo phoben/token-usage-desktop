@@ -18,16 +18,21 @@ export default defineConfig({
     },
   },
   build: {
+    ssr: true,
     outDir: 'out/main',
     emptyOutDir: true,
     sourcemap: true,
     minify: false,
-    lib: {
-      entry: path.resolve('src/main/index.ts'),
-      formats: ['es'],
-      fileName: () => 'index.js',
-    },
     rollupOptions: {
+      input: {
+        index: path.resolve('src/main/index.ts'),
+        'parse-worker': path.resolve('src/main/services/ingestion/parse-worker.ts'),
+      },
+      output: {
+        format: 'es',
+        entryFileNames: '[name].js',
+        chunkFileNames: 'chunks/[name].js',
+      },
       external,
     },
   },

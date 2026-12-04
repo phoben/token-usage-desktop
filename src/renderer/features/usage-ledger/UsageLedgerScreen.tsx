@@ -10,6 +10,8 @@ import { StatusBar } from './StatusBar'
 import { TitleBar } from './TitleBar'
 import { useLedgerReport } from './useLedgerReport'
 import { useSidebarFrame } from './useSidebarFrame'
+import { WindowChrome } from './window-frame'
+import { WorkspacePathList } from './WorkspacePathList'
 
 export function UsageLedgerScreen(): ReactElement {
   const ledger = useLedgerReport()
@@ -28,7 +30,9 @@ export function UsageLedgerScreen(): ReactElement {
     if (!dragging.current) {
       return
     }
-    sidebar.dragTo(event.clientX)
+    const surface = event.currentTarget.closest('.window-surface')
+    const left = surface instanceof HTMLElement ? surface.getBoundingClientRect().left : 0
+    sidebar.dragTo(event.clientX - left)
   }
 
   function stopResize(): void {
@@ -38,7 +42,8 @@ export function UsageLedgerScreen(): ReactElement {
   }
 
   return (
-    <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-[#07080a] text-[var(--fg)]">
+    <WindowChrome>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#07080a] text-[var(--fg)]">
       <TitleBar onOpenSettings={ledger.openSettings} />
       <div className="flex min-h-0 flex-1">
         <div
@@ -48,7 +53,7 @@ export function UsageLedgerScreen(): ReactElement {
           <ProjectSidebar
             projects={sidebarProjects}
             activeId={ledger.projectFilter}
-            pendingCount={ledger.pending.length}
+            pendingCount={ledger.pendingCount}
             collapsed={sidebar.collapsed}
             onSelect={ledger.setProjectFilter}
             onOpenAssignment={ledger.openAssignment}
@@ -56,7 +61,7 @@ export function UsageLedgerScreen(): ReactElement {
         </div>
         {sidebar.narrowWindow ? null : (
           <div
-            className={`relative w-[5px] shrink-0 cursor-col-resize touch-none ${draggingUi ? 'bg-[#57c1ff]/40' : 'bg-[#101111] hover:bg-[#57c1ff]/40'}`}
+            className={`sidebar-resize${draggingUi ? ' is-active' : ''}`}
             role="separator"
             aria-orientation="vertical"
             aria-label="调整侧边栏宽度"
@@ -75,29 +80,46 @@ export function UsageLedgerScreen(): ReactElement {
               event.preventDefault()
               sidebar.nudge(event.key === 'ArrowRight' ? 16 : -16)
             }}
-          />
+          >
+            <span className="sidebar-resize-hit" />
+            <span className="sidebar-resize-line" />
+          </div>
         )}
         <main className="scrollable min-h-0 min-w-0 flex-1 overflow-auto rounded-tl-2xl bg-[var(--surface-warm)] px-[clamp(20px,3.3vw,52px)] pt-7 pb-6" style={{ scrollbarGutter: 'stable' }}>
           <div className="mx-auto max-w-[1430px]">
-            <h1 className="m-0 mb-1.5 text-[30px] leading-tight tracking-[-0.035em]">本机 Token 用量报表</h1>
-            <p className="m-0 text-[13px] leading-relaxed text-[var(--muted)]">查看本机 AI 工具的 Token 用量，按项目、工作区、工具和模型逐层核对。</p>
-            <ReportToolbar
-              dateLabel={ledger.dateLabel}
-              dateStart={ledger.dateStart}
-              dateEnd={ledger.dateEnd}
-              today={ledger.today}
-              toolFilter={ledger.toolFilter}
-              modelFilter={ledger.modelFilter}
-              toolOptions={ledger.toolOptions}
-              modelOptions={ledger.modelOptions}
-              toolIcon={ledger.toolIcon}
-              onDateRange={ledger.setDateRange}
-              onToolFilter={ledger.setToolFilter}
-              onModelFilter={ledger.setModelFilter}
-              onExport={ledger.exportCurrent}
-            />
-            <MetricStrip totals={ledger.ledger.totals} />
-            <LedgerTable ledger={ledger.ledger} scopeLabel={ledger.scopeLabel} expandedKeys={ledger.expandedKeys} onToggle={ledger.toggleExpanded} />
+            <h1 className="m-0 mb-1.5 text-[30px] leading-tight tracking-[-0.035em]">{ledger.pageTitle}</h1>
+            {ledger.pageSubtitle.length > 0 ? (
+              <p className="m-0 text-[13px] leading-relaxed text-[var(--muted)]">{ledger.pageSubtitle}</p>
+            ) : null}
+            <div className="mt-6">
+              <MetricStrip totals={ledger.ledger.totals} />
+              {ledger.ledger.exclusionNote !== null ? (
+                <p className="mt-3 mb-0 text-[12px] leading-relaxed text-[var(--muted)]">{ledger.ledger.exclusionNote}</p>
+              ) : null}
+            </div>
+            <div className="mt-6">
+              <ReportToolbar
+                dateLabel={ledger.dateLabel}
+                dateStart={ledger.dateStart}
+                dateEnd={ledger.dateEnd}
+                today={ledger.today}
+                toolFilter={ledger.toolFilter}
+                modelFilter={ledger.modelFilter}
+                toolOptions={ledger.toolOptions}
+                modelOptions={ledger.modelOptions}
+                toolIcon={ledger.toolIcon}
+                onDateRange={ledger.setDateRange}
+                onToolFilter={ledger.setToolFilter}
+                onModelFilter={ledger.setModelFilter}
+              />
+              <LedgerTable
+                ledger={ledger.ledger}
+                expandedKeys={ledger.expandedKeys}
+                onToggle={ledger.toggleExpanded}
+                onExport={ledger.exportCurrent}
+              />
+            </div>
+            <WorkspacePathList key={ledger.projectFilter} paths={ledger.pageWorkspacePaths} />
           </div>
           <AssignmentDialog
             open={ledger.assignmentOpen}
@@ -107,16 +129,31 @@ export function UsageLedgerScreen(): ReactElement {
             selectedIds={ledger.selectedAssignmentIds}
             target={ledger.assignmentTarget}
             remember={ledger.rememberWorkspace}
+            showHidden={ledger.assignmentShowHidden}
             onClose={ledger.closeAssignment}
             onToggle={ledger.toggleAssignment}
             onTarget={ledger.setAssignmentTarget}
             onRemember={ledger.setRememberWorkspace}
+            onShowHidden={ledger.setAssignmentShowHidden}
+            onHideSelected={ledger.hideSelectedAssignments}
             onConfirm={ledger.confirmAssignment}
           />
-          <SettingsDialog open={ledger.settingsOpen} startupEnabled={ledger.startupEnabled} timeZone={ledger.timeZone} onClose={ledger.closeSettings} onToggleStartup={ledger.toggleStartup} />
+          <SettingsDialog
+            open={ledger.settingsOpen}
+            startupEnabled={ledger.startupEnabled}
+            scanMode={ledger.scanMode}
+            timeZone={ledger.timeZone}
+            excludedDirectories={ledger.excludedDirectories}
+            onClose={ledger.closeSettings}
+            onToggleStartup={ledger.toggleStartup}
+            onScanMode={ledger.chooseScanMode}
+            onAddExcluded={ledger.addExcludedDirectories}
+            onRemoveExcluded={ledger.removeExcludedDirectory}
+          />
         </main>
       </div>
-      <StatusBar detail={ledger.statusDetail} />
+      <StatusBar detail={ledger.statusDetail} activity={ledger.scanActivity} />
     </div>
+    </WindowChrome>
   )
 }

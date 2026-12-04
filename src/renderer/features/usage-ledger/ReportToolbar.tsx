@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react'
-import { Button, DatePicker, Select } from 'antd'
+import { DatePicker, Select } from 'antd'
 import type { Dayjs } from 'dayjs'
 import { presetRanges } from './date-range'
-import { CalendarIcon, ChevronIcon, DownloadIcon, FilterIcon, ToolGlyph } from './icons'
+import { CalendarIcon, ChevronIcon, FilterIcon, ToolGlyph } from './icons'
 import type { ToolIconName } from './types'
 
 type FilterOption = { value: string; label: string }
@@ -20,7 +20,6 @@ type ReportToolbarProps = {
   onDateRange: (start: Dayjs, end: Dayjs) => void
   onToolFilter: (tool: string) => void
   onModelFilter: (model: string) => void
-  onExport: () => void
 }
 
 export function ReportToolbar({
@@ -36,10 +35,9 @@ export function ReportToolbar({
   onDateRange,
   onToolFilter,
   onModelFilter,
-  onExport,
 }: ReportToolbarProps): ReactElement {
   return (
-    <div className="mt-[27px] mb-5 flex flex-wrap items-center gap-2.5">
+    <div className="mb-4 flex flex-wrap items-center gap-2.5">
       <div className="relative min-w-[165px] flex-1">
         <div className="pointer-events-none absolute inset-0 z-10 flex h-[38px] items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[13px] text-[var(--fg)]">
           <CalendarIcon className="h-[15px] w-[15px] text-[var(--muted)]" />
@@ -81,10 +79,6 @@ export function ReportToolbar({
         icon={<FilterIcon className="h-[15px] w-[15px]" />}
         onChange={onModelFilter}
       />
-      <span className="min-[761px]:flex-1" />
-      <Button className="h-[38px] max-[760px]:w-full" icon={<DownloadIcon className="h-[15px] w-[15px]" />} onClick={onExport}>
-        导出当前范围
-      </Button>
     </div>
   )
 }

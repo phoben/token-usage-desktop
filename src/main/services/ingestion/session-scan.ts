@@ -1,0 +1,221 @@
+import { createHash } from 'node:crypto'
+import { statSync } from 'node:fs'
+import path from 'node:path'
+import { isInsideDirectory } from '../../directory-exclusion'
+import { readLeadingEvidence } from './sources/codex/identity'
+import { statDay } from '../usage/aggregate'
+import type { ScanActivity } from '../../../shared/contracts/scan-activity'
+import { applyEvents, type EventStore } from '../usage/apply'
+import { sessionParserVersion } from './parser-version'
+import type { CheckpointStore } from './source-file-store'
+import type { SessionStamp } from '../usage/session-identity'
+import type { CanonicalEvent } from '../usage/event'
+import type { EventEvidence, ListedSessionFile, SourceAdapter } from './types'
+
+export function sessionPathHash(filePath: string): string {
+  return createHash('sha256').update(path.resolve(filePath)).digest('hex')
+}
+
+export function orderSessionFiles(files: readonly ListedSessionFile[], today: string, timeZone: string): ListedSessionFile[] {
+  const recent: ListedSessionFile[] = []
+  const older: ListedSessionFile[] = []
+  for (const file of files) {
+    const day = statDay(new Date(file.mtimeMs).toISOString(), timeZone)
+    if (day === today) {
+      recent.push(file)
+    } else {
+      older.push(file)
+    }
+  }
+  recent.sort(byPath)
+  older.sort(byPath)
+  return [...recent, ...older]
+}
+
+export async function scanSessionFiles(options: {
+  readonly adapters: readonly SourceAdapter[]
+  readonly store: EventStore
+  readonly checkpoints: CheckpointStore
+  readonly timeZone: string
+  readonly now?: Date
+  readonly parserVersion?: number
+  readonly stopped?: () => boolean
+  readonly attribute?: (evidence: readonly EventEvidence[]) => void
+  readonly rememberSession?: (events: readonly CanonicalEvent[], session: SessionStamp) => void
+  readonly commit?: (work: () => void) => void
+  readonly afterWrite?: () => void
+  readonly onActivity?: (activity: ScanActivity) => void
+  readonly onCommitted?: () => void
+  readonly excludedDirectories?: () => readonly string[]
+}): Promise<void> {
+  const now = options.now ?? new Date()
+  const parserVersion = options.parserVersion ?? sessionParserVersion
+  const today = statDay(now.toISOString(), options.timeZone)
+  const excluded = options.excludedDirectories?.() ?? []
+  const stopped = options.stopped ?? (() => false)
+  const commit = options.commit ?? ((work: () => void) => work())
+  let wrote = false
+  const finish = (): void => {
+    options.onActivity?.('idle')
+  }
+  for (const adapter of options.adapters) {
+    if (stopped()) {
+      finish()
+      return
+    }
+    const list = adapter.listSessionFiles
+    const parse = adapter.parseSessionFile
+    if (list === undefined || parse === undefined) {
+      continue
+    }
+    let listed: readonly ListedSessionFile[]
+    try {
+      listed = list()
+    } catch {
+      continue
+    }
+    for (const file of orderSessionFiles(listed, today, options.timeZone)) {
+      if (stopped()) {
+        finish()
+        return
+      }
+      await yieldTurn()
+      if (stopped()) {
+        finish()
+        return
+      }
+      options.onActivity?.('scanning')
+      if (excluded.length > 0 && (await isExcludedSession(file.path, excluded))) {
+        continue
+      }
+      const pathHash = sessionPathHash(file.path)
+      const saved = options.checkpoints.get(adapter.descriptor.toolId, pathHash)
+      if (
+        saved !== null &&
+        saved.complete &&
+        saved.parserVersion === parserVersion &&
+        saved.size === file.size &&
+        saved.mtimeMs === file.mtimeMs
+      ) {
+        continue
+      }
+      let parsed: Awaited<ReturnType<NonNullable<SourceAdapter['parseSessionFile']>>>
+      try {
+        parsed = await parse(file.path)
+      } catch {
+        continue
+      }
+      const fresh = stamp(file.path)
+      if (fresh === null || fresh.size !== file.size || fresh.mtimeMs !== file.mtimeMs) {
+        continue
+      }
+      try {
+        options.onActivity?.('writing')
+        const events = parsed.events
+        const batches = Math.max(1, Math.ceil(events.length / writeBatchSize))
+        for (let index = 0; index < batches; index += 1) {
+          if (stopped()) {
+            finish()
+            return
+          }
+          const slice = events.slice(index * writeBatchSize, (index + 1) * writeBatchSize)
+          const last = index === batches - 1
+          await yieldTurn()
+          commit(() => {
+            if (slice.length > 0) {
+              applyEvents(options.store, slice)
+            }
+            const sliceEvidence = parsed.evidence.filter((item) =>
+              slice.some(
+                (event) => event.toolId === item.toolId && event.sourceId === item.sourceId && event.eventKey === item.eventKey,
+              ),
+            )
+            if (options.attribute !== undefined && sliceEvidence.length > 0) {
+              try {
+                options.attribute(sliceEvidence)
+              } catch {
+                // 归属失败不回滚这个文件已经解析出的用量。
+              }
+            }
+            if (parsed.session != null && options.rememberSession !== undefined && slice.length > 0) {
+              try {
+                options.rememberSession(slice, parsed.session)
+              } catch {
+                // 会话层失败不回滚这个文件已经解析出的用量。
+              }
+            }
+            if (last) {
+              options.checkpoints.save({
+                toolId: adapter.descriptor.toolId,
+                pathHash,
+                size: fresh.size,
+                mtimeMs: fresh.mtimeMs,
+                parserVersion,
+                complete: true,
+              })
+            }
+          })
+        }
+      } catch {
+        continue
+      }
+      wrote = true
+      if (stopped()) {
+        break
+      }
+    }
+  }
+  if (wrote && options.afterWrite !== undefined) {
+    try {
+      options.afterWrite()
+    } catch {
+      // 检查点失败不撤销已经入账的用量。
+    }
+  }
+  if (wrote) {
+    options.onCommitted?.()
+  }
+  finish()
+}
+
+const writeBatchSize = 200
+
+async function isExcludedSession(filePath: string, excluded: readonly string[]): Promise<boolean> {
+  if (excluded.some((directory) => isInsideDirectory(directory, filePath))) {
+    return true
+  }
+  try {
+    const evidence = await readLeadingEvidence(filePath)
+    return evidence !== null && excluded.some((directory) => isInsideDirectory(directory, evidence.label))
+  } catch {
+    return false
+  }
+}
+
+function stamp(filePath: string): ListedSessionFile | null {
+  try {
+    const info = statSync(filePath)
+    if (!info.isFile()) {
+      return null
+    }
+    return { path: filePath, size: info.size, mtimeMs: Math.round(info.mtimeMs) }
+  } catch {
+    return null
+  }
+}
+
+function byPath(left: ListedSessionFile, right: ListedSessionFile): number {
+  if (left.path < right.path) {
+    return -1
+  }
+  if (left.path > right.path) {
+    return 1
+  }
+  return 0
+}
+
+function yieldTurn(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve)
+  })
+}

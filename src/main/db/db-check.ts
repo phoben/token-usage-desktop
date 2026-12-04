@@ -5,7 +5,17 @@ import path from 'node:path'
 import Database from 'better-sqlite3'
 import { account } from '../services/usage/account'
 import { applyEvents } from '../services/usage/apply'
-import { assignSelected, ensureProject, readMemory, readPlacements, replaceDirectories, writeWorkspace } from '../services/usage/assignment-store'
+import {
+  assignSelected,
+  copyKnownDirectoryLabels,
+  ensureProject,
+  readMemory,
+  readPlacements,
+  readSuppressedUnassigned,
+  replaceDirectories,
+  suppressUnassigned,
+  writeWorkspace,
+} from '../services/usage/assignment-store'
 import { projectForNewRecord } from '../services/usage/attribution'
 import { claudeFinal, codexEvent } from '../services/usage/examples'
 import { eventIdentity } from '../services/usage/event'
@@ -52,6 +62,11 @@ function assertBaselineOnce(filePath: string): void {
   const baselineAt = readAppliedAt(first, '0001_baseline')
   const usageAt = readAppliedAt(first, '0002_usage_events')
   const assignmentAt = readAppliedAt(first, '0003_project_assignment')
+  const filesAt = readAppliedAt(first, '0004_source_files')
+  const profileAt = readAppliedAt(first, '0005_repository_profile')
+  const suppressedAt = readAppliedAt(first, '0006_unassigned_suppressed')
+  const sessionsAt = readAppliedAt(first, '0007_event_sessions')
+  const titleAt = readAppliedAt(first, '0008_session_title')
   first.close()
 
   const second = new Database(filePath)
@@ -59,7 +74,27 @@ function assertBaselineOnce(filePath: string): void {
   assert.equal(readAppliedAt(second, '0001_baseline'), baselineAt)
   assert.equal(readAppliedAt(second, '0002_usage_events'), usageAt)
   assert.equal(readAppliedAt(second, '0003_project_assignment'), assignmentAt)
-  assert.equal(countRows(second, 'schema_migrations'), 3)
+  assert.equal(readAppliedAt(second, '0004_source_files'), filesAt)
+  assert.equal(readAppliedAt(second, '0005_repository_profile'), profileAt)
+  assert.equal(readAppliedAt(second, '0006_unassigned_suppressed'), suppressedAt)
+  assert.equal(readAppliedAt(second, '0007_event_sessions'), sessionsAt)
+  assert.equal(readAppliedAt(second, '0008_session_title'), titleAt)
+  assert.equal(countRows(second, 'schema_migrations'), 8)
+  const columns = second.prepare('PRAGMA table_info(source_files)').all() as { name: string }[]
+  assert.deepEqual(
+    columns.map((column) => column.name).sort(),
+    ['complete', 'mtime_ms', 'parser_version', 'path_hash', 'size_bytes', 'tool_id'],
+  )
+  const projectColumns = second.prepare('PRAGMA table_info(projects)').all() as { name: string }[]
+  assert.deepEqual(
+    projectColumns.map((column) => column.name).sort(),
+    ['author_email', 'author_name', 'branch_name', 'name', 'owner_name', 'project_id', 'remote_url'],
+  )
+  const sessionColumns = second.prepare('PRAGMA table_info(event_sessions)').all() as { name: string }[]
+  assert.deepEqual(
+    sessionColumns.map((column) => column.name).sort(),
+    ['event_key', 'session_key', 'source_id', 'started_at', 'title', 'tool_id'],
+  )
   second.close()
 }
 
@@ -76,7 +111,7 @@ function assertProbeOnce(filePath: string): void {
   const second = new Database(filePath)
   migrate(second, migrations)
   assert.equal(countRows(second, 'probe'), 1)
-  assert.equal(countRows(second, 'schema_migrations'), 4)
+  assert.equal(countRows(second, 'schema_migrations'), 9)
   assert.equal(readAppliedAt(second, '0009_probe'), appliedAt)
   second.close()
 }
@@ -148,6 +183,7 @@ function assertAssignmentPersists(filePath: string): void {
   const shared = { directoryKey: 'dir-main', label: '主目录', repoId: 'sample-repo' }
   writeWorkspace(db, codexEvent, shared)
   writeWorkspace(db, claudeFinal, shared)
+  db.prepare(`UPDATE event_workspaces SET label = ? WHERE directory_key = ?`).run('目录 abcd', 'dir-main')
   assignSelected(db, {
     identities: [codexEvent],
     projectId: 'sample-project',
@@ -160,11 +196,17 @@ function assertAssignmentPersists(filePath: string): void {
   const placements = readPlacements(reopened)
   const memory = readMemory(reopened)
   assert.equal(placements.get(eventIdentity(codexEvent))?.projectId, 'sample-project')
+  assert.equal(placements.get(eventIdentity(codexEvent))?.directory?.label, '主目录')
+  assert.equal(copyKnownDirectoryLabels(reopened), true)
+  const storedLabel = reopened.prepare(`SELECT label FROM event_workspaces WHERE directory_key = ?`).get('dir-main') as { label: string }
+  assert.equal(storedLabel.label, '主目录')
   assert.equal(placements.has(eventIdentity(claudeFinal)), false)
   assert.deepEqual(memory, [{ repoId: 'sample-repo', projectId: 'sample-project' }])
   assert.equal(projectForNewRecord(shared, memory), 'sample-project')
   assert.equal(projectForNewRecord({ ...shared, repoId: null }, memory), null)
   assert.equal(countRows(reopened, 'usage_events'), usageRows)
+  suppressUnassigned(reopened, [claudeFinal])
+  assert.equal(readSuppressedUnassigned(reopened).has(eventIdentity(claudeFinal)), true)
   const report = buildUsageReport(
     readStoredEvents(reopened).map((event) => {
       const placed = placements.get(eventIdentity(event))
@@ -172,6 +214,7 @@ function assertAssignmentPersists(filePath: string): void {
         event,
         projectId: placed?.projectId ?? null,
         projectName: placed?.projectName ?? null,
+        directory: placed?.directory ?? null,
         directories: placed?.directories ?? [],
       }
     }),
@@ -185,8 +228,9 @@ function assertAssignmentPersists(filePath: string): void {
       timeZone: 'Asia/Shanghai',
     },
     [],
+    { suppressedUnassignedIds: readSuppressedUnassigned(reopened) },
   )
-  assert.equal(report.unassignedEventCount, 1)
+  assert.equal(report.unassignedEventCount, 0)
   assert.equal(report.projectsInScope[0]?.directories?.length, 4)
   assert.equal(report.totals.total.state, 'known')
   if (report.totals.total.state === 'known') {

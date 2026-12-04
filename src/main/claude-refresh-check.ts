@@ -5,8 +5,10 @@ import './claude-refresh-check-env'
 import { claudeRefreshHome } from './claude-refresh-check-env'
 import { openLedgerDatabase } from './db/open-database'
 import { registerReportIpc } from './ipc/report'
+import { registerWindowIpc } from './ipc/window'
 import { registerStandInSettings } from './ipc/settings-stand-in'
-import { refreshIntervalMs, startIngestion } from './services/ingestion/ingest'
+import { writeScanMode } from './scan-mode'
+import { liveScanIntervalMs, startIngestion } from './services/ingestion/ingest'
 import { productionAdapters } from './services/ingestion/production-registry'
 import { createSqliteEventStore } from './services/usage/sqlite-store'
 
@@ -65,9 +67,11 @@ function delay(ms: number): Promise<void> {
 void app.whenReady().then(async () => {
   const ledger = openLedgerDatabase()
   let exitCode = 1
-  const running = startIngestion(productionAdapters, createSqliteEventStore(ledger))
+  writeScanMode(app.getPath('userData'), 'live')
+  const running = startIngestion(productionAdapters, createSqliteEventStore(ledger), { intervalMs: liveScanIntervalMs })
   try {
     registerStandInSettings([])
+    registerWindowIpc()
     registerReportIpc({
       database() {
         return ledger
@@ -88,6 +92,8 @@ void app.whenReady().then(async () => {
       },
     })
     await window.loadFile(path.resolve('out/renderer/index.html'))
+    window.show()
+    window.focus()
     await waitForText(window, '已连接本地账本')
     const latencies: number[] = []
     const failures: number[] = []
@@ -108,10 +114,10 @@ void app.whenReady().then(async () => {
     const ratio = (sampleCount - failures.length) / sampleCount
     const maxMs = latencies.length === 0 ? 0 : Math.max(...latencies)
     console.log(
-      `refresh-window-claude visible=${sampleCount - failures.length}/${sampleCount} ratio=${ratio.toFixed(2)} interval=${refreshIntervalMs} threshold=${visibilityThresholdMs} fail=${failures.length} maxMs=${Math.round(maxMs)}`,
+      `refresh-window-claude visible=${sampleCount - failures.length}/${sampleCount} ratio=${ratio.toFixed(2)} mode=live interval=${liveScanIntervalMs} threshold=${visibilityThresholdMs} fail=${failures.length} maxMs=${Math.round(maxMs)}`,
     )
     assert(ratio >= 0.95, `Claude 当日可见比例低于 95%：${ratio}`)
-    assert(refreshIntervalMs === 5_000, '正式复扫间隔不是 5 秒')
+    assert(liveScanIntervalMs === 10_000, '实时复扫间隔不是 10 秒')
     exitCode = 0
   } catch (error) {
     console.error(error)

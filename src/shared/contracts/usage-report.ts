@@ -25,12 +25,21 @@ export type ReportModelNode = {
   readonly usage: ReportUsage
 }
 
+export type ReportSessionNode = {
+  readonly sessionKey: string
+  readonly startedAt: string | null
+  readonly timeLabel: string
+  readonly label: string
+  readonly usage: ReportUsage
+  readonly models: readonly ReportModelNode[]
+}
+
 export type ReportToolNode = {
   readonly toolId: string
   readonly toolName: string
   readonly iconKey: string | null
   readonly usage: ReportUsage
-  readonly models: readonly ReportModelNode[]
+  readonly sessions: readonly ReportSessionNode[]
 }
 
 export type ReportDirectory = {
@@ -38,11 +47,19 @@ export type ReportDirectory = {
   readonly label: string
 }
 
+export type ReportWorkspaceNode = {
+  readonly directoryKey: string
+  readonly name: string
+  readonly usage: ReportUsage
+  readonly tools: readonly ReportToolNode[]
+}
+
 export type ReportProjectNode = {
   readonly projectId: string
   readonly projectName: string
   readonly usage: ReportUsage
   readonly tools: readonly ReportToolNode[]
+  readonly workspaces: readonly ReportWorkspaceNode[]
   readonly directories?: readonly ReportDirectory[]
 }
 
@@ -51,7 +68,18 @@ export type UnassignedItem = {
   readonly toolId: string
   readonly toolName: string
   readonly model: string | null
+  readonly workspaceName: string | null
+  readonly workspacePath: string | null
+  readonly sessionLabel: string | null
+  readonly occurredAt: string
+  readonly statDay: string
+  readonly hidden: boolean
   readonly usage: ReportUsage
+}
+
+export type UnassignedListRequest = {
+  readonly query: ReportQuery
+  readonly includeHidden: boolean
 }
 
 export type ReportToolOption = {
@@ -64,6 +92,18 @@ export type ReportProjectReference = {
   readonly projectId: string
   readonly name: string
   readonly today: ReportMetric
+  readonly remoteUrl: string | null
+  readonly ownerName: string | null
+  readonly authorName: string | null
+  readonly authorEmail: string | null
+  readonly branchName: string | null
+  readonly workspaceLabels: readonly string[]
+  readonly excludedWorkspaceLabels: readonly string[]
+}
+
+export type OmittedWorkspace = {
+  readonly label: string
+  readonly excludedBy: string
 }
 
 export type UsageReport = {
@@ -75,6 +115,7 @@ export type UsageReport = {
   readonly tools: readonly ReportToolOption[]
   readonly models: readonly string[]
   readonly projectReferences: readonly ReportProjectReference[]
+  readonly omittedWorkspaces: readonly OmittedWorkspace[]
   readonly allToday: ReportMetric
   readonly timeZone: string
 }

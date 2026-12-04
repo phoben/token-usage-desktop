@@ -29,6 +29,17 @@ type RecordDraft = {
 }
 
 export function parseCodexRollout(jsonl: string, sourceId: string): CodexParseResult {
+  const parser = createCodexLineParser(sourceId)
+  for (const line of jsonl.split('\n')) {
+    parser.push(line)
+  }
+  return parser.finish()
+}
+
+export function createCodexLineParser(sourceId: string): {
+  push(line: string): void
+  finish(): CodexParseResult
+} {
   const models = new Map<string, string | null>()
   const records: RecordDraft[] = []
   const recordIndex = new Map<string, number>()
@@ -39,9 +50,52 @@ export function parseCodexRollout(jsonl: string, sourceId: string): CodexParseRe
   let gaps = 0
   let sawRecord = false
 
-  for (const line of jsonl.split('\n')) {
+  return {
+    push(line: string) {
+      consume(line)
+    },
+    finish() {
+      if (sawRecord) {
+        for (const count of pendingCounts) {
+          if ((fingerprints.get(usageFingerprint(count.usage)) ?? 0) >= 1) {
+            mirroredTokenCounts += 1
+          } else {
+            gaps += 1
+          }
+        }
+        return {
+          events: records.map((record) => recordEvent(sourceId, record, models)),
+          contextFills,
+          mirroredTokenCounts,
+          gaps,
+        }
+      }
+
+      const legacy: CanonicalEvent[] = []
+      const legacyIndex = new Map<string, number>()
+      for (const count of pendingCounts) {
+        if (count.ordinal === null || count.occurredAt === null) {
+          gaps += 1
+          continue
+        }
+        const key = digest('legacy-token-count', `${count.ordinal}\0${count.occurredAt}`)
+        const existing = legacyIndex.get(key)
+        const revision = existing === undefined ? 1 : (legacy[existing]?.revision ?? 1) + 1
+        const event = legacyEvent(sourceId, key, count.occurredAt, count.usage, revision)
+        if (existing === undefined) {
+          legacyIndex.set(key, legacy.length)
+          legacy.push(event)
+        } else {
+          legacy[existing] = event
+        }
+      }
+      return { events: legacy, contextFills, mirroredTokenCounts, gaps }
+    },
+  }
+
+  function consume(line: string): void {
     if (line.trim().length === 0) {
-      continue
+      return
     }
     let row: unknown
     try {
@@ -50,15 +104,15 @@ export function parseCodexRollout(jsonl: string, sourceId: string): CodexParseRe
       if (line.includes('token_usage_record') || line.includes('token_count')) {
         gaps += 1
       }
-      continue
+      return
     }
     if (!isRecord(row)) {
-      continue
+      return
     }
     const occurredAt = typeof row.timestamp === 'string' && !Number.isNaN(Date.parse(row.timestamp)) ? row.timestamp : null
     if (row.type === 'turn_context' && isRecord(row.payload)) {
       rememberModel(models, row.payload)
-      continue
+      return
     }
     if (row.type === 'token_usage_record' && isRecord(row.payload)) {
       sawRecord = true
@@ -66,7 +120,7 @@ export function parseCodexRollout(jsonl: string, sourceId: string): CodexParseRe
       const responseId = typeof row.payload.response_id === 'string' && row.payload.response_id.length > 0 ? row.payload.response_id : null
       if (usage === null || responseId === null || occurredAt === null) {
         gaps += 1
-        continue
+        return
       }
       const fingerprint = usageFingerprint(usage)
       fingerprints.set(fingerprint, (fingerprints.get(fingerprint) ?? 0) + 1)
@@ -92,60 +146,24 @@ export function parseCodexRollout(jsonl: string, sourceId: string): CodexParseRe
           }
         }
       }
-      continue
+      return
     }
     const payload = isRecord(row.payload) ? row.payload : null
     if (payload?.type !== 'token_count' || !isRecord(payload.info)) {
-      continue
+      return
     }
     const usage = readUsage(payload.info.last_token_usage)
     if (usage === null) {
       gaps += 1
-      continue
+      return
     }
     if (isContextFill(usage)) {
       contextFills += 1
-      continue
+      return
     }
     const ordinal = typeof row.ordinal === 'number' && Number.isInteger(row.ordinal) ? String(row.ordinal) : null
     pendingCounts.push({ usage, ordinal, occurredAt })
   }
-
-  if (sawRecord) {
-    for (const count of pendingCounts) {
-      if ((fingerprints.get(usageFingerprint(count.usage)) ?? 0) >= 1) {
-        mirroredTokenCounts += 1
-      } else {
-        gaps += 1
-      }
-    }
-    return {
-      events: records.map((record) => recordEvent(sourceId, record, models)),
-      contextFills,
-      mirroredTokenCounts,
-      gaps,
-    }
-  }
-
-  const legacy: CanonicalEvent[] = []
-  const legacyIndex = new Map<string, number>()
-  for (const count of pendingCounts) {
-    if (count.ordinal === null || count.occurredAt === null) {
-      gaps += 1
-      continue
-    }
-    const key = digest('legacy-token-count', `${count.ordinal}\0${count.occurredAt}`)
-    const existing = legacyIndex.get(key)
-    const revision = existing === undefined ? 1 : (legacy[existing]?.revision ?? 1) + 1
-    const event = legacyEvent(sourceId, key, count.occurredAt, count.usage, revision)
-    if (existing === undefined) {
-      legacyIndex.set(key, legacy.length)
-      legacy.push(event)
-    } else {
-      legacy[existing] = event
-    }
-  }
-  return { events: legacy, contextFills, mirroredTokenCounts, gaps }
 }
 
 export function digest(kind: string, value: string): string {

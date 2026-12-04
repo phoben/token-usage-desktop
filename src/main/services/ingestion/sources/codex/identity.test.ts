@@ -6,7 +6,7 @@ import { createMemoryEventStore } from '../../../usage/memory-store'
 import { buildUsageReport } from '../../../usage/report'
 import { statDay } from '../../../usage/aggregate'
 import { parseCodexRollout } from './parse'
-import { readSessionEvidence, repositoryIdentity } from './identity'
+import { readSessionEvidence, repositoryIdentity, repositoryProfile } from './identity'
 
 const repoUrl = 'https://user:secret@example.invalid/sample/repo.git'
 const otherUrl = 'ssh://git@example.invalid/other/repo.git'
@@ -22,6 +22,14 @@ test('a repository url is a stable identity and a path is not', () => {
   assert.notEqual(repositoryIdentity(otherUrl), withUser)
   assert.equal(JSON.stringify(withUser).includes('example.invalid'), false)
   assert.equal(JSON.stringify(withUser).includes('secret'), false)
+  const profile = repositoryProfile(repoUrl, { branch: 'main', author_name: 'Ada', author_email: 'ada@example.invalid' })
+  assert.equal(profile?.name, 'sample/repo')
+  assert.equal(profile?.owner, 'sample')
+  assert.equal(profile?.remoteUrl, 'https://example.invalid/sample/repo')
+  assert.equal(profile?.authorName, 'Ada')
+  assert.equal(profile?.authorEmail, 'ada@example.invalid')
+  assert.equal(profile?.branch, 'main')
+  assert.equal(profile?.remoteUrl.includes('secret'), false)
 })
 
 test('real-shaped sessions reach attribution only when the repository url exists', () => {
@@ -32,10 +40,12 @@ test('real-shaped sessions reach attribution only when the repository url exists
   const samples = [identified, sameRepo, pathOnly, other]
   for (const sample of samples) {
     const packed = JSON.stringify(sample.evidence)
-    assert.equal(packed.includes('example.invalid'), false)
-    assert.equal(packed.includes('D:/sample'), false)
     assert.equal(packed.includes('secret'), false)
+    assert.equal(packed.includes('user:secret'), false)
   }
+  assert.equal(identified.evidence?.profile?.name, 'sample/repo')
+  assert.equal(identified.evidence?.label, mainDir)
+  assert.equal(other.evidence?.profile?.name, 'other/repo')
   const merged = mergeByRepository(
     samples.map((sample) => ({ id: sample.evidence === null ? sample.responseId : sample.responseId, evidence: sample.evidence ?? emptyEvidence(sample.responseId) })),
   )
@@ -55,7 +65,8 @@ test('real-shaped sessions reach attribution only when the repository url exists
       return {
         event,
         projectId,
-        projectName: projectId === null ? null : `仓库 ${projectId.slice(-6)}`,
+        projectName: sample?.evidence?.profile?.name ?? (projectId === null ? null : `仓库 ${projectId.slice(-6)}`),
+        directory: evidence === null || projectId === null ? null : { directoryKey: evidence.directoryKey, label: evidence.label },
         directories: evidence === null || projectId === null ? [] : [{ directoryKey: evidence.directoryKey, label: evidence.label }],
       }
     }),
@@ -76,6 +87,12 @@ test('real-shaped sessions reach attribution only when the repository url exists
   if (report.totals.total.state === 'known') {
     assert.equal(report.totals.total.value, 44)
   }
+  const sample = report.projectsInScope.find((project) => project.projectName === 'sample/repo')
+  assert.deepEqual(
+    sample?.workspaces.map((workspace) => workspace.name),
+    ['main', 'worktree'],
+  )
+  assert.equal(sample?.workspaces.some((workspace) => workspace.name.includes('D:')), false)
 })
 
 function emptyEvidence(responseId: string) {

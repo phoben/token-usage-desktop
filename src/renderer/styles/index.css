@@ -116,9 +116,11 @@
     --sidebar-today: 1;
     display: flex;
     align-items: center;
+    box-sizing: border-box;
     width: 100%;
     height: 40px;
     min-width: 0;
+    padding-inline: 8px;
   }
 
   @container (min-width: 0px) {
@@ -141,12 +143,10 @@
     margin-left: calc(var(--sidebar-text) * 8px);
     overflow: hidden;
     padding: 0 calc(var(--sidebar-text) * 6px);
-    border-radius: 6px;
-    box-shadow: inset 0 0 0 1px transparent;
     opacity: var(--sidebar-text);
     white-space: nowrap;
     text-overflow: ellipsis;
-    transition: box-shadow 150ms ease-out;
+    transition: color 150ms ease-out;
   }
 
   .project-gap {
@@ -156,7 +156,12 @@
   }
 
   .group:hover .project-title {
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+    color: #f9f9f9;
+  }
+
+  .project-list button:focus,
+  .project-list button:focus-visible {
+    outline: none;
   }
 
   .project-today {
@@ -177,8 +182,81 @@
     }
   }
 
-  .pending-badge {
-    opacity: calc(1 - var(--sidebar-today));
+  .pending-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 0;
+    border-left: 3px solid var(--warn);
+    border-radius: 12px;
+    background: color-mix(in oklch, var(--warn) 16%, #121417);
+    color: #f9f9f9;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .pending-card:hover {
+    background: color-mix(in oklch, var(--warn) 24%, #121417);
+  }
+
+  .pending-card-copy {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .pending-card-title {
+    display: block;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .pending-card-hint {
+    display: block;
+    margin-top: 2px;
+    overflow: hidden;
+    color: color-mix(in oklch, var(--warn) 55%, #f3f3f3);
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .pending-card-count {
+    flex: none;
+    color: var(--warn);
+    font-variant-numeric: tabular-nums;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  @container (max-width: 168px) {
+    .pending-card-hint {
+      display: none;
+    }
+  }
+
+  @container (max-width: 96px) {
+    .pending-card {
+      justify-content: center;
+      margin-top: 10px;
+      padding: 10px 6px;
+    }
+
+    .pending-card-copy {
+      display: none;
+    }
+
+    .pending-card-count {
+      font-size: 14px;
+    }
   }
 
   @container (max-width: 120px) {
@@ -208,6 +286,60 @@
   .token-amount:active {
     box-shadow: inset 0 -2px var(--info, #57c1ff);
     transform: translateY(0);
+  }
+
+  .sidebar-resize {
+    position: relative;
+    z-index: 30;
+    flex: none;
+    width: 0;
+    touch-action: none;
+  }
+
+  .sidebar-resize:focus {
+    outline: none;
+  }
+
+  .sidebar-resize-hit {
+    position: absolute;
+    inset: 0 auto 0 -4px;
+    width: 10px;
+    cursor: col-resize;
+  }
+
+  .sidebar-resize-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.42);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-0.5px);
+  }
+
+  .sidebar-resize:hover .sidebar-resize-line,
+  .sidebar-resize:focus-visible .sidebar-resize-line {
+    opacity: 1;
+  }
+
+  .sidebar-resize.is-active .sidebar-resize-line {
+    width: 3px;
+    background: #57c1ff;
+    opacity: 1;
+    transform: translateX(-1.5px);
+  }
+
+  .window-chrome {
+    height: 100vh;
+  }
+
+  .window-surface {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 12px;
   }
 }
 

@@ -1,11 +1,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { statDay } from '../../../usage/aggregate'
-import type { CanonicalEvent } from '../../../usage/event'
-import type { Discovery, ReadBatch, SourceAdapter } from '../../types'
-import { readSessionEvidence } from './identity'
-import { parseCodexRollout } from './parse'
 import type { WorkspaceEvidence } from '../../../usage/attribution'
+import type { CanonicalEvent } from '../../../usage/event'
+import { forEachLine } from '../../read-lines'
+import { listJsonlTree } from '../../list-session-files'
+import type { Discovery, ListedSessionFile, ParsedSessionFile, ReadBatch, SourceAdapter } from '../../types'
+import { codexSessionFromLine, codexUserTitleFromLine, resolveSessionStamp, type SessionStamp } from '../../../usage/session-identity'
+import { readSessionEvidence, sessionEvidenceFromLine } from './identity'
+import { createCodexLineParser, parseCodexRollout } from './parse'
 
 const sourceId = 'codex-sessions'
 const timeZone = 'Asia/Shanghai'
@@ -55,6 +58,46 @@ export function createCodexAdapter(codexHome: string): SourceAdapter {
         return batch(historyItems, null, true)
       }
       return { events: [], evidence: [], cursor: null, done: true }
+    },
+    listSessionFiles(): ListedSessionFile[] {
+      const files: ListedSessionFile[] = []
+      for (const folder of sessionFolders) {
+        files.push(...listJsonlTree(path.join(codexHome, folder)))
+      }
+      return files
+    },
+    async parseSessionFile(filePath: string): Promise<ParsedSessionFile> {
+      const parser = createCodexLineParser(sourceId)
+      let found: WorkspaceEvidence | null = null
+      let session: SessionStamp | null = null
+      let title: string | null = null
+      await forEachLine(filePath, (line) => {
+        parser.push(line)
+        if (found === null) {
+          found = sessionEvidenceFromLine(line)
+        }
+        if (session === null) {
+          session = codexSessionFromLine(line)
+        }
+        if (title === null) {
+          title = codexUserTitleFromLine(line)
+        }
+      })
+      const parsed = parser.finish()
+      const evidence = found
+      return {
+        events: parsed.events,
+        evidence:
+          evidence === null
+            ? []
+            : parsed.events.map((event) => ({
+                toolId: event.toolId,
+                sourceId: event.sourceId,
+                eventKey: event.eventKey,
+                evidence,
+              })),
+        session: resolveSessionStamp('codex', filePath, session, parsed.events[0]?.occurredAt ?? null, title),
+      }
     },
   }
 }
@@ -156,6 +199,7 @@ function collectJsonl(directory: string, names: readonly string[]): string[] {
       files.push(...collectJsonl(child, nested))
       continue
     }
+    // 整目录读入内存的旧路径仍跳过 30 MB 以上的文件。正式扫描使用 listSessionFiles，不因大小跳过。
     if (name.endsWith('.jsonl') && info.isFile() && info.size > 0 && info.size < 30_000_000) {
       files.push(child)
     }
