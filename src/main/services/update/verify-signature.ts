@@ -72,10 +72,8 @@ function verifyEd25519(message: Buffer, signature: Buffer, publicKey: ReturnType
   }
 }
 
-function prehash(message: Buffer, publicKeyBytes: Buffer): Buffer {
-  return createHash('blake2b512', { key: publicKeyBytes } as unknown as import('node:crypto').HashOptions)
-    .update(message)
-    .digest()
+function prehash(message: Buffer): Buffer {
+  return createHash('blake2b512').update(message).digest()
 }
 
 function parsePublicKeyRecord(line: string): {
@@ -143,14 +141,14 @@ export function verifyUpdaterSignature(encodedPublicKey: string, artifact: Buffe
   if (!timingSafeEqual(publicKey.keyId, signatureRecord.keyId)) {
     throw new Error('updater signature verification failed')
   }
-  if (publicKey.algorithm !== signatureRecord.algorithm) {
+  if (
+    publicKey.algorithm !== signatureRecord.algorithm &&
+    !(publicKey.algorithm === 'legacy' && signatureRecord.algorithm === 'prehashed')
+  ) {
     throw new Error('updater signature verification failed')
   }
 
-  const payload =
-    signatureRecord.algorithm === 'prehashed'
-      ? prehash(artifact, publicKey.rawPublicKey)
-      : artifact
+  const payload = signatureRecord.algorithm === 'prehashed' ? prehash(artifact) : artifact
   verifyEd25519(payload, signatureRecord.signature, publicKey.publicKey)
 
   const trustedComment = trustedCommentLine.slice(TRUSTED_COMMENT_PREFIX.length)
@@ -159,7 +157,5 @@ export function verifyUpdaterSignature(encodedPublicKey: string, artifact: Buffe
     throw new Error(`Minisign global signature must be 64 bytes; found ${globalSignature.length}`)
   }
   const trustedPayload = Buffer.concat([signatureRecord.signature, Buffer.from(trustedComment, 'utf8')])
-  const trustedMessage =
-    signatureRecord.algorithm === 'prehashed' ? prehash(trustedPayload, publicKey.rawPublicKey) : trustedPayload
-  verifyEd25519(trustedMessage, globalSignature, publicKey.publicKey)
+  verifyEd25519(trustedPayload, globalSignature, publicKey.publicKey)
 }
