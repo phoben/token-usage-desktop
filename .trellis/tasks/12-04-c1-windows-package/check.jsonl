@@ -2,3 +2,4 @@
 {"ts":"2026-12-04","check":"pnpm test","result":"pass","detail":"151 tests, 0 fail"}
 {"ts":"2026-12-04","check":"pnpm test:db","result":"pass","detail":"db check ok, migrations through 0011 + probe 0012"}
 {"ts":"2026-12-04","check":"pnpm pack:win","result":"generated-not-verified","sha256":"8f3b333d870a8ce5a9f7e40069b2c073261ae1a051f21b6ae45996c6439c8679","note":"dirty worktree; no launch"}
+{"ts":"2026-12-04","check":"c1-isolate-b9ac5af","result":"partial","sha256":"9b56375380e61f6b1e504cb72a3bb694906946037facd3e7e73ed2e783c03cbf","detail":"11 migrations, userData isolated, close-to-tray, relaunch ledger, export UI ready; tray-quit/install/offline/S4/repro pending"}

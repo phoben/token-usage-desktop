@@ -33,3 +33,11 @@ Windows 安装版要能离线打开、查询和导出，原生模块按 Electron
 2026-12-04 从 `c1101de814d167807dfb219bd743e72fe34e56e7` 打出未签名安装包 `C:\Users\NINGMEI\AppData\Local\token-usage-c1-c1101de\release\Token Usage Setup 0.0.0.exe`，版本 0.0.0，121975131 字节，SHA-256 `0abf279159ba724fce502f2e286930df693622e8cd6f0c7c99578b90cbd5c47b`。没有执行安装，也没有启动。它不能继承上一份包的 SQLite、迁移或托盘验收。
 
 2026-12-04 自工作区根目录 `pnpm pack:win` 生成 `E:\Develop\token-usage-desktop\release\Token Usage Setup 0.0.0.exe`，版本 0.0.0，125420061 字节，SHA-256 `8f3b333d870a8ce5a9f7e40069b2c073261ae1a051f21b6ae45996c6439c8679`。构建时 `git rev-parse HEAD` 为 `9d7029a55feed0f12f9d984f443b9ba9b5673c6d`，但当时存在大量未提交改动，产物反映当前工作区。含 11 项迁移、Grok 生产注册、D4/D5 等增量。未启动、未安装，不继承 `090621…` 验收。
+
+## 2026-12-04 推送后 `b9ac5af` 隔离复验（进行）
+
+源码 `b9ac5af202fa061afe5b8e1b7865ffab1b0b7db9`（已推送 `origin/main`）。worktree `C:\Users\NINGMEI\AppData\Local\token-usage-c1-b9ac5af` 执行 `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm exec electron-builder --win nsis --publish never`。产物 `release\Token Usage Setup 0.0.0.exe`，125052573 字节，SHA-256 `9b56375380e61f6b1e504cb72a3bb694906946037facd3e7e73ed2e783c03cbf`。
+
+隔离目录 `C:\Users\NINGMEI\AppData\Local\token-usage-c1-verify-b9ac5af` + `TOKEN_USAGE_USER_DATA` 启动 `win-unpacked\Token Usage.exe`：`ledger.sqlite` 创建，`schema_migrations` 11 行（至 `0011_project_groups`），`project_groups` 种子 1；`%APPDATA%\Token Usage\ledger.sqlite` 未创建。关窗后进程仍在托盘；同一隔离目录再次启动后迁移仍为 11、库大小保持。UI 走通「导出当前范围」保存对话框，页脚由「正在写入」回到「就绪」。截图：`.trellis/tasks/12-04-c1-windows-package/evidence/screenshots/b9ac5af-packaged-ledger.png`。
+
+仍缺：托盘菜单「退出」、NSIS 实际安装、重登录、完整断网、S4、第二次干净构建字节一致。不标 C1 完成。

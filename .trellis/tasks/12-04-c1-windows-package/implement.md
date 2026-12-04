@@ -21,3 +21,7 @@
 仓库根目录 `pnpm pack:win` → `E:\Develop\token-usage-desktop\release\Token Usage Setup 0.0.0.exe`，125420061 字节，SHA-256 `8f3b333d870a8ce5a9f7e40069b2c073261ae1a051f21b6ae45996c6439c8679`。`git rev-parse HEAD` 为 `9d7029a55feed0f12f9d984f443b9ba9b5673c6d`，构建时工作区含未提交改动；按 `packaging.md` 只记为开发候选，非可重现发布候选。未启动、未安装。
 
 同日自动化：`pnpm lint` 通过；`pnpm test` 151 项 0 失败；`pnpm test:db` 输出 `db check ok`（11 项迁移 + 探针 0012）。安装版 SQLite / 托盘 / 离线分项仍待隔离环境，不标 C1 完成。
+
+## 2026-12-04 推送 `b9ac5af` 后
+
+已 `git push origin main`。干净 worktree `token-usage-c1-b9ac5af` 构建 NSIS，`9b56375380e61f6b1e504cb72a3bb694906946037facd3e7e73ed2e783c03cbf`。隔离 `TOKEN_USAGE_USER_DATA` 验证 11 项迁移、正式 userData 未写入、关窗驻留、重启账本、UI 导出就绪。托盘「退出」与安装/断网/S4/可重现构建仍缺。不标完成。
