@@ -76,7 +76,14 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           Invoke-WebRequest -UseBasicParsing "https://github.com/jedisct1/minisign/releases/download/$version/$zip" -OutFile (Join-Path $env:RUNNER_TEMP $zip)
           Expand-Archive -Path (Join-Path $env:RUNNER_TEMP $zip) -DestinationPath $dest -Force
-          $exe = Get-ChildItem -Path $dest -Filter 'minisign.exe' -Recurse | Select-Object -First 1
+          $exe = Get-ChildItem -Path $dest -Filter 'minisign.exe' -Recurse |
+            Where-Object { $_.FullName -match '(\\|/)(x86_64|amd64)(\\|/)' } |
+            Select-Object -First 1
+          if (-not $exe) {
+            $exe = Get-ChildItem -Path $dest -Filter 'minisign.exe' -Recurse |
+              Where-Object { $_.FullName -notmatch '(\\|/)(aarch64|arm64)(\\|/)' } |
+              Select-Object -First 1
+          }
           if (-not $exe) { throw 'minisign.exe was not extracted' }
           "$($exe.DirectoryName)" | Out-File -Append -FilePath $env:GITHUB_PATH -Encoding utf8
       - name: Sign updater artifact with Minisign
@@ -86,7 +93,7 @@ jobs:
           $artifact = Get-ChildItem release -Filter '*.exe' | Select-Object -First 1
           if (-not $artifact) { throw 'NSIS artifact was not produced' }
           $keyPath = Join-Path $env:RUNNER_TEMP 'updater.key'
-          Set-Content -NoNewline -Path $keyPath -Value $env:TOKEN_USAGE_UPDATER_PRIVATE_KEY
+          [System.IO.File]::WriteAllText($keyPath, $env:TOKEN_USAGE_UPDATER_PRIVATE_KEY.Replace("`r`n", "`n"))
           $signArgs = @('-S', '-s', $keyPath, '-x', "$($artifact.FullName).sig", '-m', $artifact.FullName)
           if ($env:TOKEN_USAGE_UPDATER_PRIVATE_KEY_PASSWORD) {
             $signArgs += @('-p', $env:TOKEN_USAGE_UPDATER_PRIVATE_KEY_PASSWORD)
