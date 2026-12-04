@@ -33,6 +33,13 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def cos_error_detail(error: Exception) -> str:
+    status = getattr(error, "get_status_code", lambda: None)()
+    code = getattr(error, "get_error_code", lambda: None)()
+    message = getattr(error, "get_error_msg", lambda: str(error))()
+    return f"status={status} code={code} message={message}"
+
+
 def is_not_found(error: Exception) -> bool:
     response = getattr(error, "get_status_code", None)
     return callable(response) and response() == 404
@@ -70,7 +77,9 @@ def publish_immutable(
         )
     except Exception as error:  # COS exposes 404 through its SDK exception.
         if not is_not_found(error):
-            raise RuntimeError(f"could not determine immutable object state for {key}") from error
+            raise RuntimeError(
+                f"could not determine immutable object state for {key} ({cos_error_detail(error)})"
+            ) from error
         try:
             # COS's official SDK maps IfNoneMatch to If-None-Match. This gives
             # the absence probe a server-side no-overwrite guarantee, including

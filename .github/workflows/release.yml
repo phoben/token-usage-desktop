@@ -51,6 +51,15 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Verify COS token-usage prefix access
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & python -m pip install --disable-pip-version-check "cos-python-sdk-v5==1.9.44"
+          if (-not $env:COS_BUCKET -or -not $env:COS_REGION -or -not $env:COS_PREFIX -or -not $env:CDN_DOMAIN) { throw 'production COS/CDN variables are required' }
+          if ($env:COS_PREFIX -ne 'token-usage') { throw 'COS_PREFIX must be token-usage' }
+          & python scripts/probe_cos_token_usage_prefix.py
+          if ($LASTEXITCODE -ne 0) { throw "COS token-usage prefix probe failed; use lingostack-release-bot API keys in production COS_SECRET_*" }
       - name: Install locked frontend dependencies
         run: pnpm install --frozen-lockfile
       - name: Build signed NSIS installer
