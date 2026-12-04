@@ -183,7 +183,7 @@ function NameCell({ record, expanded, onToggle }: { record: LedgerRecord; expand
       }}
     >
       <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-[var(--muted)] motion-safe:transition-transform motion-safe:duration-200 ${expanded ? 'rotate-90' : ''}`} />
-      {record.toolIcon !== null ? <ToolGlyph name={record.toolIcon} /> : null}
+      {record.toolIcon !== null ? <ToolGlyph iconKey={record.toolIcon} /> : null}
       {label}
     </button>
   )

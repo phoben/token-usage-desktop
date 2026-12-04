@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { BackfillBannerModel } from './backfill-banner'
 import { BackfillActivityIcon, MinimizeIcon, ToolGlyph } from './icons'
-import type { ToolIconName } from './types'
+import { normalizeToolIconKey } from './tool-icon'
 
 const compactStorageKey = 'ledger-backfill-card-compact'
 
@@ -90,7 +90,7 @@ export function BackfillSidebarCard({ model }: { model: BackfillBannerModel | nu
       </div>
       <ul className="backfill-card-rows">
         {shown.rows.map((row) => {
-          const icon = toolIcon(row.iconKey)
+          const icon = normalizeToolIconKey(row.iconKey)
           const percent = `${String(Math.round(row.ratio * 100))}%`
           return (
             <li key={row.toolId} aria-label={`${row.displayName} ${percent}`}>
@@ -116,7 +116,7 @@ function BackfillToolRow({
   displayName,
   ratio,
 }: {
-  icon: ToolIconName | null
+  icon: string | null
   displayName: string
   ratio: number
 }): ReactElement {
@@ -124,7 +124,7 @@ function BackfillToolRow({
     <>
       <div className="backfill-card-row-head">
         <span className="backfill-card-row-name">
-          {icon === null ? null : <ToolGlyph name={icon} size={12} />}
+          {icon === null ? null : <ToolGlyph iconKey={icon} size={12} />}
           <span className="truncate">{displayName}</span>
         </span>
       </div>
@@ -133,12 +133,6 @@ function BackfillToolRow({
   )
 }
 
-function toolIcon(iconKey: string): ToolIconName | null {
-  if (iconKey === 'codex' || iconKey === 'claude' || iconKey === 'grok' || iconKey === 'cursor') {
-    return iconKey
-  }
-  return null
-}
 
 function readCompactPreference(): boolean {
   try {

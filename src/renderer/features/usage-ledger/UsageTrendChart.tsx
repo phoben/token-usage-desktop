@@ -20,7 +20,16 @@ import { SharePercent } from './overview-primitives'
 import type { OverviewTrend, OverviewTrendPoint, OverviewTrendSlice } from './present-overview'
 import { TokenAmount } from './TokenAmount'
 import { TrendColumnHitLayer } from './TrendColumnHitLayer'
-import type { ToolIconName } from './types'
+import { normalizeToolIconKey } from './tool-icon'
+import {
+  sortTrendStackSegments,
+  stackLayerSeriesKey,
+  stackLayerValueKey,
+  TREND_MIN_SEGMENT_HEIGHT_PX,
+  TREND_STACK_LAYER_COUNT,
+  topStackLayerIndex,
+  visualStackValues,
+} from './trend-stack-layout'
 
 export type TrendDimension = 'model' | 'tool'
 
@@ -56,7 +65,7 @@ type TrendDetailSlice = {
 
 const TOP_SERIES = 6
 const OTHER_KEY = '__other__'
-const BAR_TOP_RADIUS = 4
+const BAR_TOP_RADIUS = 7
 const IN_RANGE_OPACITY = 1
 const OUT_RANGE_OPACITY = 0.45
 const DIMMED_OPACITY = 0.28
@@ -102,7 +111,7 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
     () => buildTrendDetail(hoveredRow, rangeRows, chart.series),
     [chart.series, hoveredRow, rangeRows],
   )
-  const detailTitle = hoveredRow?.label ?? rangeDetailTitle(trend)
+  const detailTitle = hoveredRow?.label ?? '范围构成'
   const detailTotal = detail.total
   const detailSlices = detail.slices
   const hasBars = rows.some((row) => row.total !== null && row.total > 0)
@@ -120,13 +129,10 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
 
   return (
     <div className="usage-trend ledger-chart">
-      <div className="usage-trend-toolbar">
-        <span className="usage-trend-caption">{trend.caption}</span>
-      </div>
       <div
         className="usage-trend-chart"
         role="img"
-        aria-label={`${trend.caption} Token 用量趋势${peakLabel === null ? '' : `，峰值 ${peakLabel}`}`}
+        aria-label={`用量趋势 Token 用量${peakLabel === null ? '' : `，峰值 ${peakLabel}`}`}
         onMouseLeave={() => {
           setHoveredDay(null)
         }}
@@ -166,23 +172,32 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
                 strokeOpacity={0}
               />
             ) : null}
-            {chart.series.map((series) => (
+            {chart.stackLayers.map((layer) => (
               <Bar
-                key={series.key}
-                dataKey={series.key}
+                key={layer}
+                dataKey={stackLayerValueKey(layer)}
                 stackId="usage"
-                fill={series.color}
                 isAnimationActive={false}
                 stroke="none"
-                shape={stackedBarShape(chart.series, series.key)}
+                shape={stackedBarShape(layer, chart.colorByKey)}
               >
-                {rows.map((row) => (
-                  <Cell
-                    key={`${series.key}-${row.day}`}
-                    fill={series.color}
-                    fillOpacity={segmentFillOpacity(row, series.key, hoveredDay, hoveredSliceKey)}
-                  />
-                ))}
+                {rows.map((row) => {
+                  const seriesKey = row[stackLayerSeriesKey(layer)]
+                  const color =
+                    typeof seriesKey === 'string' ? (chart.colorByKey.get(seriesKey) ?? trendSliceColor(0)) : trendSliceColor(0)
+                  return (
+                    <Cell
+                      key={`${String(layer)}-${row.day}`}
+                      fill={color}
+                      fillOpacity={segmentFillOpacity(
+                        row,
+                        typeof seriesKey === 'string' ? seriesKey : '',
+                        hoveredDay,
+                        hoveredSliceKey,
+                      )}
+                    />
+                  )
+                })}
               </Bar>
             ))}
             <TrendColumnHitLayer rows={rows} onHoverDay={handleHoverDay} />
@@ -193,7 +208,7 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
       {detailSlices.length > 0 ? (
         <section className="usage-trend-detail" aria-label={hoveredRow === null ? '范围明细' : '当日明细'}>
           <header className="usage-trend-detail-head">
-            <h3 className="usage-trend-detail-title">{detailTitle}</h3>
+            <h3 className={`usage-trend-detail-title${hoveredRow === null ? ' usage-trend-detail-kicker' : ''}`}>{detailTitle}</h3>
             <span className="usage-trend-detail-total">
               <TokenAmount value={detailTotal} size="mini" /> Token
             </span>
@@ -216,7 +231,7 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
           </div>
           <ul className="usage-trend-cards">
             {detailSlices.map((slice) => {
-              const icon = toolIcon(slice.iconKey)
+              const icon = normalizeToolIconKey(slice.iconKey)
               const active = hoveredSliceKey === slice.key
               return (
                 <li key={slice.key}>
@@ -242,7 +257,7 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
                     <span className="usage-trend-card-mark" style={{ backgroundColor: slice.color }} />
                     <span className="usage-trend-card-body">
                       <span className="usage-trend-card-label">
-                        {icon !== null ? <ToolGlyph name={icon} size={14} /> : null}
+                        {icon !== null ? <ToolGlyph iconKey={icon} size={14} /> : null}
                         <span className="min-w-0 truncate">{slice.label}</span>
                       </span>
                       <SharePercent value={ratio(slice.total, detailTotal)} emphasize />
@@ -261,6 +276,8 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
 function buildTrendChart(points: readonly OverviewTrendPoint[], dimension: TrendDimension): {
   readonly rows: readonly TrendRow[]
   readonly series: readonly TrendSeries[]
+  readonly stackLayers: readonly number[]
+  readonly colorByKey: ReadonlyMap<string, string>
 } {
   const totals = new Map<string, { label: string; iconKey: string | null; total: number }>()
   for (const point of points) {
@@ -303,6 +320,8 @@ function buildTrendChart(points: readonly OverviewTrendPoint[], dimension: Trend
         ]
       : []),
   ]
+  const colorByKey = new Map(series.map((item) => [item.key, item.color]))
+  const stackLayers = [...Array.from({ length: TREND_STACK_LAYER_COUNT }, (_, index) => index)]
   const rows = points.map((point) => {
     const values: Record<string, number | null> = {}
     const daySlices = slicesForDimension(point, dimension)
@@ -325,16 +344,44 @@ function buildTrendChart(points: readonly OverviewTrendPoint[], dimension: Trend
         values[item.key] = null
       }
     }
-  return {
+    const segments = sortTrendStackSegments(
+      series
+        .map((item) => {
+          const value = values[item.key]
+          return typeof value === 'number' && value > 0 ? { key: item.key, value } : null
+        })
+        .filter((item): item is { key: string; value: number } => item !== null),
+    )
+    const dayTotal =
+      segments.reduce((sum, segment) => sum + segment.value, 0) ||
+      (point.total !== null && point.total > 0 ? point.total : 0)
+    const visualValues = visualStackValues(
+      segments.map((segment) => segment.value),
+      dayTotal,
+    )
+    const stackFields: Record<string, string | number | null> = {}
+    for (let layer = 0; layer < TREND_STACK_LAYER_COUNT; layer += 1) {
+      const segment = segments[layer]
+      const visualValue = visualValues[layer]
+      if (segment === undefined || visualValue === undefined || visualValue <= 0) {
+        stackFields[stackLayerValueKey(layer)] = null
+        stackFields[stackLayerSeriesKey(layer)] = null
+        continue
+      }
+      stackFields[stackLayerValueKey(layer)] = visualValue
+      stackFields[stackLayerSeriesKey(layer)] = segment.key
+    }
+    return {
       day: point.day,
       label: point.label,
       total: point.total,
       inRange: point.inRange,
       selected: false,
       ...values,
+      ...stackFields,
     } satisfies TrendRow
   })
-  return { rows, series }
+  return { rows, series, stackLayers, colorByKey }
 }
 
 function buildTrendDetail(
@@ -383,21 +430,6 @@ function sumRowTotals(rows: readonly TrendRow[]): number | null {
   return seen ? sum : null
 }
 
-function rangeDetailTitle(trend: OverviewTrend): string {
-  if (trend.rangeStartDay === trend.rangeEndDay) {
-    return formatTrendDayLabel(trend.rangeStartDay)
-  }
-  return `${formatTrendDayLabel(trend.rangeStartDay)} — ${formatTrendDayLabel(trend.rangeEndDay)}`
-}
-
-function formatTrendDayLabel(day: string): string {
-  const parts = day.split('-')
-  if (parts.length !== 3) {
-    return day
-  }
-  return `${String(Number(parts[1]))}月${String(Number(parts[2]))}日`
-}
-
 function slicesForDimension(point: OverviewTrendPoint, dimension: TrendDimension): readonly OverviewTrendSlice[] {
   return dimension === 'tool' ? point.tools : point.models
 }
@@ -406,7 +438,7 @@ function compareDesc(left: number, right: number): number {
   return right - left
 }
 
-function stackedBarShape(series: readonly TrendSeries[], seriesKey: string) {
+function stackedBarShape(layer: number, colorByKey: ReadonlyMap<string, string>) {
   return function StackedBarShape(props: RectangleProps & { readonly payload?: TrendRow }): ReactElement | null {
     const { payload, x, y, width, height, fill, fillOpacity } = props
     if (
@@ -419,35 +451,29 @@ function stackedBarShape(series: readonly TrendSeries[], seriesKey: string) {
     ) {
       return null
     }
-    const roundedTop = topSeriesKey(payload, series) === seriesKey
-    const segment = series.find((item) => item.key === seriesKey)
+    const seriesKey = payload[stackLayerSeriesKey(layer)]
+    const roundedTop = topStackLayerIndex(payload) === layer
+    const color =
+      typeof seriesKey === 'string'
+        ? (colorByKey.get(seriesKey) ?? (typeof fill === 'string' ? fill : trendSliceColor(0)))
+        : typeof fill === 'string'
+          ? fill
+          : trendSliceColor(0)
+    const displayHeight = Math.max(height, TREND_MIN_SEGMENT_HEIGHT_PX)
+    const displayY = y - (displayHeight - height)
     return (
       <Rectangle
         x={x}
-        y={y}
+        y={displayY}
         width={width}
-        height={height}
-        fill={typeof fill === 'string' ? fill : (segment?.color ?? trendSliceColor(0))}
+        height={displayHeight}
+        fill={color}
         fillOpacity={typeof fillOpacity === 'number' ? fillOpacity : IN_RANGE_OPACITY}
         stroke="none"
         radius={roundedTop ? [BAR_TOP_RADIUS, BAR_TOP_RADIUS, 0, 0] : [0, 0, 0, 0]}
       />
     )
   }
-}
-
-function topSeriesKey(row: TrendRow, series: readonly TrendSeries[]): string | null {
-  for (let index = series.length - 1; index >= 0; index -= 1) {
-    const item = series[index]
-    if (item === undefined) {
-      continue
-    }
-    const value = row[item.key]
-    if (typeof value === 'number' && value > 0) {
-      return item.key
-    }
-  }
-  return null
 }
 
 function segmentFillOpacity(
@@ -458,7 +484,7 @@ function segmentFillOpacity(
 ): number {
   const base = row.inRange ? IN_RANGE_OPACITY : OUT_RANGE_OPACITY
   if (hoveredSliceKey !== null) {
-    return seriesKey === hoveredSliceKey ? IN_RANGE_OPACITY : base * DIMMED_OPACITY
+    return seriesKey.length > 0 && seriesKey === hoveredSliceKey ? IN_RANGE_OPACITY : base * DIMMED_OPACITY
   }
   if (hoveredDay !== null) {
     return row.day === hoveredDay ? IN_RANGE_OPACITY : base * DIMMED_OPACITY
@@ -483,12 +509,6 @@ function rangeLabels(rows: readonly TrendRow[]): { readonly start: string; reado
   return { start: first.label, end: last.label }
 }
 
-function toolIcon(iconKey: string | null): ToolIconName | null {
-  if (iconKey === 'codex' || iconKey === 'claude' || iconKey === 'grok' || iconKey === 'cursor') {
-    return iconKey
-  }
-  return null
-}
 
 function ratio(part: number | null, whole: number | null): number | null {
   if (part === null || whole === null || whole <= 0) {

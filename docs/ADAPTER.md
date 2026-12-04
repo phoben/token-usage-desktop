@@ -17,7 +17,7 @@
 - 适配器：`src/main/services/ingestion/sources/<tool-id>/`
 - 生产注册：`src/main/services/ingestion/production-registry.ts`（经 `finalizeProductionAdapters`）
 - 准入列表：`src/main/services/ingestion/production-allowlist.ts`
-- 图标：`src/renderer/assets/tool-icons/<tool-id>.svg`（见 PRD「工具图标」）
+- 图标：`descriptor.iconKey` → `src/renderer/assets/agent-icons/<iconKey>.png`（Orca 套装）或 `agent-icon-assets.ts` 注册的 SVG；见 `.trellis/spec/backend/tool-source-adapter.md` §10
 - 样本：`tests/fixtures/`（脱敏或合成，不得含正文）
 
 ## 准入检查清单（摘要）

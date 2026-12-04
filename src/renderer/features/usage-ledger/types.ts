@@ -46,7 +46,8 @@ export type DateKey = 'today' | 'yesterday' | 'week' | 'month' | 'calendar-month
 
 export type LedgerKind = 'group' | 'project' | 'workspace' | 'tool' | 'session' | 'model' | 'note'
 
-export type ToolIconName = 'codex' | 'claude' | 'grok' | 'cursor'
+/** Bundled agent/tool icon id; see `agent-icon-assets.ts` for available keys. */
+export type ToolIconName = string
 
 export type LedgerRecord = {
   key: string

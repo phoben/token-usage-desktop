@@ -8,7 +8,8 @@ import type {
   ReportWorkspaceNode,
   UsageReport,
 } from '@shared/contracts/usage-report'
-import type { LedgerRecord, LedgerView, ToolIconName, UsageTotals } from './types'
+import type { LedgerRecord, LedgerView, UsageTotals } from './types'
+import { normalizeToolIconKey } from './tool-icon'
 import { parseScopeFilter, type ScopeFilter } from './scope-filter'
 
 const unknownUsage: ReportUsage = {
@@ -174,7 +175,7 @@ function toolRecord(projectId: string, directoryKey: string, tool: ReportToolNod
     name: tool.toolName,
     detail: `${tool.sessions.length} 个会话`,
     detailPlacement: 'inline',
-    toolIcon: iconName(tool.iconKey),
+    toolIcon: normalizeToolIconKey(tool.iconKey),
     paddingLeft: offsets.tool,
     totals: toTotals(tool.usage),
     children: tool.sessions.map((session) => sessionRecord(projectId, directoryKey, tool.toolId, session, mode)),
@@ -254,12 +255,6 @@ function hasAny(totals: UsageTotals): boolean {
   )
 }
 
-function iconName(iconKey: string | null): ToolIconName | null {
-  if (iconKey === 'codex' || iconKey === 'claude' || iconKey === 'grok' || iconKey === 'cursor') {
-    return iconKey
-  }
-  return null
-}
 
 function totalLabel(scope: ScopeFilter, pendingInScope: boolean, omittedCount: number): string {
   if (scope.kind === 'project') {

@@ -26,19 +26,22 @@ export function CompositionPieChart({ composition }: CompositionPieChartProps): 
         <ResponsiveContainer width="100%" height={168}>
           <PieChart>
             <Pie
-              data={slices}
+              data={slices.map((slice) => ({
+                ...slice,
+                fill: compositionColor(theme, slice.key),
+              }))}
               dataKey="value"
               nameKey="label"
               cx="50%"
               cy="50%"
               innerRadius={42}
               outerRadius={64}
-              paddingAngle={2}
-              cornerRadius={4}
+              paddingAngle={slices.length > 1 ? 2 : 0}
+              cornerRadius={3}
+              minAngle={4}
               stroke={theme.surface}
               strokeWidth={2}
-              isAnimationActive
-              animationDuration={480}
+              isAnimationActive={false}
             >
               {slices.map((slice) => (
                 <Cell key={slice.key} fill={compositionColor(theme, slice.key)} />

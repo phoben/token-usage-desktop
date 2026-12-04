@@ -1,10 +1,6 @@
 import type { ReactElement, SVGProps } from 'react'
 import appIconUrl from '../../assets/app-icon.svg'
-import claudeIconUrl from '../../assets/claude-code-icon.svg'
-import codexIconUrl from '../../assets/codex-icon.svg'
-import cursorIconUrl from '../../assets/cursor-icon.svg'
-import grokIconUrl from '../../assets/grok-icon.svg'
-import type { ToolIconName } from './types'
+import { resolveAgentIconUrl } from './agent-icon-assets'
 
 type IconProps = SVGProps<SVGSVGElement>
 
@@ -90,21 +86,27 @@ export function CloseIcon(props: IconProps): ReactElement {
 }
 
 export const appIcon = appIconUrl
-export const toolIconUrls: Record<ToolIconName, string> = {
-  codex: codexIconUrl,
-  claude: claudeIconUrl,
-  grok: grokIconUrl,
-  cursor: cursorIconUrl,
-}
 
-export function ToolGlyph({ name, size = 16 }: { name: ToolIconName; size?: number }): ReactElement {
-  const label =
-    name === 'codex'
-      ? 'Codex'
-      : name === 'claude'
-        ? 'Claude Code'
-        : name === 'grok'
-          ? 'Grok Build'
-          : 'Cursor'
-  return <img src={toolIconUrls[name]} width={size} height={size} alt={label} className="shrink-0 object-contain" />
+export function ToolGlyph({
+  iconKey,
+  label,
+  size = 16,
+}: {
+  iconKey: string
+  label?: string
+  size?: number
+}): ReactElement | null {
+  const src = resolveAgentIconUrl(iconKey)
+  if (src === null) {
+    return null
+  }
+  return (
+    <img
+      src={src}
+      width={size}
+      height={size}
+      alt={label ?? iconKey}
+      className="shrink-0 rounded-[2px] object-contain"
+    />
+  )
 }

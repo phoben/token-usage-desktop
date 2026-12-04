@@ -5,7 +5,7 @@ import type { ScanMode } from '@shared/contracts/scan-interval'
 import type { ToolSourceStatus, ToolSourceTone } from '@shared/contracts/source-status'
 import type { SettingsGroup } from './useLedgerReport'
 import { ChevronIcon, ToolGlyph } from './icons'
-import type { ToolIconName } from './types'
+import { normalizeToolIconKey } from './tool-icon'
 
 const SETTINGS_SECTION_KEYS = ['sources', 'groups', 'behavior', 'privacy'] as const
 
@@ -68,7 +68,7 @@ export function SettingsDialog({
             sourceStatuses.map((source) => (
               <SourceRow
                 key={source.toolId}
-                icon={sourceIconKey(source.iconKey)}
+                iconKey={normalizeToolIconKey(source.iconKey)}
                 name={source.displayName}
                 state={source.label}
                 detail={source.detail}
@@ -295,21 +295,14 @@ function CollapseSectionLabel({ title, note }: { title: string; note?: string })
   )
 }
 
-function sourceIconKey(iconKey: string): ToolIconName {
-  if (iconKey === 'claude' || iconKey === 'grok' || iconKey === 'cursor' || iconKey === 'codex') {
-    return iconKey
-  }
-  return 'codex'
-}
-
 function SourceRow({
-  icon,
+  iconKey,
   name,
   state,
   detail,
   tone,
 }: {
-  icon: ToolIconName
+  iconKey: string | null
   name: string
   state: string
   detail: string
@@ -318,7 +311,7 @@ function SourceRow({
   return (
     <div className="grid items-center gap-4 border-t border-[var(--line)] px-[19px] py-4 text-xs max-[760px]:grid-cols-1 min-[761px]:grid-cols-[minmax(180px,1fr)_minmax(120px,0.7fr)_minmax(190px,1.4fr)]">
       <div className="flex items-center gap-2">
-        <ToolGlyph name={icon} size={18} />
+        {iconKey !== null ? <ToolGlyph iconKey={iconKey} label={name} size={18} /> : null}
         <strong className="text-[13px]">{name}</strong>
       </div>
       <Tag className={`m-0 w-fit border-0 ${toneClass(tone)}`}>{state}</Tag>

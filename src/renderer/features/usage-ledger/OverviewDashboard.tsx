@@ -8,7 +8,7 @@ import { SharePercent } from './overview-primitives'
 import { RankResizeHandle, useOverviewRankColumns } from './resizable-table'
 import type { OverviewSegment, OverviewView } from './present-overview'
 import { UsageTrendChart, UsageTrendDimensionSelect, type TrendDimension } from './UsageTrendChart'
-import type { ToolIconName } from './types'
+import { normalizeToolIconKey } from './tool-icon'
 
 type OverviewDashboardProps = {
   view: OverviewView
@@ -156,7 +156,7 @@ function SegmentList({
   items: readonly OverviewSegment[]
   emptyLabel: string
   barColor: (item: OverviewSegment) => string
-  iconFor?: (item: OverviewSegment) => ToolIconName | null
+  iconFor?: (item: OverviewSegment) => string | null
   metric?: 'total' | 'today'
   onSelect?: (item: OverviewSegment) => void
 }): ReactElement {
@@ -173,7 +173,7 @@ function SegmentList({
           <>
             <div className="overview-segment-top">
               <span className="overview-segment-label">
-                {icon !== null ? <ToolGlyph name={icon} size={16} /> : null}
+                {icon !== null ? <ToolGlyph iconKey={icon} size={16} /> : null}
                 <span className="min-w-0 truncate">{item.label}</span>
               </span>
               <span className="overview-segment-value">
@@ -269,11 +269,8 @@ function RankTable({
   )
 }
 
-function toolIconFor(item: OverviewSegment): ToolIconName | null {
-  if (item.iconKey === 'codex' || item.iconKey === 'claude' || item.iconKey === 'grok' || item.iconKey === 'cursor') {
-    return item.iconKey
-  }
-  return null
+function toolIconFor(item: OverviewSegment): string | null {
+  return normalizeToolIconKey(item.iconKey)
 }
 
 function barWidth(share: number | null): number {

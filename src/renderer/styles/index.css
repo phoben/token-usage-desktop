@@ -426,87 +426,62 @@
     }
   }
 
-  .overview-card {
-    position: relative;
-    isolation: isolate;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    overflow: hidden;
-    width: 100%;
-    min-height: 80px;
-    margin-bottom: 14px;
-    padding: 14px 12px 14px 14px;
-    border: 1px solid color-mix(in oklch, var(--info) 24%, var(--chrome-line));
-    border-radius: 16px;
-    background:
-      linear-gradient(150deg, color-mix(in oklch, #ffffff 14%, transparent), transparent 58%),
-      linear-gradient(320deg, color-mix(in oklch, var(--info) 12%, transparent), transparent 62%),
-      color-mix(in oklch, var(--chrome-text) 6%, transparent);
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklch, #ffffff 16%, transparent),
-      0 10px 28px color-mix(in oklch, #000000 34%, transparent);
-    color: var(--chrome-text);
-    text-align: left;
-    cursor: pointer;
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
-    backdrop-filter: blur(18px) saturate(150%);
-    transition:
-      border-color 180ms ease-out,
-      box-shadow 180ms ease-out,
-      transform 180ms ease-out,
-      color 180ms ease-out;
+  .overview-card-wrap {
+    margin-bottom: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid color-mix(in oklch, var(--chrome-line) 72%, transparent);
   }
 
-  .overview-card::before {
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: linear-gradient(180deg, color-mix(in oklch, #ffffff 9%, transparent), transparent 46%);
-    content: '';
+  .overview-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 7px 8px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--chrome-text-2);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background 150ms ease-out,
+      color 150ms ease-out,
+      border-color 150ms ease-out,
+      box-shadow 150ms ease-out;
   }
 
   .overview-card:hover {
-    border-color: color-mix(in oklch, var(--info) 42%, var(--chrome-line));
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklch, #ffffff 20%, transparent),
-      0 14px 32px color-mix(in oklch, #000000 38%, transparent);
-    transform: translateY(-1px);
+    background: color-mix(in oklch, var(--chrome-text) 5%, transparent);
+    color: var(--chrome-text);
   }
 
   .overview-card.is-active {
-    border-color: color-mix(in oklch, var(--info) 58%, var(--chrome-line));
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklch, var(--info) 18%, transparent),
-      inset 0 1px 0 color-mix(in oklch, #ffffff 22%, transparent),
-      0 12px 30px color-mix(in oklch, var(--info) 16%, transparent);
-  }
-
-  .overview-card-body {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    min-width: 0;
-    flex: 1 1 auto;
-    align-items: center;
-    gap: 12px;
+    border-color: color-mix(in oklch, var(--chrome-line) 88%, var(--chrome-text));
+    background: color-mix(in oklch, var(--chrome-text) 7%, transparent);
+    box-shadow: inset 2px 0 0 color-mix(in oklch, var(--chrome-text) 48%, transparent);
+    color: var(--chrome-text);
   }
 
   .overview-card-icon {
     display: grid;
     flex: none;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    border: 1px solid color-mix(in oklch, var(--info) 28%, transparent);
-    border-radius: 12px;
-    background:
-      linear-gradient(145deg, color-mix(in oklch, var(--info) 24%, transparent), color-mix(in oklch, var(--info) 8%, transparent)),
-      color-mix(in oklch, var(--chrome-text) 5%, transparent);
-    box-shadow: inset 0 1px 0 color-mix(in oklch, #ffffff 14%, transparent);
-    color: var(--info);
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: color-mix(in oklch, var(--chrome-text) 6%, transparent);
+    color: var(--chrome-muted);
+    transition:
+      background 150ms ease-out,
+      color 150ms ease-out;
+  }
+
+  .overview-card:hover .overview-card-icon,
+  .overview-card.is-active .overview-card-icon {
+    background: color-mix(in oklch, var(--chrome-text) 10%, transparent);
+    color: var(--chrome-text);
   }
 
   .overview-card-copy {
@@ -517,50 +492,22 @@
   .overview-card-title {
     display: block;
     overflow: hidden;
-    font-size: 14px;
-    font-weight: 650;
-    line-height: 1.35;
-    letter-spacing: -0.02em;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
 
   .overview-card-hint {
     display: block;
-    margin-top: 4px;
+    margin-top: 2px;
     overflow: hidden;
     color: var(--chrome-muted);
     font-size: 11px;
-    line-height: 1.4;
+    line-height: 1.35;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-
-  .overview-card-chevron {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border: 1px solid color-mix(in oklch, var(--chrome-line) 80%, transparent);
-    border-radius: 999px;
-    background: color-mix(in oklch, var(--chrome-text) 7%, transparent);
-    color: var(--chrome-muted);
-    transition:
-      color 180ms ease-out,
-      border-color 180ms ease-out,
-      background 180ms ease-out,
-      transform 180ms ease-out;
-  }
-
-  .overview-card:hover .overview-card-chevron,
-  .overview-card.is-active .overview-card-chevron {
-    border-color: color-mix(in oklch, var(--info) 34%, transparent);
-    background: color-mix(in oklch, var(--info) 14%, transparent);
-    color: var(--chrome-text);
-    transform: translateX(1px);
   }
 
   @container (max-width: 168px) {
@@ -570,31 +517,26 @@
   }
 
   @container (max-width: 96px) {
+    .overview-card-wrap {
+      margin-bottom: 6px;
+      padding-bottom: 8px;
+    }
+
     .overview-card {
       justify-content: center;
-      min-height: 56px;
-      margin-bottom: 10px;
-      padding: 12px 8px;
+      min-height: 40px;
+      padding-inline: 6px;
     }
 
-    .overview-card-body {
-      justify-content: center;
-    }
-
-    .overview-card-copy,
-    .overview-card-chevron {
+    .overview-card-copy {
       display: none;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .overview-card,
-    .overview-card-chevron {
+    .overview-card-icon {
       transition: none;
-    }
-
-    .overview-card:hover {
-      transform: none;
     }
   }
 
@@ -969,20 +911,6 @@
     line-height: 1.45;
   }
 
-  .usage-trend-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 4px;
-  }
-
-  .usage-trend-caption {
-    color: var(--meta);
-    font-size: 12px;
-    line-height: 1.4;
-  }
-
   .usage-trend-dimension {
     display: inline-flex;
     height: 30px;
@@ -992,12 +920,40 @@
     background: color-mix(in oklch, var(--surface) 92%, var(--bg));
     padding: 0 4px 0 10px;
     color: var(--muted);
+    transition:
+      border-color 150ms ease-out,
+      box-shadow 150ms ease-out;
+  }
+
+  .usage-trend-dimension:focus-within {
+    border-color: color-mix(in oklch, var(--info) 58%, var(--line));
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--info) 16%, transparent);
   }
 
   .usage-trend-dimension .ant-select {
     min-width: 88px;
+    height: 100%;
     color: var(--fg);
     font-size: 12px;
+  }
+
+  .usage-trend-dimension .ant-select .ant-select-selector {
+    height: 100% !important;
+    align-items: center;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding-inline: 0 !important;
+  }
+
+  .usage-trend-dimension .ant-select-focused .ant-select-selector,
+  .usage-trend-dimension .ant-select-open .ant-select-selector,
+  .usage-trend-dimension .ant-select .ant-select-selector:focus,
+  .usage-trend-dimension .ant-select .ant-select-selector:focus-visible {
+    border: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
   }
 
   .usage-trend-detail {
@@ -1020,6 +976,14 @@
     font-size: 13px;
     font-weight: 600;
     letter-spacing: -0.01em;
+  }
+
+  .usage-trend-detail-kicker {
+    color: var(--meta);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: none;
   }
 
   .usage-trend-detail-total {

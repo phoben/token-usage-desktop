@@ -110,7 +110,7 @@
 ```ts
 readonly toolId: string        // 全库唯一，如 'codex' | 'claude-code'
 readonly displayName: string  // 设置页、筛选器展示名
-readonly iconKey: string       // renderer 映射图标，见 §10
+readonly iconKey: string       // renderer 查 agent-icons / SVG，见 §10
 readonly platforms: readonly string[]  // 首版仅 'win32'
 readonly durationCapability: 'recorded-turn' | 'unsupported'
 ```
@@ -342,18 +342,50 @@ readonly durationCapability: 'recorded-turn' | 'unsupported'
 
 ---
 
-## 10. Renderer 与导出联动（跨层清单）
+## 10. Renderer 图标（`iconKey`）
 
-新增 `toolId` 时检查：
+适配器在 `ToolDescriptor.iconKey` 声明**稳定资源键**；主进程只通过报表 / 来源状态契约把该键传到 renderer，**不传**文件路径、远程 URL 或 SVG 正文。
+
+### 10.1 资源落点
+
+| 类型 | 路径 | 说明 |
+| --- | --- | --- |
+| 彩色 PNG 套装 | `src/renderer/assets/agent-icons/<iconKey>.png` | 自 [stablyai/orca](https://github.com/stablyai/orca) `src/shared/agent-icons/` 同步（MIT）；说明见同目录 `ATTRIBUTION.md` |
+| 矢量覆盖 | `src/renderer/assets/claude-code-icon.svg`、`codex-icon.svg` | Claude 星芒、Codex 渐变；在 `agent-icon-assets.ts` 的 `svgIconUrls` 注册，**优先于** 同名 PNG |
+| 测试假工具 | `src/renderer/assets/tool-icons/fixture-tool.svg` | 仅 `fixture-tool` 等非生产键 |
+
+新增生产工具时：
+
+1. 在 `descriptor.iconKey` 填写键名（可与 `toolId` 相同，也可固定别名，如 `toolId: 'claude-code'` → `iconKey: 'claude'`）。
+2. 若 Orca 套装中已有 `<iconKey>.png`，**无需新图**；Vite 会通过 glob 自动打包。
+3. 若无现成 PNG，向 `agent-icons/` 增加 `<iconKey>.png`，或增加 SVG 并在 `agent-icon-assets.ts` 注册；第三方品牌须确认可随应用分发，并在 `ATTRIBUTION.md` 补来源。
+4. 跑 `agent-icon-assets.test.ts`，对关键 `iconKey` 断言文件存在。
+
+### 10.2 渲染层解析（勿在适配器实现）
+
+| 模块 | 职责 |
+| --- | --- |
+| `renderer/features/usage-ledger/agent-icon-assets.ts` | `import.meta.glob` 索引 PNG；合并 SVG 覆盖；`resolveAgentIconUrl` / `hasAgentIcon` |
+| `renderer/features/usage-ledger/tool-icon.ts` | `normalizeToolIconKey(iconKey)` — 有资源返回键，否则 `null` |
+| `renderer/features/usage-ledger/icons.tsx` | `ToolGlyph({ iconKey, label?, size? })` |
+| `present-report.ts` | 账本行 `toolIcon` 经 `normalizeToolIconKey(descriptor.iconKey)` |
+| 概览 / 趋势 / 设置 / 回填卡片 | 同样经 `normalizeToolIconKey`；**禁止**再维护 `codex \| claude \| …` 硬编码白名单 |
+
+`iconKey` 无对应资源时：**不显示图标**，统计与导出仍须正确（不得因缺图标抛错）。
+
+### 10.3 禁止事项
+
+- 适配器或 IPC 返回图标路径、远程 favicon、内联 SVG
+- 在 renderer 运行时请求 `google.com/s2/favicons` 等外链
+- 把图标文件放进 `resources/` 却未在 `agent-icon-assets.ts` 或 Vite 可解析路径注册（renderer 读不到）
+
+### 10.4 导出与其它 UI
 
 | 项 | 位置 |
 | --- | --- |
-| 工具图标 | `renderer/features/usage-ledger/icons.tsx`（`ToolGlyph`）、`assets` |
-| `iconKey` 映射 | `present-report.ts` `iconName()`、`SettingsDialog` `sourceIconKey` |
-| 筛选器选项 | 来自报表 `tools` 列表，一般无需硬编码 |
-| Excel 明细 | 随 `toolId` / `displayName` 导出，逻辑在 `write-workbook.ts` |
-
-若 `iconKey` 未映射，UI 可能无图标但**不应**导致统计错误。
+| 筛选器工具列表 | 来自报表 `tools`，一般无需硬编码 |
+| Excel 明细 | `write-workbook.ts`；导出不含图标列 |
+| 来源状态（设置） | `shared/contracts/source-status.ts` 的 `iconKey` 与 descriptor 一致 |
 
 ---
 
@@ -375,7 +407,7 @@ readonly durationCapability: 'recorded-turn' | 'unsupported'
 
 ### 11.3 Fixture Tool
 
-- 仅用于注册表、故障隔离测试；图标 `fixture-tool.svg`（UI 检查可选）
+- 仅用于注册表、故障隔离测试；`iconKey: 'fixture-tool'`，图标 `src/renderer/assets/tool-icons/fixture-tool.svg`（未进 Orca PNG 套装时由 `agent-icon-assets` 扩展或单独注册）
 
 ### 11.4 Grok Build
 
@@ -448,7 +480,7 @@ readonly durationCapability: 'recorded-turn' | 'unsupported'
 4. **归属设计**：如何得到 `repository_url` 或等价证据；无证据时的待归属行为  
 5. **实现** `sources/<tool>/adapter.ts` + `parse.ts`（+ `identity.ts` / `duration.ts`）  
 6. **准入** §2.1：更新 `PRODUCTION_TOOL_ALLOWLIST` + `production-registry.ts`（`finalizeProductionAdapters`）  
-7. **图标与 iconKey**（§10）  
+7. **图标**：设置 `descriptor.iconKey`；确认 `agent-icons/<iconKey>.png` 或 §10 矢量覆盖存在（§10）  
 8. **测试**（§12）全部通过；必要时 bump `sessionParserVersion`  
 9. **来源状态**：`discover` 与 `read-source-status` 语义正确  
 10. **文档**：在本文 §11 增加一小节「参考实现」；`CONTEXT.md` 若新增术语则补充  

@@ -344,7 +344,9 @@ export function ProjectSidebar({
 
   return (
     <aside className="sidebar-pane flex h-full min-h-0 w-full min-w-0 flex-col bg-[var(--chrome)] px-2 pt-4 pb-3 text-[var(--chrome-text-2)]">
-      <OverviewCard active={activeId === ALL_SCOPE} onSelect={onSelect} />
+      <div className="overview-card-wrap">
+        <OverviewCard active={activeId === ALL_SCOPE} onSelect={onSelect} />
+      </div>
       <nav
         ref={navRef}
         className="project-list scrollable relative flex min-h-0 flex-1 flex-col content-start gap-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"
@@ -430,17 +432,12 @@ function OverviewCard({
         onSelect(ALL_SCOPE)
       }}
     >
-      <span className="overview-card-body">
-        <span className="overview-card-icon" aria-hidden>
-          <OverviewIcon className="h-[19px] w-[19px]" />
-        </span>
-        <span className="overview-card-copy">
-          <span className="overview-card-title">概览</span>
-          <span className="overview-card-hint">用量看板与分布</span>
-        </span>
+      <span className="overview-card-icon" aria-hidden>
+        <OverviewIcon className="h-4 w-4" />
       </span>
-      <span className="overview-card-chevron" aria-hidden>
-        <ChevronIcon className="h-4 w-4" />
+      <span className="overview-card-copy">
+        <span className="overview-card-title">概览</span>
+        <span className="overview-card-hint">用量看板与分布</span>
       </span>
     </button>
   )
