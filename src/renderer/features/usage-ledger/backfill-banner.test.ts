@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { BackfillProgress } from '@shared/contracts/backfill-progress'
-import { overallBackfillRatio, presentBackfillBanner } from './backfill-banner'
+import { overallBackfillRatio } from '@shared/contracts/backfill-progress'
+import { presentBackfillBanner } from './backfill-banner'
 
 const codexTool = {
   toolId: 'codex',

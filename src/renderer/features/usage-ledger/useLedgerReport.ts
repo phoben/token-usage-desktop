@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
 import type { AssignmentRequest, ExportResult, SuppressUnassignedRequest } from '@shared/contracts/desktop-api'
 import { calendarDay } from '@shared/calendar-day'
-import { isBackfillProgress, type BackfillProgress } from '@shared/contracts/backfill-progress'
-import type { ScanActivity } from '@shared/contracts/scan-activity'
+import { backfillHasPending, type BackfillProgress } from '@shared/contracts/backfill-progress'
+import { deriveLedgerStatus, type LedgerStatus } from '@shared/contracts/ledger-status'
 import { isToolSourceStatusList, type ToolSourceStatus } from '@shared/contracts/source-status'
 import { isScanMode, type ScanMode } from '@shared/contracts/scan-interval'
 import type { ProjectGroupLayoutPatch, ReportGroupReference, SidebarGroupEntry } from '@shared/contracts/project-groups'
@@ -18,7 +18,7 @@ import type {
   UsageReport,
 } from '@shared/contracts/usage-report'
 import { eventIdsForWorkspaceSelection } from './assignment-workspace'
-import { backfillDismissStorageKey, backfillHasPending, presentBackfillBanner, type BackfillBannerModel } from './backfill-banner'
+import { backfillDismissStorageKey, presentBackfillBanner, type BackfillBannerModel } from './backfill-banner'
 import { describeLiveRange, type DateSelection } from './date-range'
 import { retainReportContext } from './report-context'
 import { describeReportHeader, type WorkspacePathItem } from './report-header'
@@ -80,8 +80,8 @@ export type LedgerReport = {
   assignmentTarget: string | null
   rememberWorkspace: boolean
   assignmentShowHidden: boolean
-  statusDetail: string
-  scanActivity: ScanActivity
+  ledgerStatus: LedgerStatus
+  statusError: string | null
   backfillBanner: BackfillBannerModel | null
   dismissBackfill: () => void
   setProjectFilter: (projectId: string) => void
@@ -116,7 +116,10 @@ export function useLedgerReport(): LedgerReport {
   const [timeZone, setTimeZone] = useState('Asia/Shanghai')
   const today = useMemo(() => dayjs(calendarDay(now.toISOString(), timeZone)), [now, timeZone])
   const [report, setReport] = useState<UsageReport>(emptyReport)
-  const [statusDetail, setStatusDetail] = useState('正在读取本地账本')
+  const [ledgerStatus, setLedgerStatus] = useState<LedgerStatus>(() =>
+    deriveLedgerStatus({ activity: 'idle', backfill: null, reading: true }),
+  )
+  const [statusError, setStatusError] = useState<string | null>(null)
   const [projectFilter, setProjectFilter] = useState('all')
   const [toolFilter, setToolFilter] = useState('all')
   const [modelFilter, setModelFilter] = useState('all')
@@ -142,7 +145,6 @@ export function useLedgerReport(): LedgerReport {
   const [assignmentShowHidden, setAssignmentShowHidden] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
   const [refreshPaused, setRefreshPaused] = useState(false)
-  const [scanActivity, setScanActivity] = useState<ScanActivity>('idle')
   const [backfill, setBackfill] = useState<BackfillProgress | null>(null)
   const [dismissedWaveId, setDismissedWaveId] = useState<string | null>(() => readDismissedWave())
   const [assignmentItems, setAssignmentItems] = useState<readonly AssignmentRecord[]>([])
@@ -263,16 +265,13 @@ export function useLedgerReport(): LedgerReport {
     const query = readReportQuery()
     if (query === null) {
       setReport(emptyReport())
-      setStatusDetail('未连接主进程账本')
+      setStatusError('未连接主进程账本')
       return
     }
     if (refreshPaused) {
       return
     }
     let cancelled = false
-    if (!hasReport.current) {
-      setStatusDetail('正在读取本地账本')
-    }
     void query(reportRequest).then(
       (next) => {
         if (!cancelled) {
@@ -280,7 +279,7 @@ export function useLedgerReport(): LedgerReport {
           setReport(next)
           setTimeZone(next.timeZone)
           setDateSelection((current) => shiftSelection(current, next.timeZone, new Date()))
-          setStatusDetail('已连接本地账本')
+          setStatusError(null)
         }
       },
       () => {
@@ -288,7 +287,7 @@ export function useLedgerReport(): LedgerReport {
           if (!hasReport.current) {
             setReport(emptyReport())
           }
-          setStatusDetail('账本查询没有完成')
+          setStatusError('账本查询没有完成')
         }
       },
     )
@@ -324,20 +323,14 @@ export function useLedgerReport(): LedgerReport {
     if (scan === null) {
       return
     }
-    const stopActivity = scan.onActivity((activity) => {
-      setScanActivity(activity)
+    const stopStatus = scan.onStatus((status) => {
+      setLedgerStatus(status)
+      setBackfill(status.backfill)
+      if (status.backfill !== null && !backfillHasPending(status.backfill)) {
+        writeDismissedWave(null)
+        setDismissedWaveId(null)
+      }
     })
-    const stopBackfill =
-      scan.onBackfill?.((progress) => {
-        if (!isBackfillProgress(progress)) {
-          return
-        }
-        setBackfill(progress)
-        if (!backfillHasPending(progress)) {
-          writeDismissedWave(null)
-          setDismissedWaveId(null)
-        }
-      }) ?? (() => undefined)
     const stopUpdated = scan.onUpdated(() => {
       if (!refreshPaused) {
         setRefreshTick((value) => value + 1)
@@ -347,8 +340,7 @@ export function useLedgerReport(): LedgerReport {
       }
     })
     return () => {
-      stopActivity()
-      stopBackfill()
+      stopStatus()
       stopUpdated()
     }
   }, [refreshPaused, reloadSourceStatuses])
@@ -403,7 +395,7 @@ export function useLedgerReport(): LedgerReport {
     }
     const next = await query(reportRequest)
     setReport(next)
-    setStatusDetail('已是最新')
+    setStatusError(null)
     return next
   }
 
@@ -610,8 +602,8 @@ export function useLedgerReport(): LedgerReport {
     assignmentTarget,
     rememberWorkspace,
     assignmentShowHidden,
-    statusDetail,
-    scanActivity,
+    ledgerStatus,
+    statusError,
     backfillBanner,
     dismissBackfill: () => {
       if (backfill === null) {
@@ -951,9 +943,8 @@ function writeDismissedWave(waveId: string | null): void {
 }
 
 function readScanEvents(): {
-  onActivity: (listener: (activity: ScanActivity) => void) => () => void
+  onStatus: (listener: (status: LedgerStatus) => void) => () => void
   onUpdated: (listener: () => void) => () => void
-  onBackfill?: (listener: (progress: unknown) => void) => () => void
   readSources?: () => Promise<unknown>
 } | null {
   if (!('api' in window)) {
@@ -967,19 +958,15 @@ function readScanEvents(): {
   if (typeof scan !== 'object' || scan === null) {
     return null
   }
-  const onActivity = (scan as { onActivity?: unknown }).onActivity
+  const onStatus = (scan as { onStatus?: unknown }).onStatus
   const onUpdated = (scan as { onUpdated?: unknown }).onUpdated
-  const onBackfill = (scan as { onBackfill?: unknown }).onBackfill
   const readSources = (scan as { readSources?: unknown }).readSources
-  if (typeof onActivity !== 'function' || typeof onUpdated !== 'function') {
+  if (typeof onStatus !== 'function' || typeof onUpdated !== 'function') {
     return null
   }
   return {
-    onActivity: (listener) => onActivity(listener) as () => void,
+    onStatus: (listener) => onStatus(listener) as () => void,
     onUpdated: (listener) => onUpdated(listener) as () => void,
-    ...(typeof onBackfill === 'function'
-      ? { onBackfill: (listener: (progress: unknown) => void) => onBackfill(listener) as () => void }
-      : {}),
     ...(typeof readSources === 'function' ? { readSources: () => readSources() as Promise<unknown> } : {}),
   }
 }

@@ -1,4 +1,4 @@
-import { backfillHasPending, overallBackfillRatio, type BackfillProgress } from './backfill-progress'
+import { backfillHasPending, isBackfillProgress, overallBackfillRatio, type BackfillProgress } from './backfill-progress'
 import type { ScanActivity } from './scan-activity'
 
 export type LedgerStatus = {
@@ -42,5 +42,9 @@ export function isLedgerStatus(value: unknown): value is LedgerStatus {
     return false
   }
   const record = value as Record<string, unknown>
-  return typeof record.label === 'string' && typeof record.busy === 'boolean' && (record.backfill === null || typeof record.backfill === 'object')
+  return (
+    typeof record.label === 'string' &&
+    typeof record.busy === 'boolean' &&
+    (record.backfill === null || isBackfillProgress(record.backfill))
+  )
 }

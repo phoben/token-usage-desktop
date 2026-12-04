@@ -224,7 +224,7 @@ export function UsageLedgerScreen(): ReactElement {
         </main>
       </div>
       </NumberFlowGroup>
-      <StatusBar detail={ledger.statusDetail} activity={ledger.scanActivity} />
+      <StatusBar status={ledger.ledgerStatus} error={ledger.statusError} />
     </div>
     </WindowChrome>
   )
