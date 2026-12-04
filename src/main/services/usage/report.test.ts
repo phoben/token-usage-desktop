@@ -3,18 +3,19 @@ import test from 'node:test'
 import type { ReportQuery } from '../../../shared/contracts/usage-report'
 import type { ToolDescriptor } from '../ingestion/types'
 import { claudeFinal, codexEvent } from './examples'
-import { unknownMetric, type Metric } from './metric'
+import { known, unknownMetric, type Metric } from './metric'
 import { eventIdentity } from './event'
 import type { ProjectCatalogEntry } from './assignment-store'
 import { buildUsageReport, type ReportEvent } from './report'
 
 const tools: readonly ToolDescriptor[] = [
-  { toolId: 'codex', displayName: 'Codex', iconKey: 'codex', platforms: ['win32'] },
-  { toolId: 'claude-code', displayName: 'Claude Code', iconKey: 'claude', platforms: ['win32'] },
+  { toolId: 'codex', displayName: 'Codex', iconKey: 'codex', platforms: ['win32'], durationCapability: 'recorded-turn' },
+  { toolId: 'claude-code', displayName: 'Claude Code', iconKey: 'claude', platforms: ['win32'], durationCapability: 'recorded-turn' },
 ]
 
 const query: ReportQuery = {
   projectId: null,
+  groupId: null,
   toolId: null,
   model: null,
   startDay: '2026-12-03',
@@ -58,6 +59,7 @@ test('all projects include unassigned usage and omit it from project rows', () =
   assert.equal(report.projectsInScope[0]?.projectName, '奥芸')
   assert.equal(metricValue(report.projectsInScope[0]?.usage.total ?? unknownMetric), 110)
   assert.equal(report.unassignedEventCount, 1)
+  assert.equal(report.unassignedWorkspaceCount, 1)
   assert.equal(metricValue(report.unassignedUsage.total), 109)
   assert.equal(report.projectsInScope.some((project) => project.projectName === '待归属'), false)
 })
@@ -68,6 +70,26 @@ test('a selected project excludes unassigned usage', () => {
   assert.equal(report.projectsInScope.length, 1)
   assert.equal(report.unassignedEventCount, 1)
   assert.equal(metricValue(report.unassignedUsage.total), 109)
+})
+
+test('a group scope only includes member projects and rejects mixed project filter', () => {
+  const other: ReportEvent = {
+    ...attributedCodex(),
+    projectId: 'demo',
+    projectName: 'demo/repo',
+    event: { ...attributedCodex().event, eventKey: 'demo-call' },
+  }
+  const groupQuery = { ...query, groupId: 'default', projectId: null }
+  const report = buildUsageReport([attributedCodex(), other, unassignedClaude()], groupQuery, tools, {
+    groupMemberIds: new Set(['aoy']),
+  })
+  assert.equal(report.projectsInScope.length, 1)
+  assert.equal(report.projectsInScope[0]?.projectId, 'aoy')
+  assert.equal(metricValue(report.totals.total), 110)
+  assert.throws(
+    () => buildUsageReport([attributedCodex()], { ...query, groupId: 'default', projectId: 'aoy' }, tools),
+    /不可同时筛选/,
+  )
 })
 
 test('tool and model filters use registry ids and leave unknown usage unknown', () => {
@@ -195,12 +217,76 @@ test('sessions sit between a tool and its models', () => {
   assert.equal(listed.unassigned[0]?.sessionLabel, '核对未归属会话')
 })
 
+test('parent tool duration sums known sessions even when a sibling is unknown', () => {
+  const withSession: ReportEvent = {
+    ...attributedCodex(),
+    directory: { directoryKey: 'dir-main', label: 'main' },
+    session: { sessionKey: 'known-session', startedAt: '2026-12-03T01:00:00.000Z', title: '有耗时' },
+  }
+  const withoutDuration: ReportEvent = {
+    ...attributedCodex(),
+    event: { ...attributedCodex().event, eventKey: 'codex-response-2', occurredAt: '2026-12-03T03:00:00.000Z' },
+    directory: { directoryKey: 'dir-main', label: 'main' },
+    session: { sessionKey: 'missing-session', startedAt: '2026-12-03T03:00:00.000Z', title: '缺耗时' },
+  }
+  const report = buildUsageReport([withSession, withoutDuration], query, tools, {
+    turnDurations: [
+      {
+        toolId: 'codex',
+        sourceId: 'codex-local',
+        turnKey: 'turn-known',
+        sessionKey: 'known-session',
+        endedAt: '2026-12-03T02:00:00.000Z',
+        model: 'gpt-5',
+        revision: 1,
+        duration: known(229_000),
+      },
+      {
+        toolId: 'codex',
+        sourceId: 'codex-local',
+        turnKey: 'turn-missing',
+        sessionKey: 'missing-session',
+        endedAt: '2026-12-03T03:00:00.000Z',
+        model: 'gpt-5',
+        revision: 1,
+        duration: unknownMetric,
+      },
+    ],
+  })
+  const tool = report.projectsInScope[0]?.workspaces[0]?.tools[0]
+  const sessions = tool?.sessions
+  assert.equal(sessions?.length, 2)
+  assert.equal(metricValue(sessions?.find((item) => item.sessionKey === 'known-session')?.usage.duration ?? { state: 'unknown' }), 229_000)
+  assert.equal(sessions?.find((item) => item.sessionKey === 'missing-session')?.usage.duration.state, 'unknown')
+  assert.equal(metricValue(tool?.usage.duration ?? { state: 'unknown' }), 229_000)
+})
+
 test('the same events produce the same totals without an expand input', () => {
   const events = [attributedCodex(), unassignedClaude()]
   const first = buildUsageReport(events, query, tools)
   const second = buildUsageReport(events, query, tools)
   assert.deepEqual(first.totals, second.totals)
   assert.deepEqual(first.projectsInScope, second.projectsInScope)
+})
+
+test('daily trend keeps single-day views readable with a two-week window', () => {
+  const report = buildUsageReport([attributedCodex(), unassignedClaude()], query, tools)
+  assert.equal(report.dailyTrend.points.length, 14)
+  assert.equal(report.dailyTrend.rangeStartDay, '2026-12-03')
+  assert.equal(report.dailyTrend.rangeEndDay, '2026-12-03')
+  const today = report.dailyTrend.points.find((point) => point.day === '2026-12-03')
+  assert.equal(metricValue(today?.total ?? unknownMetric), 219)
+  const before = report.dailyTrend.points.find((point) => point.day === '2026-12-02')
+  assert.equal(before?.total.state, 'unknown')
+})
+
+test('daily trend follows the selected multi-day range', () => {
+  const range = { ...query, startDay: '2026-11-27', endDay: '2026-12-03' }
+  const report = buildUsageReport([attributedCodex()], range, tools)
+  assert.equal(report.dailyTrend.points.length, 7)
+  assert.equal(report.dailyTrend.startDay, '2026-11-27')
+  const peak = report.dailyTrend.points.find((point) => point.day === '2026-12-03')
+  assert.equal(metricValue(peak?.total ?? unknownMetric), 110)
 })
 
 function attributedCodex(): ReportEvent {

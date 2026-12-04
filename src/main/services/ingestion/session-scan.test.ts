@@ -253,7 +253,7 @@ test('a parser version change rereads a file that is otherwise unchanged', async
   writeFileSync(path.join(home, 'sessions', 'versioned.jsonl'), usageLine('versioned', 1), 'utf8')
   const adapter = countingAdapter(home, opened)
   try {
-    await scanSessionFiles(scanOptions(adapter, store, checkpoints))
+    await scanSessionFiles({ ...scanOptions(adapter, store, checkpoints), parserVersion: 1 })
     opened.length = 0
     await scanSessionFiles({ ...scanOptions(adapter, store, checkpoints), parserVersion: 2 })
     assert.equal(opened.length, 1)
@@ -343,6 +343,31 @@ test('changing the interval does not start another read of the current file', as
     assert.equal(store.events().length, 1)
   } finally {
     running.stop()
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a scan reports progress before the pass ends and commits after a write', async () => {
+  const home = sessionHome()
+  const store = createMemoryEventStore()
+  const checkpoints = createMemoryCheckpointStore()
+  writeFileSync(path.join(home, 'sessions', 'kept.jsonl'), usageLine('kept', 3), 'utf8')
+  const progress: number[] = []
+  const commits: number[] = []
+  try {
+    await scanSessionFiles({
+      ...scanOptions(countingAdapter(home, []), store, checkpoints),
+      onProgress() {
+        progress.push(Date.now())
+      },
+      onCommitted() {
+        commits.push(Date.now())
+      },
+    })
+    assert.equal(progress.length >= 2, true)
+    assert.equal(commits.length >= 1, true)
+    assert.equal(store.events().length, 1)
+  } finally {
     rmSync(home, { recursive: true, force: true })
   }
 })

@@ -7,6 +7,7 @@ import { forEachLine } from '../../read-lines'
 import type { Discovery, ParsedSessionFile, ReadBatch, SourceAdapter } from '../../types'
 import { claudeSessionFromLine, claudeUserTitleFromLine, resolveSessionStamp, type SessionStamp } from '../../../usage/session-identity'
 import { createClaudeLineParser, parseClaudeTranscript } from './parse'
+import { createClaudeDurationParser } from './duration'
 
 const sourceId = 'claude-sessions'
 const timeZone = 'Asia/Shanghai'
@@ -16,6 +17,7 @@ export const claudeDescriptor = {
   displayName: 'Claude Code',
   iconKey: 'claude',
   platforms: ['win32'],
+  durationCapability: 'recorded-turn',
 } as const
 
 export function createClaudeAdapter(claudeHome: string): SourceAdapter {
@@ -61,10 +63,12 @@ export function createClaudeAdapter(claudeHome: string): SourceAdapter {
     },
     async parseSessionFile(filePath: string): Promise<ParsedSessionFile> {
       const parser = createClaudeLineParser(sourceId)
+      const durationParser = createClaudeDurationParser(sourceId)
       let session: SessionStamp | null = null
       let title: string | null = null
       await forEachLine(filePath, (line) => {
         parser.push(line)
+        durationParser.push(line)
         if (session === null) {
           session = claudeSessionFromLine(line)
         }
@@ -76,6 +80,10 @@ export function createClaudeAdapter(claudeHome: string): SourceAdapter {
       return {
         events,
         evidence: [],
+        durations: durationParser.finish({
+          hasUsageEvents: events.length > 0,
+          fallbackEndedAt: events[0]?.occurredAt ?? null,
+        }),
         session: resolveSessionStamp('claude-code', filePath, session, events[0]?.occurredAt ?? null, title),
       }
     },

@@ -1,6 +1,7 @@
 import { standardScanIntervalMs } from '../../../shared/contracts/refresh'
 import type { ScanActivity } from '../../../shared/contracts/scan-activity'
 import { applyEvents, type ApplyResult, type EventStore } from '../usage/apply'
+import type { TurnDurationStore } from '../usage/apply-turn-duration'
 import type { CanonicalEvent } from '../usage/event'
 import { scanSessionFiles } from './session-scan'
 import { createMemoryCheckpointStore, type CheckpointStore } from './source-file-store'
@@ -43,9 +44,11 @@ export type IngestionOptions = {
   readonly attribute?: (evidence: readonly EventEvidence[]) => void
   readonly rememberSession?: (events: readonly CanonicalEvent[], session: SessionStamp) => void
   readonly checkpoints?: CheckpointStore
+  readonly durationStore?: TurnDurationStore
   readonly commit?: (work: () => void) => void
   readonly afterWrite?: () => void
   readonly onActivity?: (activity: ScanActivity) => void
+  readonly onProgress?: () => void
   readonly onCommitted?: () => void
   readonly excludedDirectories?: () => readonly string[]
 }
@@ -85,6 +88,7 @@ function startFileIngestion(
       await scanSessionFiles({
         adapters,
         store,
+        ...(options?.durationStore === undefined ? {} : { durationStore: options.durationStore }),
         checkpoints,
         timeZone: options?.timeZone ?? 'Asia/Shanghai',
         ...(options?.parserVersion === undefined ? {} : { parserVersion: options.parserVersion }),
@@ -94,6 +98,7 @@ function startFileIngestion(
         ...(options?.commit === undefined ? {} : { commit: options.commit }),
         ...(options?.afterWrite === undefined ? {} : { afterWrite: options.afterWrite }),
         ...(options?.onActivity === undefined ? {} : { onActivity: options.onActivity }),
+        ...(options?.onProgress === undefined ? {} : { onProgress: options.onProgress }),
         ...(options?.onCommitted === undefined ? {} : { onCommitted: options.onCommitted }),
         ...(options?.excludedDirectories === undefined ? {} : { excludedDirectories: options.excludedDirectories }),
       })

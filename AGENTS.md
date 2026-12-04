@@ -29,6 +29,7 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 - **涉及任务范围或进度**：先读 [开发蓝图](docs/蓝图.md)。完成、改变范围、新增或废弃能力时回写对应条目和变更记录。行为验收仍以 PRD 为准。
 - **新增、移动或组织文件**：先读 [项目目录规范](docs/project-structure.md)。其中是本项目的落点约定，优先于 Trellis 通用目录示例；尚不存在的目录按任务需要创建。
 - **开始实现或审核**：按 [Trellis 工作流](.trellis/workflow.md) 确认任务与阶段；读取 [通用规范](.trellis/spec/shared/index.md)，再按改动加载 [前端](.trellis/spec/frontend/index.md) 或 [主进程](.trellis/spec/backend/index.md) 规范。IPC 跨层改动同时加载两侧规范；有上下文清单的执行模式，将相关规范明确加入实施及审核清单。
+- **新增或改造工具采集（Codex / Claude Code 同类）**：必须先读 [.trellis/spec/backend/tool-source-adapter.md](.trellis/spec/backend/tool-source-adapter.md) 与 [sqlite-ledger.md](.trellis/spec/backend/sqlite-ledger.md)；行为验收仍以 [PRD](docs/PRD.md) 为准。
 - **原型和 UI**：先读 [原型方向](docs/原型方向.md)；有已确认原型时以确认稿为准。原型只用样例数据，不接正式采集链路。
 
 ## 不可跨越的边界
@@ -40,4 +41,4 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 ## 交付前
 
-按任务验收项列明改动、检查命令与结果。命令读取实际 `package.json`；不存在的检查记为未配置，不报通过。统计/采集改动至少验证缺字段、复扫或补算对账；IPC 改动验证合法请求与拒绝无效输入；Windows 生命周期、原生模块或打包改动以安装版验证，无法实测则标明缺口。依工作流补足需要长期执行的分层规则，不复制 PRD 或目录树到多个入口。仅在用户授权时提交、推送或发布。
+按任务验收项列明改动、检查命令与结果。命令读取实际 `package.json`；不存在的检查记为未配置，不报通过。任务若改变了用户能看见的界面，完成时必须附上实际运行窗口的截图作为交付证据；单测和类型检查不能代替。纯主进程、数据库、契约、脚本或文档，且窗口上看不出差别时，验收写明「截图不适用」。没有合格截图不得把该任务标为通过。统计/采集改动至少验证缺字段、复扫或补算对账；IPC 改动验证合法请求与拒绝无效输入；Windows 生命周期、原生模块或打包改动以安装版验证，无法实测则标明缺口。依工作流补足需要长期执行的分层规则，不复制 PRD 或目录树到多个入口。仅在用户授权时提交、推送或发布。

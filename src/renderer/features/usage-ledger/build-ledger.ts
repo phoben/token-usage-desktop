@@ -84,8 +84,8 @@ function workspaceNode(project: ProjectRow, scopeAll: boolean): LedgerRecord {
   return {
     key: `workspace:${project.id}`,
     kind: 'workspace',
-    name: '目录或分支名待接入',
-    detail: '演示样例尚无逐工作区数值',
+    name: '工作区名称待解析',
+    detail: '样例数据尚无逐工作区数值',
     detailPlacement: 'block',
     toolIcon: null,
     paddingLeft: scopeAll ? 38 : 20,
@@ -146,7 +146,7 @@ function reportMessage(hasRows: boolean, hasSample: boolean): string | null {
   if (hasRows) {
     return null
   }
-  return hasSample ? '当前筛选没有匹配的演示记录，可调整工具或模型。' : '所选日期尚无演示记录；历史来源仍可能在回填。'
+  return hasSample ? '当前筛选没有匹配的样例记录，可调整工具或模型。' : '所选日期尚无已采集记录；历史来源仍可能在回填。'
 }
 
 function emptyMessage(hasRows: boolean, hasSample: boolean): string | null {
@@ -162,7 +162,7 @@ export function projectTodayTotal(projects: readonly ProjectRow[], projectId: st
 }
 
 function emptyNumericTotals(): UsageTotals {
-  return { input: 0, output: 0, cache: 0, total: 0 }
+  return { input: 0, output: 0, cache: 0, durationMs: null, total: 0 }
 }
 
 export type { UsageTotals }

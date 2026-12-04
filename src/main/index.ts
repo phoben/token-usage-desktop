@@ -1,41 +1,31 @@
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, dialog, Menu, powerMonitor } from 'electron'
+import { chromeBackground } from '../shared/chrome-color'
+import type { BackfillProgress } from '../shared/contracts/backfill-progress'
 import type { ScanActivity } from '../shared/contracts/scan-activity'
 import { scanChannels } from '../shared/contracts/scan-activity'
-import type BetterSqlite3 from 'better-sqlite3'
+import { scanIntervalMs } from '../shared/contracts/scan-interval'
 import './env-setup'
-import { openLedgerDatabase } from './db/open-database'
+import { registerGroupIpc } from './ipc/groups'
 import { registerReportIpc } from './ipc/report'
+import { registerScanIpc } from './ipc/scan'
 import { registerSettingsIpc } from './ipc/settings'
 import { registerWindowIpc } from './ipc/window'
 import { applyStartupChoice, createAppLifecycle, readStartupEnabled, writeStartupEnabled, trayIcon } from './lifecycle'
 import { readExcludedDirectories, writeExcludedDirectories } from './excluded-directories'
 import { readScanMode, writeScanMode } from './scan-mode'
-import { startIngestion, type IngestionRun } from './services/ingestion/ingest'
-import { productionAdapters } from './services/ingestion/production-registry'
-import { backfillRepositoryProfiles, repositoryProfileMarker } from './services/ingestion/repository-backfill'
-import { backfillEventSessions, sessionLayerMarker } from './services/ingestion/session-backfill'
-import { createSqliteCheckpointStore } from './services/ingestion/source-file-store'
-import { createWorkerParser } from './services/ingestion/worker-parser'
-import type { ParsedSessionFile } from './services/ingestion/types'
-import { applyAttribution } from './services/usage/apply-attribution'
-import { copyKnownDirectoryLabels, writeEventSessions } from './services/usage/assignment-store'
-import { checkpointFromText, checkpointText, settleCalendar } from './services/usage/day-boundary'
-import { createSqliteEventStore, readEventTimes } from './services/usage/sqlite-store'
+import { createLedgerHost, type LedgerHost } from './services/ledger/ledger-host'
 import { readWindowsTimeZone } from './services/usage/windows-time-zone'
-import { scanIntervalMs } from '../shared/contracts/scan-interval'
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url))
 const appUserModelId = 'local.token-usage.desktop'
-let ledger: BetterSqlite3.Database | null = null
-let ingestion: IngestionRun | null = null
-let parseWorker: { parse(toolId: string, filePath: string): Promise<ParsedSessionFile>; stop(): void } | null = null
-let lifecycle: { bind(window: BrowserWindow): void } | null = null
-let collectionStarted = false
+let ledgerHost: LedgerHost | null = null
+let lifecycle: ReturnType<typeof createAppLifecycle> | null = null
 let windowsBorderApplied = false
+let quitting = false
 let startCollection: () => void = () => {}
 
 if (process.platform === 'win32') {
@@ -94,16 +84,16 @@ function windowIconPath(): string | undefined {
 function createWindow(): void {
   const iconPath = windowIconPath()
   const window = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 880,
+    width: 1480,
+    height: 860,
+    minWidth: 960,
     minHeight: 650,
     show: false,
     frame: false,
     thickFrame: true,
     roundedCorners: true,
     hasShadow: true,
-    backgroundColor: '#07080a',
+    backgroundColor: chromeBackground.dark,
     autoHideMenuBar: true,
     ...(iconPath === undefined ? {} : { icon: iconPath }),
     webPreferences: {
@@ -132,12 +122,19 @@ function createWindow(): void {
   void window.loadFile(path.join(mainDir, '../renderer/index.html'))
 }
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
+  const host = createLedgerHost({
+    onActivity: publishActivity,
+    onBackfill: publishBackfill,
+    onUpdated: publishUpdated,
+  })
+  ledgerHost = host
+  const userData = app.getPath('userData')
   try {
-    ledger = openLedgerDatabase()
-    copyKnownDirectoryLabels(ledger)
+    await host.open(userData)
   } catch (error) {
     console.error(error)
+    await host.close().catch(() => undefined)
     app.exit(1)
     return
   }
@@ -145,13 +142,12 @@ void app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   lifecycle = createAppLifecycle({
     icon: trayIcon(windowIconPath()),
-    startupEnabled: readStartupEnabled(app.getPath('userData')),
+    startupEnabled: readStartupEnabled(userData),
     registerStartup(enabled) {
       app.setLoginItemSettings({ openAtLogin: enabled })
     },
     stopCollection() {
-      ingestion?.stop()
-      ingestion = null
+      void host.stop()
     },
     openWindow() {
       createWindow()
@@ -162,8 +158,34 @@ void app.whenReady().then(() => {
       }
       return window
     },
+    readScanMode: () => readScanMode(userData),
+    setScanMode(mode) {
+      const saved = writeScanMode(userData, mode)
+      void host.setIntervalMs(scanIntervalMs(saved))
+      lifecycle?.rebuild()
+    },
   })
-  const userData = app.getPath('userData')
+  refreshTray = () => {
+    if (trayRefreshRunning) {
+      trayRefreshAgain = true
+      return
+    }
+    trayRefreshRunning = true
+    void host
+      .summary()
+      .then((summary) => {
+        lifecycle?.applySummary(summary)
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        trayRefreshRunning = false
+        if (trayRefreshAgain) {
+          trayRefreshAgain = false
+          refreshTray()
+        }
+      })
+  }
+  refreshTray()
   registerWindowIpc()
   registerSettingsIpc({
     readStartup: () => readStartupEnabled(userData),
@@ -180,7 +202,8 @@ void app.whenReady().then(() => {
     readScanMode: () => readScanMode(userData),
     setScanMode(mode) {
       const saved = writeScanMode(userData, mode)
-      ingestion?.setIntervalMs(scanIntervalMs(saved))
+      void host.setIntervalMs(scanIntervalMs(saved))
+      lifecycle?.rebuild()
       return saved
     },
     readExcludedDirectories: () => readExcludedDirectories(userData),
@@ -200,18 +223,39 @@ void app.whenReady().then(() => {
       return picked.filePaths
     },
   })
+  registerScanIpc({
+    readSources() {
+      return host.sourceStatuses(readExcludedDirectories(userData))
+    },
+  })
+  registerGroupIpc({
+    createGroup(name) {
+      return host.createGroup(name)
+    },
+    deleteGroup(groupId) {
+      return host.deleteGroup(groupId)
+    },
+    applyLayout(patch) {
+      return host.applyGroupLayout(patch)
+    },
+  })
   registerReportIpc({
-    database() {
-      if (ledger === null) {
-        throw new Error('本地账本尚未打开')
-      }
-      return ledger
-    },
-    tools() {
-      return productionAdapters.map((adapter) => adapter.descriptor)
-    },
     resolveTimeZone: readWindowsTimeZone,
-    excludedDirectories: () => readExcludedDirectories(userData),
+    queryReport(query) {
+      return host.query(query, readExcludedDirectories(userData))
+    },
+    unassignedReport(request) {
+      return host.unassigned(request, readExcludedDirectories(userData))
+    },
+    exportBytes(query) {
+      return host.exportBytes(query, readExcludedDirectories(userData), new Date().toISOString())
+    },
+    assignEvents(request) {
+      return host.assign(request)
+    },
+    suppressEvents(request) {
+      return host.suppress(request)
+    },
     async chooseExportFile(query) {
       const picked = await dialog.showSaveDialog({
         title: '导出当前范围',
@@ -226,79 +270,39 @@ void app.whenReady().then(() => {
   })
   powerMonitor.on('resume', () => {
     setImmediate(() => {
-      settleOpenDays()
+      void host.settle()
     })
   })
   startCollection = () => {
-    if (collectionStarted || ledger === null) {
-      return
-    }
-    collectionStarted = true
-    const database = ledger
-    const checkpoints = createSqliteCheckpointStore(database)
-    settleOpenDays()
-    parseWorker = createWorkerParser()
-    const parsing = parseWorker
-    const adapters = productionAdapters.map((adapter) => ({
-      ...adapter,
-      parseSessionFile: (filePath: string) => parsing.parse(adapter.descriptor.toolId, filePath),
-    }))
-    void backfillRepositoryProfiles({
-      adapters: productionAdapters,
-      database,
-      checkpoints,
-      markerPath: repositoryProfileMarker(userData),
-    }).then((renamed) => {
-      if (renamed) {
-        publishUpdated()
-      }
-    })
-    void backfillEventSessions({
-      adapters,
-      database,
-      checkpoints,
-      markerPath: sessionLayerMarker(userData),
-    }).then((linked) => {
-      if (linked) {
-        publishUpdated()
-      }
-    })
-    ingestion = startIngestion(adapters, createSqliteEventStore(database), {
-      intervalMs: scanIntervalMs(readScanMode(userData)),
-      timeZone: readWindowsTimeZone(),
-      checkpoints,
-      commit(work) {
-        database.transaction(work)()
-      },
-      afterWrite() {
-        database.pragma('wal_checkpoint(PASSIVE)')
-      },
-      attribute(items) {
-        applyAttribution(database, items)
-      },
-      rememberSession(events, session) {
-        writeEventSessions(database, events, session)
-      },
-      onActivity: publishActivity,
-      onCommitted: publishUpdated,
-      excludedDirectories: () => readExcludedDirectories(userData),
-    })
+    void host.start()
   }
   createWindow()
 })
 
-app.on('will-quit', () => {
-  ingestion?.stop()
-  ingestion = null
-  parseWorker?.stop()
-  parseWorker = null
-  ledger?.close()
-  ledger = null
+app.on('will-quit', (event) => {
+  if (quitting || ledgerHost === null) {
+    return
+  }
+  event.preventDefault()
+  quitting = true
+  const host = ledgerHost
+  ledgerHost = null
+  void host.close().finally(() => {
+    app.quit()
+  })
 })
 
 app.on('window-all-closed', () => {
   // 关窗只隐藏到托盘。完全退出由托盘「退出」触发。
 })
+
+function publishBackfill(progress: BackfillProgress): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) {
+      window.webContents.send(scanChannels.backfill, progress)
+    }
+  }
+}
 
 function publishActivity(activity: ScanActivity): void {
   for (const window of BrowserWindow.getAllWindows()) {
@@ -314,24 +318,9 @@ function publishUpdated(): void {
       window.webContents.send(scanChannels.updated)
     }
   }
+  refreshTray()
 }
 
-function settleOpenDays(): void {
-  if (ledger === null) {
-    return
-  }
-  const file = path.join(app.getPath('userData'), 'day-checkpoint')
-  let text: string | null = null
-  try {
-    text = readFileSync(file, 'utf8')
-  } catch {
-    text = null
-  }
-  const settled = settleCalendar({
-    now: new Date(),
-    timeZone: readWindowsTimeZone(),
-    checkpoint: checkpointFromText(text),
-    events: readEventTimes(ledger),
-  })
-  writeFileSync(file, checkpointText(settled.checkpoint), 'utf8')
-}
+let trayRefreshRunning = false
+let trayRefreshAgain = false
+let refreshTray = (): void => undefined

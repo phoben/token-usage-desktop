@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "主进程采集与 IPC 边界"}
+{"file": ".trellis/spec/backend/tool-source-adapter.md", "reason": "检查点与今日优先扫描"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "账本页面与缺值展示"}
+{"file": ".trellis/spec/frontend/ipc-electron.md", "reason": "preload 只暴露显式接口"}
+{"file": ".trellis/spec/shared/index.md", "reason": "跨进程契约放 shared"}

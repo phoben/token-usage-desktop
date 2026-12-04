@@ -19,13 +19,17 @@ Do not render `0` for a range with no sample, a sidebar week, or a sidebar lifet
 
 Empty copy comes from `LedgerView.reportMessage` (`role="status"`) and `locale.emptyText`. Both are produced by `build-ledger.ts`. A date outside the sample and a filter with no match use different sentences. Neither path invents zeroes.
 
-The summary label is `当前范围总计（含待归属）`, `当前范围总计`, or `当前项目总计`, chosen in `build-ledger.ts`.
+The prototype summary label is `当前范围总计（含待归属）`, `当前范围总计`, or `当前项目总计`, chosen in `build-ledger.ts`. The live screen uses `presentReport`. When the report omitted excluded workspaces, those labels gain `不含已排除工作区`, and a known duration of `0` stays `0 毫秒`. See [ledger-presentation.md](./ledger-presentation.md).
 
 ## Dialogs
 
 `AssignmentDialog` and `SettingsDialog` are Ant Design `Modal`s with `footer={null}`, `destroyOnHidden`, and a mask color of `rgba(0, 0, 0, 0.58)`.
 
 Assignment confirmation is a second `modal.confirm` from `App.useApp()`, not `window.confirm`. Export is `modal.info` and does not create a file. The startup switch calls `message.info` and stores the boolean in prototype state only.
+
+The assignment dialog lists one row per workspace directory from `aggregateAssignmentRecords`. The session column shows the earliest session title in that workspace. Selecting a row and confirming assigns every event in that workspace. `remember` still applies per workspace repo identity on the main-process path.
+
+The pending reminder count and overview chip use `UsageReport.unassignedWorkspaceCount`, not `unassignedEventCount`. Excel export still reports event rows in `待归属条数`.
 
 ## Scroll and focus
 
@@ -35,7 +39,7 @@ After toggling a row, `useLedgerPrototype` focuses `[data-expand-key="..."]` on 
 
 ## Text and names
 
-Project, tool, and model names are text nodes. The collapsed sidebar shows `projectInitial`, which is the first character of the trimmed name.
+Project, tool, and model names are text nodes. The sidebar mark shows `projectInitial`: the first character of the segment after the last `/`, uppercased. A name without `/` uses its own first character. `全部` stays `全`. Each sidebar project row has a hover tip from `sidebarTipLines` in `sidebar-tip.ts`.
 
 ## Don't
 

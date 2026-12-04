@@ -1,6 +1,10 @@
 # Backend Development Guidelines Index
 
-> **Tech Stack**: Electron Main Process + Drizzle ORM + SQLite (better-sqlite3)
+This repository's main process uses Electron, `better-sqlite3`, and SQL files in `src/main/db/migrations/`. It does not use Drizzle, Zod, `electron-store`, or `electron-log`. Files below that still describe those libraries are leftover templates. Do not add those dependencies from them.
+
+Read [sqlite-ledger.md](./sqlite-ledger.md) before a schema or ingestion change, and [tool-source-adapter.md](./tool-source-adapter.md) before adding or materially changing a tool source adapter. Read [packaging.md](./packaging.md) before an installer build. `src/main/env-setup.ts` is the userData rule: append `-dev` only when `!app.isPackaged`.
+
+> **Tech Stack**: Electron main process + better-sqlite3. Template notes below are not the selected stack.
 
 ## Related Guidelines
 
@@ -18,7 +22,11 @@
 | [api-module.md](./api-module.md)                   | API module pattern (types, procedures, lib)       | Creating/modifying service modules |
 | [api-patterns.md](./api-patterns.md)               | Common patterns for API calls and data operations | Implementing CRUD, pagination      |
 | [error-handling.md](./error-handling.md)           | Error handling strategies in procedures           | Handling errors in transactions    |
-| [database.md](./database.md)                       | Drizzle ORM, schema, migrations                   | Database operations                |
+| [sqlite-ledger.md](./sqlite-ledger.md)             | SQL migrations, sessions, durations, exclusion    | Database or ingestion change       |
+| [tool-source-adapter.md](./tool-source-adapter.md) | Tool discovery, parse, checkpoints, attribution   | New/changed Codex-like tool adapter |
+| [packaging.md](./packaging.md)                     | Unsigned NSIS from a clean commit                 | Installer build                    |
+| [tray.md](./tray.md)                               | Tray click, hover text, and context menu          | Tray or scan-interval change       |
+| [database.md](./database.md)                       | Template only. Do not follow for this app.        | Never for this repository          |
 | [environment.md](./environment.md)                 | Dev/prod isolation, userData separation           | Setting up environment, debugging  |
 | [type-safety.md](./type-safety.md)                 | Zod schemas, discriminated unions, type patterns  | Type-related decisions             |
 | [logging.md](./logging.md)                         | Logging and native module packaging               | Debugging, packaging               |
@@ -94,18 +102,19 @@
 
 | Rule                                                           | Reference                                      |
 | -------------------------------------------------------------- | ---------------------------------------------- |
-| **Isolate dev/prod userData directories**                      | [environment.md](./environment.md)             |
-| **Import env-setup first** (before electron-store)             | [environment.md](./environment.md)             |
+| **Append `-dev` to userData only when unpackaged**            | [packaging.md](./packaging.md)                 |
+| **Import `./env-setup` before other app paths**                | `src/main/env-setup.ts`                        |
 | **Main process: use relative paths** for `src/shared/` imports | [quality.md](./quality.md)                     |
 | **Renderer: use `@shared` alias** for shared types             | [quality.md](./quality.md)                     |
 | **Service modules follow domain layout**                       | [api-module.md](./api-module.md)               |
 | **IPC handlers are thin wrappers** calling procedures          | [api-module.md](./api-module.md)               |
 | **Transaction helpers must throw**, not silent return          | [error-handling.md](./error-handling.md)       |
 | **Data integrity errors must throw** in transactions           | [error-handling.md](./error-handling.md)       |
-| **All types from Zod schemas**                                 | [type-safety.md](./type-safety.md)             |
+| **Validate IPC at runtime. Do not add Zod.**                   | [sqlite-ledger.md](./sqlite-ledger.md)         |
 | **No non-null assertions `!`**                                 | [type-safety.md](./type-safety.md)             |
 | **Use cursor pagination** for user-facing lists                | [pagination.md](./pagination.md)               |
-| **Use `timestamp_ms` mode** for millisecond precision          | [database.md](./database.md)                   |
+| **Add the next SQL file. Do not edit a published migration.**  | [sqlite-ledger.md](./sqlite-ledger.md)         |
+| **Tray reads today through the ledger worker**             | [tray.md](./tray.md)                               |
 | **Use `logger.scope()`** for module loggers                    | [logging.md](./logging.md)                     |
 | **Check permissions before use** on macOS                      | [macos-permissions.md](./macos-permissions.md) |
 | **Use direct text insertion** instead of clipboard             | [text-input.md](./text-input.md)               |
@@ -116,11 +125,10 @@
 
 | Feature            | Typical Location                   |
 | ------------------ | ---------------------------------- |
-| Drizzle Client     | `src/main/db/client.ts`            |
-| Schema Definition  | `src/main/db/schema.ts`            |
-| IPC Channels       | `src/shared/constants/channels.ts` |
-| Shared Types (Zod) | `src/shared/types/`                |
-| Service Module     | `src/main/services/{domain}/`      |
+| SQL migrations     | `src/main/db/migrations/`          |
+| Migration runner   | `src/main/db/migrate.ts`           |
+| Ledger file        | `userData/ledger.sqlite`           |
+| Service module     | `src/main/services/{domain}/`      |
 
 ---
 

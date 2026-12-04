@@ -25,6 +25,13 @@
         "command": "python .cursor/hooks/inject-shell-session-context.py",
         "timeout": 5
       }
+    ],
+    "stop": [
+      {
+        "command": "python scripts/blueprint-stop-hook.py",
+        "timeout": 10,
+        "loop_limit": 1
+      }
     ]
   }
 }

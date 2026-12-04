@@ -94,7 +94,7 @@ The header has `ledger-titlebar`. The theme, settings, and window buttons sit in
 ## 5. Good / Base / Bad Cases
 
 - **Good.** A title-bar button calls `readDesktopApi()` and then one of the three no-argument methods.
-- **Base.** The frozen title bar: theme cycle, settings, minimize, maximize, close. Theme and settings never call IPC.
+- **Base.** The frozen title bar: theme menu, settings, minimize, maximize, close. Theme and settings never call IPC.
 - **Bad.** A new `window.api.files.read` or `window.api.db.query` added so the screen can reach a log or the database. `report.query` is the ledger read. It is not a general query channel.
 
 ## 6. Tests Required

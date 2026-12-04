@@ -85,9 +85,11 @@ test('Codex read returns today before history and a rescan adds nothing', () => 
     assert.equal(second[0]?.apply?.inserted, 0)
     assert.equal(second[0]?.apply?.replaced, 0)
     const report = buildUsageReport(
-      store.events().map((event) => ({ event, projectId: null, projectName: null })),
+      store.events().map((event) => ({ event, projectId: null,
+      groupId: null, projectName: null })),
       {
         projectId: null,
+      groupId: null,
         toolId: 'codex',
         model: null,
         startDay: '2000-01-01',

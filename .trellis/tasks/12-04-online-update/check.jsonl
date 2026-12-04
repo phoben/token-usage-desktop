@@ -1,0 +1,3 @@
+{"file": ".trellis/tasks/12-04-online-update/prd.md", "reason": "US 验收与排除项"}
+{"file": ".trellis/tasks/12-04-online-update/research/lingostack-updater.md", "reason": "验签夹具与发布顺序不得弱化"}
+{"file": ".trellis/spec/backend/packaging.md", "reason": "确认 pack:win 仍不发布、不启动 C1 包"}

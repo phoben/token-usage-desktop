@@ -10,6 +10,7 @@ React + TypeScript frontend development patterns:
 
 - [Directory Structure](./frontend/directory-structure.md)
 - [Components](./frontend/components.md)
+- [Ledger presentation](./frontend/ledger-presentation.md)
 - [State Management](./frontend/state-management.md)
 - [Hooks](./frontend/hooks.md)
 - [IPC Communication](./frontend/ipc-electron.md)
@@ -25,7 +26,9 @@ Electron main process development patterns:
 - [Directory Structure](./backend/directory-structure.md)
 - [API Module](./backend/api-module.md)
 - [API Patterns](./backend/api-patterns.md)
-- [Database](./backend/database.md)
+- [SQLite ledger](./backend/sqlite-ledger.md)
+- [Packaging](./backend/packaging.md)
+- [Database](./backend/database.md) (template, not this app)
 - [Logging](./backend/logging.md)
 - [Error Handling](./backend/error-handling.md)
 - [Pagination](./backend/pagination.md)
@@ -48,6 +51,7 @@ Cross-cutting concerns:
 
 Development thinking guides:
 
+- [交付证据与校验约定](./guides/workflow-delivery-evidence.md)
 - [Pre-Implementation Checklist](./guides/pre-implementation-checklist.md)
 - [Cross-Layer Thinking Guide](./guides/cross-layer-thinking-guide.md)
 - [Code Reuse Thinking Guide](./guides/code-reuse-thinking-guide.md)

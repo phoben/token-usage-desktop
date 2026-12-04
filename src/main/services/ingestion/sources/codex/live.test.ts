@@ -46,9 +46,11 @@ test('installed Codex sessions reconcile once and a rescan adds nothing', () => 
   const historyEvents = events.filter((event) => statDay(event.occurredAt, 'Asia/Shanghai') !== today)
   assert.equal(todayEvents.length + historyEvents.length, events.length)
   const report = buildUsageReport(
-    events.map((event) => ({ event, projectId: null, projectName: null })),
+    events.map((event) => ({ event, projectId: null,
+      groupId: null, projectName: null })),
     {
       projectId: null,
+      groupId: null,
       toolId: null,
       model: null,
       startDay: '2000-01-01',

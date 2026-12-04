@@ -6,6 +6,8 @@ import { readLeadingEvidence } from './sources/codex/identity'
 import { statDay } from '../usage/aggregate'
 import type { ScanActivity } from '../../../shared/contracts/scan-activity'
 import { applyEvents, type EventStore } from '../usage/apply'
+import { applyTurnDurations, type TurnDurationStore } from '../usage/apply-turn-duration'
+import { nextEmitAt } from './emit-budget'
 import { sessionParserVersion } from './parser-version'
 import type { CheckpointStore } from './source-file-store'
 import type { SessionStamp } from '../usage/session-identity'
@@ -35,6 +37,7 @@ export function orderSessionFiles(files: readonly ListedSessionFile[], today: st
 export async function scanSessionFiles(options: {
   readonly adapters: readonly SourceAdapter[]
   readonly store: EventStore
+  readonly durationStore?: TurnDurationStore
   readonly checkpoints: CheckpointStore
   readonly timeZone: string
   readonly now?: Date
@@ -45,6 +48,7 @@ export async function scanSessionFiles(options: {
   readonly commit?: (work: () => void) => void
   readonly afterWrite?: () => void
   readonly onActivity?: (activity: ScanActivity) => void
+  readonly onProgress?: () => void
   readonly onCommitted?: () => void
   readonly excludedDirectories?: () => readonly string[]
 }): Promise<void> {
@@ -55,6 +59,33 @@ export async function scanSessionFiles(options: {
   const stopped = options.stopped ?? (() => false)
   const commit = options.commit ?? ((work: () => void) => work())
   let wrote = false
+  let lastProgressAt = 0
+  let lastCommitNoticeAt = 0
+  const notifyProgress = (force: boolean): void => {
+    if (options.onProgress === undefined) {
+      return
+    }
+    const stampAt = Date.now()
+    const next = nextEmitAt(lastProgressAt, stampAt, force ? 0 : 300)
+    if (next === null) {
+      return
+    }
+    lastProgressAt = next
+    options.onProgress()
+  }
+  const notifyCommittedSoon = (): void => {
+    if (options.onCommitted === undefined) {
+      return
+    }
+    const stampAt = Date.now()
+    const next = nextEmitAt(lastCommitNoticeAt, stampAt, 2_000)
+    if (next === null) {
+      return
+    }
+    lastCommitNoticeAt = next
+    options.onCommitted()
+  }
+  notifyProgress(true)
   const finish = (): void => {
     options.onActivity?.('idle')
   }
@@ -145,6 +176,10 @@ export async function scanSessionFiles(options: {
               }
             }
             if (last) {
+              const durations = parsed.durations ?? []
+              if (durations.length > 0 && options.durationStore !== undefined) {
+                applyTurnDurations(options.durationStore, durations)
+              }
               options.checkpoints.save({
                 toolId: adapter.descriptor.toolId,
                 pathHash,
@@ -160,6 +195,8 @@ export async function scanSessionFiles(options: {
         continue
       }
       wrote = true
+      notifyProgress(false)
+      notifyCommittedSoon()
       if (stopped()) {
         break
       }
@@ -172,6 +209,7 @@ export async function scanSessionFiles(options: {
       // 检查点失败不撤销已经入账的用量。
     }
   }
+  notifyProgress(true)
   if (wrote) {
     options.onCommitted?.()
   }

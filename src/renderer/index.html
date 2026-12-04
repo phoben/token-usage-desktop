@@ -1,9 +1,29 @@
 <!doctype html>
-<html lang="zh-CN" data-content-theme="dark">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>用量账本</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ledger-theme')
+          var mode =
+            saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system'
+          var resolved =
+            mode === 'system'
+              ? window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+              : mode
+          document.documentElement.dataset.contentTheme = resolved
+        } catch (error) {
+          document.documentElement.dataset.contentTheme = window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light'
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

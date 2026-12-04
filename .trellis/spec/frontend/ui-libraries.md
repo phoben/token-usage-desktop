@@ -18,12 +18,16 @@ Pinned versions in the root `package.json`. Do not float these to latest.
 | Package | Version | Role |
 | --- | --- | --- |
 | `react`, `react-dom` | `18.3.1` | Renderer runtime. Stay on React 18. |
+| `lucide-react` | `1.87.0` | Title-bar theme and settings icons only. Import the two named icons. |
 | `@types/react` | `18.3.32` | Matches React 18. |
 | `@types/react-dom` | `18.3.7` | Matches React 18. |
 | `antd` | `6.7.2` | Controls and theme. |
 | `@ant-design/cssinjs` | `2.1.2` | Direct dependency. `StyleProvider` is imported from here. |
 | `tailwindcss`, `@tailwindcss/vite` | `4.3.5` | Layout utilities. There is no `tailwind.config.js`. |
 | `@tanstack/react-query` | `5.108.4` | Client is mounted. No query hook calls it yet. |
+| `tw-animate-css` | `1.4.0` | Imported once in `styles/index.css`. Fade/slide utilities for ledger view transitions. |
+| `@number-flow/react` | `0.6.2` | Digit flip in `TokenAmount`. Wrap ledger main content in `NumberFlowGroup`. |
+| `react-transition-group` | `4.4.5` | `LedgerViewTransition` out-in fade when sidebar scope changes. |
 
 Root in `src/renderer/app/App.tsx`:
 
@@ -49,6 +53,7 @@ CSS entry, imported once from `src/renderer/main.tsx`:
 @layer theme, base, antd, components, utilities;
 
 @import "tailwindcss";
+@import "tw-animate-css";
 ```
 
 `vite.renderer.config.ts` registers `@tailwindcss/vite` beside `@vitejs/plugin-react`.
@@ -61,7 +66,7 @@ CSS entry, imported once from `src/renderer/main.tsx`:
 | Page layout, spacing, overflow, responsive width | Tailwind utilities | Classes on the screen shell, toolbar, and sidebar |
 | Theme tokens for Ant Design | `createLedgerTheme` | `theme.defaultAlgorithm` or `theme.darkAlgorithm`, plus component tokens for Button, Table, Modal, Select |
 | Content colors outside Ant Design | CSS variables in `styles/index.css` | `var(--fg)`, `var(--surface)`, `var(--line)`, and the chrome variables |
-| Icons drawn by this app | `features/usage-ledger/icons.tsx` and `src/renderer/assets/*.svg` | Stroke icons and tool glyphs. `@ant-design/icons` is not a dependency. |
+| Icons drawn by this app | `features/usage-ledger/icons.tsx` and `src/renderer/assets/*.svg` | Stroke icons and tool glyphs. Title-bar theme and settings use `SunMoon` and `Settings` from `lucide-react`. `@ant-design/icons` is not a dependency. |
 | Dates | `dayjs` | `date-range.ts` and `ReportToolbar.tsx` import `dayjs` directly. It is not listed in `package.json`; it currently resolves because `antd` depends on it. |
 
 `StyleProvider` `layer` emits Ant Design styles into `@layer antd`.

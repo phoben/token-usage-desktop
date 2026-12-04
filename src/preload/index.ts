@@ -1,8 +1,11 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { isBackfillProgress, type BackfillProgress } from '../shared/contracts/backfill-progress'
 import { isScanActivity, scanChannels, type ScanActivity } from '../shared/contracts/scan-activity'
 import type { ScanMode } from '../shared/contracts/scan-interval'
 import type { AssignmentRequest, DesktopApi, ExportResult, SuppressUnassignedRequest } from '../shared/contracts/desktop-api'
+import { groupChannels } from '../shared/contracts/group-channels'
 import { reportChannels } from '../shared/contracts/report-channels'
+import type { ProjectGroupLayoutPatch } from '../shared/contracts/project-groups'
 import type { ReportQuery, UnassignedItem, UnassignedListRequest } from '../shared/contracts/usage-report'
 import { settingsChannels } from '../shared/contracts/settings-channels'
 import { windowChannels } from '../shared/contracts/window-channels'
@@ -13,6 +16,7 @@ const api: DesktopApi = {
     toggleMaximize: () => ipcRenderer.invoke(windowChannels.toggleMaximize),
     close: () => ipcRenderer.invoke(windowChannels.close),
     isShown: () => ipcRenderer.invoke(windowChannels.shown),
+    setBackground: (theme: 'light' | 'dark') => ipcRenderer.invoke(windowChannels.background, theme),
   },
   report: {
     query: (request: ReportQuery) => ipcRenderer.invoke(reportChannels.query, request),
@@ -22,9 +26,16 @@ const api: DesktopApi = {
     suppress: (request: SuppressUnassignedRequest) => ipcRenderer.invoke(reportChannels.suppress, request),
     export: (request: ReportQuery): Promise<ExportResult | null> => ipcRenderer.invoke(reportChannels.export, request),
   },
+  groups: {
+    create: (name: string) => ipcRenderer.invoke(groupChannels.create, { name }),
+    delete: (groupId: string) => ipcRenderer.invoke(groupChannels.delete, { groupId }),
+    applyLayout: (patch: ProjectGroupLayoutPatch) => ipcRenderer.invoke(groupChannels.applyLayout, patch),
+  },
   scan: {
     onActivity: (listener) => subscribeActivity(listener),
     onUpdated: (listener) => subscribeUpdated(listener),
+    onBackfill: (listener) => subscribeBackfill(listener),
+    readSources: () => ipcRenderer.invoke(scanChannels.sources),
   },
   settings: {
     readStartup: () => ipcRenderer.invoke(settingsChannels.readStartup),
@@ -49,6 +60,18 @@ function subscribeActivity(listener: (activity: ScanActivity) => void): () => vo
   ipcRenderer.on(scanChannels.activity, wrapped)
   return () => {
     ipcRenderer.removeListener(scanChannels.activity, wrapped)
+  }
+}
+
+function subscribeBackfill(listener: (progress: BackfillProgress) => void): () => void {
+  const wrapped = (_event: IpcRendererEvent, value: unknown): void => {
+    if (isBackfillProgress(value)) {
+      listener(value)
+    }
+  }
+  ipcRenderer.on(scanChannels.backfill, wrapped)
+  return () => {
+    ipcRenderer.removeListener(scanChannels.backfill, wrapped)
   }
 }
 

@@ -1,6 +1,16 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, Menu, Tray, nativeImage, type NativeImage } from 'electron'
+import type { ScanMode } from '../shared/contracts/scan-interval'
+import {
+  emptyTraySummary,
+  nextWindowVisibility,
+  shouldAcceptTrayClick,
+  trayMenuLabels,
+  trayScanMenu,
+  trayTooltip,
+  type TraySummary,
+} from './tray-summary'
 
 export function readStartupEnabled(userData: string): boolean {
   try {
@@ -32,24 +42,54 @@ export function createAppLifecycle(options: {
   readonly registerStartup: (enabled: boolean) => void
   readonly stopCollection: () => void
   readonly openWindow: () => BrowserWindow
-}): { open(): void; quit(): void; labels(): readonly string[]; bind(window: BrowserWindow): void } {
+  readonly readScanMode: () => ScanMode
+  readonly setScanMode: (mode: ScanMode) => void
+}): {
+  open(): void
+  quit(): void
+  labels(): readonly string[]
+  bind(window: BrowserWindow): void
+  applySummary(summary: TraySummary): void
+  rebuild(): void
+} {
   if (options.startupEnabled) {
     options.registerStartup(true)
   }
   let quitting = false
+  let summary = emptyTraySummary
+  let lastToggleAt = 0
+  let labels = trayMenuLabels(summary)
   const tray = new Tray(options.icon)
-  tray.setToolTip('用量账本')
-  const menu = Menu.buildFromTemplate([
-    { id: 'open-window', label: '打开', click: () => open() },
-    { id: 'quit-app', label: '退出', click: () => quit() },
-  ])
-  tray.setContextMenu(menu)
+  tray.on('click', () => {
+    toggle()
+  })
+  tray.on('double-click', () => {
+    toggle()
+  })
+  rebuild()
 
   function open(): void {
     const existing = BrowserWindow.getAllWindows().find((window) => !window.isDestroyed())
     const window = existing ?? options.openWindow()
+    if (window.isMinimized()) {
+      window.restore()
+    }
     window.show()
     window.focus()
+  }
+
+  function toggle(): void {
+    const now = Date.now()
+    if (!shouldAcceptTrayClick(lastToggleAt, now)) {
+      return
+    }
+    lastToggleAt = now
+    const existing = BrowserWindow.getAllWindows().find((window) => !window.isDestroyed())
+    if (existing !== undefined && nextWindowVisibility(existing.isVisible(), existing.isMinimized()) === 'hide') {
+      existing.hide()
+      return
+    }
+    open()
   }
 
   function quit(): void {
@@ -72,11 +112,41 @@ export function createAppLifecycle(options: {
     })
   }
 
+  function rebuild(): void {
+    labels = trayMenuLabels(summary)
+    const menu = Menu.buildFromTemplate([
+      { id: 'open-window', label: labels[0], click: () => open() },
+      { id: 'today-tokens', label: labels[1], enabled: false },
+      { id: 'today-duration', label: labels[2], enabled: false },
+      {
+        id: 'scan-mode',
+        label: labels[3],
+        submenu: trayScanMenu.map((choice) => ({
+          id: `scan-${choice.mode}`,
+          label: choice.label,
+          type: 'radio' as const,
+          checked: options.readScanMode() === choice.mode,
+          click: () => {
+            options.setScanMode(choice.mode)
+          },
+        })),
+      },
+      { id: 'quit-app', label: labels[4], click: () => quit() },
+    ])
+    tray.setToolTip(trayTooltip(summary))
+    tray.setContextMenu(menu)
+  }
+
   return {
     open,
     quit,
-    labels: () => menu.items.map((item) => item.label),
+    labels: () => labels,
     bind,
+    applySummary(next) {
+      summary = next
+      rebuild()
+    },
+    rebuild,
   }
 }
 

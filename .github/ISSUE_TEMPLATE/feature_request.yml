@@ -1,0 +1,31 @@
+name: 功能建议
+description: 与 PRD 范围相关的改进或新能力
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        首版 MVP 与非目标见 [PRD](/docs/PRD.md)。新增工具来源请先读 [ADAPTER](/docs/ADAPTER.md)。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决什么问题
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案或交互草图
+    validations:
+      required: true
+  - type: dropdown
+    id: prd_ref
+    attributes:
+      label: 与 PRD 的关系
+      options:
+        - 澄清/补差现有需求（请注明章节）
+        - 建议在 v1.1+ 评估
+        - 不确定，需要讨论
+    validations:
+      required: true

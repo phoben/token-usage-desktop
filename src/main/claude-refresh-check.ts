@@ -40,7 +40,7 @@ function claudeLine(timestamp: string, messageId: string): string {
 
 async function readTodayTotal(window: BrowserWindow): Promise<number | null> {
   const value: unknown = await window.webContents.executeJavaScript(`(() => {
-    const cell = document.querySelectorAll('[aria-label="四项用量指标"] > div')[3]
+    const cell = document.querySelectorAll('[aria-label="五项用量指标"] > div')[4]
     const match = cell instanceof HTMLElement ? cell.innerText.match(/\\d+/) : null
     return match === null ? null : Number(match[0])
   })()`)
@@ -82,8 +82,8 @@ void app.whenReady().then(async () => {
     })
     const window = new BrowserWindow({
       show: true,
-      width: 1280,
-      height: 800,
+      width: 1480,
+      height: 860,
       webPreferences: {
         preload: path.resolve('out/preload/index.cjs'),
         contextIsolation: true,

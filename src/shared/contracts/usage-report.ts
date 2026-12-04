@@ -1,3 +1,5 @@
+import type { ReportGroupReference, SidebarGroupEntry } from './project-groups'
+
 export type ReportMetric =
   | { readonly state: 'known'; readonly value: number }
   | { readonly state: 'unknown' }
@@ -8,10 +10,12 @@ export type ReportUsage = {
   readonly output: ReportMetric
   readonly cache: ReportMetric
   readonly total: ReportMetric
+  readonly duration: ReportMetric
 }
 
 export type ReportQuery = {
   readonly projectId: string | null
+  readonly groupId: string | null
   readonly toolId: string | null
   readonly model: string | null
   readonly startDay: string
@@ -106,16 +110,34 @@ export type OmittedWorkspace = {
   readonly excludedBy: string
 }
 
+export type ReportDailyTrendPoint = {
+  readonly day: string
+  readonly total: ReportMetric
+}
+
+export type ReportDailyTrend = {
+  readonly startDay: string
+  readonly endDay: string
+  readonly rangeStartDay: string
+  readonly rangeEndDay: string
+  readonly points: readonly ReportDailyTrendPoint[]
+}
+
 export type UsageReport = {
   readonly projectsInScope: readonly ReportProjectNode[]
   readonly unassigned: readonly UnassignedItem[]
   readonly totals: ReportUsage
   readonly unassignedUsage: ReportUsage
   readonly unassignedEventCount: number
+  readonly unassignedWorkspaceCount: number
   readonly tools: readonly ReportToolOption[]
   readonly models: readonly string[]
   readonly projectReferences: readonly ReportProjectReference[]
+  readonly groupReferences: readonly ReportGroupReference[]
+  readonly sidebarLayout: readonly SidebarGroupEntry[]
   readonly omittedWorkspaces: readonly OmittedWorkspace[]
   readonly allToday: ReportMetric
+  readonly dailyTrend: ReportDailyTrend
   readonly timeZone: string
 }
+

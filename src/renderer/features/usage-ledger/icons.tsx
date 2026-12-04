@@ -2,6 +2,8 @@ import type { ReactElement, SVGProps } from 'react'
 import appIconUrl from '../../assets/app-icon.svg'
 import claudeIconUrl from '../../assets/claude-code-icon.svg'
 import codexIconUrl from '../../assets/codex-icon.svg'
+import cursorIconUrl from '../../assets/cursor-icon.svg'
+import grokIconUrl from '../../assets/grok-icon.svg'
 import type { ToolIconName } from './types'
 
 type IconProps = SVGProps<SVGSVGElement>
@@ -23,6 +25,17 @@ export function ChevronIcon(props: IconProps): ReactElement {
   return (
     <StrokeIcon {...props}>
       <path d="m9 5 7 7-7 7" />
+    </StrokeIcon>
+  )
+}
+
+export function OverviewIcon(props: IconProps): ReactElement {
+  return (
+    <StrokeIcon {...props}>
+      <rect x="3" y="3" width="8" height="8" rx="1.5" />
+      <rect x="13" y="3" width="8" height="5" rx="1.5" />
+      <rect x="3" y="13" width="5" height="8" rx="1.5" />
+      <rect x="10" y="13" width="11" height="8" rx="1.5" />
     </StrokeIcon>
   )
 }
@@ -67,48 +80,22 @@ export function CloseIcon(props: IconProps): ReactElement {
   )
 }
 
-export function SunIcon(props: IconProps): ReactElement {
-  return (
-    <StrokeIcon {...props}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-    </StrokeIcon>
-  )
-}
-
-export function MoonIcon(props: IconProps): ReactElement {
-  return (
-    <StrokeIcon {...props}>
-      <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z" />
-    </StrokeIcon>
-  )
-}
-
-export function SystemIcon(props: IconProps): ReactElement {
-  return (
-    <StrokeIcon {...props}>
-      <rect x="3" y="4" width="18" height="14" rx="2" />
-      <path d="M8 22h8m-4-4v4" />
-    </StrokeIcon>
-  )
-}
-
-export function SettingsIcon(props: IconProps): ReactElement {
-  return (
-    <StrokeIcon {...props}>
-      <path d="M10 2h4l.55 2.25c.6.16 1.17.4 1.7.7l2.02-1.2 2.83 2.83-1.2 2.02c.3.53.54 1.1.7 1.7L23 11v4l-2.25.55c-.16.6-.4 1.17-.7 1.7l1.2 2.02-2.83 2.83-2.02-1.2c-.53.3-1.1.54-1.7.7L14 23h-4l-.55-2.25c-.6-.16-1.17-.4-1.7-.7l-2.02 1.2-2.83-2.83 1.2-2.02c-.3-.53-.54-1.1-.7-1.7L1 15v-4l2.25-.55c.16-.6.4-1.17.7-1.7l-1.2-2.02 2.83-2.83 2.02 1.2c.53-.3 1.1-.54 1.7-.7L10 2Z" />
-      <circle cx="12" cy="13" r="3" />
-    </StrokeIcon>
-  )
-}
-
 export const appIcon = appIconUrl
 export const toolIconUrls: Record<ToolIconName, string> = {
   codex: codexIconUrl,
   claude: claudeIconUrl,
+  grok: grokIconUrl,
+  cursor: cursorIconUrl,
 }
 
 export function ToolGlyph({ name, size = 16 }: { name: ToolIconName; size?: number }): ReactElement {
-  const label = name === 'codex' ? 'Codex' : 'Claude Code'
+  const label =
+    name === 'codex'
+      ? 'Codex'
+      : name === 'claude'
+        ? 'Claude Code'
+        : name === 'grok'
+          ? 'Grok Build'
+          : 'Cursor'
   return <img src={toolIconUrls[name]} width={size} height={size} alt={label} className="shrink-0 object-contain" />
 }

@@ -1,6 +1,12 @@
+import { NumberFlowGroup } from '@number-flow/react'
+import { Button } from 'antd'
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
+import { LedgerViewTransition } from './LedgerViewTransition'
+import { DownloadIcon } from './icons'
 import { AssignmentDialog } from './AssignmentDialog'
+import { BackfillBanner } from './BackfillBanner'
 import { LedgerTable } from './LedgerTable'
+import { OverviewDashboard } from './OverviewDashboard'
 import { MetricStrip } from './MetricStrip'
 import { ProjectSidebar } from './ProjectSidebar'
 import { ReportToolbar } from './ReportToolbar'
@@ -18,7 +24,6 @@ export function UsageLedgerScreen(): ReactElement {
   const sidebar = useSidebarFrame()
   const dragging = useRef(false)
   const [draggingUi, setDraggingUi] = useState(false)
-  const sidebarProjects = ledger.sidebarProjects
 
   function onResizePointerDown(event: ReactPointerEvent<HTMLDivElement>): void {
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -43,7 +48,7 @@ export function UsageLedgerScreen(): ReactElement {
 
   return (
     <WindowChrome>
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#07080a] text-[var(--fg)]">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--chrome)] text-[var(--fg)]">
       <TitleBar onOpenSettings={ledger.openSettings} />
       <div className="flex min-h-0 flex-1">
         <div
@@ -51,11 +56,18 @@ export function UsageLedgerScreen(): ReactElement {
           style={{ width: sidebar.width }}
         >
           <ProjectSidebar
-            projects={sidebarProjects}
+            sidebarLayout={ledger.sidebarLayout}
+            projectReferences={ledger.projectReferences}
             activeId={ledger.projectFilter}
             pendingCount={ledger.pendingCount}
             collapsed={sidebar.collapsed}
+            narrow={sidebar.narrowWindow}
             onSelect={ledger.setProjectFilter}
+            onLayoutChange={ledger.applySidebarLayout}
+            onCreateGroup={ledger.createGroup}
+            onDeleteGroup={ledger.deleteGroup}
+            excludedDirectories={ledger.excludedDirectories}
+            onExcludeProjectWorkspaces={ledger.excludeProjectWorkspaces}
             onOpenAssignment={ledger.openAssignment}
           />
         </div>
@@ -86,41 +98,70 @@ export function UsageLedgerScreen(): ReactElement {
           </div>
         )}
         <main className="scrollable min-h-0 min-w-0 flex-1 overflow-auto rounded-tl-2xl bg-[var(--surface-warm)] px-[clamp(20px,3.3vw,52px)] pt-7 pb-6" style={{ scrollbarGutter: 'stable' }}>
-          <div className="mx-auto max-w-[1430px]">
-            <h1 className="m-0 mb-1.5 text-[30px] leading-tight tracking-[-0.035em]">{ledger.pageTitle}</h1>
-            {ledger.pageSubtitle.length > 0 ? (
-              <p className="m-0 text-[13px] leading-relaxed text-[var(--muted)]">{ledger.pageSubtitle}</p>
-            ) : null}
-            <div className="mt-6">
-              <MetricStrip totals={ledger.ledger.totals} />
-              {ledger.ledger.exclusionNote !== null ? (
-                <p className="mt-3 mb-0 text-[12px] leading-relaxed text-[var(--muted)]">{ledger.ledger.exclusionNote}</p>
-              ) : null}
+          <NumberFlowGroup>
+            <div className="mx-auto flex min-h-full w-full max-w-[1430px] flex-col">
+              <LedgerViewTransition viewKey={ledger.isOverview ? 'overview' : 'ledger'}>
+                <>
+                  <h1 className="m-0 mb-1.5 text-[30px] leading-tight tracking-[-0.035em]">{ledger.pageTitle}</h1>
+                  {ledger.pageSubtitle.length > 0 ? (
+                    <p className="m-0 text-[13px] leading-relaxed text-[var(--muted)]">{ledger.pageSubtitle}</p>
+                  ) : null}
+                  <BackfillBanner model={ledger.backfillBanner} onDismiss={ledger.dismissBackfill} />
+                  <div className="mt-6">
+                    <MetricStrip totals={ledger.ledger.totals} />
+                  </div>
+                  <div className="mt-6">
+                    <div className={`flex flex-wrap items-start gap-2.5${ledger.isOverview ? ' overview-toolbar' : ''}`}>
+                      <ReportToolbar
+                        dateLabel={ledger.dateLabel}
+                        dateStart={ledger.dateStart}
+                        dateEnd={ledger.dateEnd}
+                        today={ledger.today}
+                        toolFilter={ledger.toolFilter}
+                        modelFilter={ledger.modelFilter}
+                        toolOptions={ledger.toolOptions}
+                        modelOptions={ledger.modelOptions}
+                        toolIcon={ledger.toolIcon}
+                        onDateRange={ledger.setDateRange}
+                        onToolFilter={ledger.setToolFilter}
+                        onModelFilter={ledger.setModelFilter}
+                      />
+                      {ledger.isOverview ? (
+                        <Button
+                          type="text"
+                          className="overview-export grid h-9 w-9 shrink-0 place-items-center p-0 text-[var(--muted)] hover:text-[var(--fg)]"
+                          icon={<DownloadIcon className="h-[15px] w-[15px]" />}
+                          aria-label="导出当前范围"
+                          title="导出当前范围"
+                          onClick={ledger.exportCurrent}
+                        />
+                      ) : null}
+                    </div>
+                    {ledger.isOverview ? (
+                      <OverviewDashboard
+                        view={ledger.overview}
+                        dateLabel={ledger.dateLabel}
+                        pendingCount={ledger.pendingCount}
+                        onSelectScope={ledger.setProjectFilter}
+                        onOpenAssignment={ledger.openAssignment}
+                      />
+                    ) : (
+                      <LedgerTable
+                        ledger={ledger.ledger}
+                        expandedKeys={ledger.expandedKeys}
+                        onToggle={ledger.toggleExpanded}
+                        onExport={ledger.exportCurrent}
+                      />
+                    )}
+                  </div>
+                  <WorkspacePathList paths={ledger.pageWorkspacePaths} />
+                  {ledger.ledger.exclusionNote !== null ? (
+                    <p className="ledger-exclusion-foot">{ledger.ledger.exclusionNote}</p>
+                  ) : null}
+                </>
+              </LedgerViewTransition>
             </div>
-            <div className="mt-6">
-              <ReportToolbar
-                dateLabel={ledger.dateLabel}
-                dateStart={ledger.dateStart}
-                dateEnd={ledger.dateEnd}
-                today={ledger.today}
-                toolFilter={ledger.toolFilter}
-                modelFilter={ledger.modelFilter}
-                toolOptions={ledger.toolOptions}
-                modelOptions={ledger.modelOptions}
-                toolIcon={ledger.toolIcon}
-                onDateRange={ledger.setDateRange}
-                onToolFilter={ledger.setToolFilter}
-                onModelFilter={ledger.setModelFilter}
-              />
-              <LedgerTable
-                ledger={ledger.ledger}
-                expandedKeys={ledger.expandedKeys}
-                onToggle={ledger.toggleExpanded}
-                onExport={ledger.exportCurrent}
-              />
-            </div>
-            <WorkspacePathList key={ledger.projectFilter} paths={ledger.pageWorkspacePaths} />
-          </div>
+          </NumberFlowGroup>
           <AssignmentDialog
             open={ledger.assignmentOpen}
             records={ledger.pending}
@@ -144,11 +185,15 @@ export function UsageLedgerScreen(): ReactElement {
             scanMode={ledger.scanMode}
             timeZone={ledger.timeZone}
             excludedDirectories={ledger.excludedDirectories}
+            settingsGroups={ledger.settingsGroups}
+            sourceStatuses={ledger.sourceStatuses}
             onClose={ledger.closeSettings}
             onToggleStartup={ledger.toggleStartup}
             onScanMode={ledger.chooseScanMode}
             onAddExcluded={ledger.addExcludedDirectories}
             onRemoveExcluded={ledger.removeExcludedDirectory}
+            onCreateGroup={ledger.createGroup}
+            onDeleteGroup={ledger.deleteGroup}
           />
         </main>
       </div>

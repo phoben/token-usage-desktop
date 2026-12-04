@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import { Button, Checkbox, Input, Modal, Select, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import { DurationAmount } from './DurationAmount'
+import { resizableTableComponents, sumColumnWidths, useAssignmentResizableColumns } from './resizable-table'
 import { TokenAmount } from './TokenAmount'
+import { aggregateAssignmentRecords, type AssignmentWorkspaceRow } from './assignment-workspace'
 import type { AssignmentRecord } from './types'
 
 const pageSize = 20
@@ -55,7 +58,12 @@ export function AssignmentDialog({
     [pool, tool],
   )
   const dayOptions = useMemo(() => unique(pool.map((record) => record.statDay)).sort((left, right) => right.localeCompare(left)), [pool])
-  const filtered = useMemo(() => filterRecords(pool, { query, tool, model, day }), [pool, query, tool, model, day])
+  const filteredRecords = useMemo(() => filterRecords(pool, { query, tool, model, day }), [pool, query, tool, model, day])
+  const filtered = useMemo(() => aggregateAssignmentRecords(filteredRecords), [filteredRecords])
+  const visibleWorkspaces = useMemo(() => aggregateAssignmentRecords(visibleRecords), [visibleRecords])
+  const poolWorkspaces = useMemo(() => aggregateAssignmentRecords(pool), [pool])
+  const columns = useAssignmentResizableColumns(assignmentColumns as ColumnsType<unknown>) as ColumnsType<AssignmentWorkspaceRow>
+  const scrollX = useMemo(() => sumColumnWidths(columns as ColumnsType<unknown>) + 48, [columns])
   const filtersActive = query.trim().length > 0 || tool !== 'all' || model !== 'all' || day !== 'all' || showHidden
 
   useEffect(() => {
@@ -158,14 +166,14 @@ export function AssignmentDialog({
             </Button>
           ) : null}
           <span className="ml-auto text-xs text-[var(--muted)] tabular-nums">
-            {filtersActive ? `${filtered.length} / ${pool.length} 条` : `${visibleRecords.length} 条`}
+            {filtersActive ? `${filtered.length} / ${poolWorkspaces.length} 个工作区` : `${visibleWorkspaces.length} 个工作区`}
             {showHidden && hiddenCount > 0 ? ` · 含 ${hiddenCount} 条已隐藏` : ''}
             {' · '}
             <TokenAmount value={visibleRecords.length === 0 ? null : total} />
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface-warm)] px-3 py-2">
-          <span className="mr-2 text-[13px] text-[var(--fg)] tabular-nums">已选 {selectedCount} 条</span>
+          <span className="mr-2 text-[13px] text-[var(--fg)] tabular-nums">已选 {selectedCount} 个工作区</span>
           <Select
             aria-label="目标项目"
             className="min-w-[180px]"
@@ -198,10 +206,11 @@ export function AssignmentDialog({
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-hidden">
-          <Table<AssignmentRecord>
+          <Table<AssignmentWorkspaceRow>
             size="small"
             rowKey="id"
             columns={columns}
+            components={resizableTableComponents}
             dataSource={[...filtered]}
             pagination={{
               current: currentPage,
@@ -213,7 +222,7 @@ export function AssignmentDialog({
                 setPage(next)
               },
             }}
-            scroll={{ x: 1320, y: 420 }}
+            scroll={{ x: scrollX, y: 420 }}
             tableLayout="fixed"
             locale={{ emptyText: filtersActive ? '没有符合筛选的记录' : '当前没有待归属记录' }}
             rowSelection={{
@@ -233,10 +242,11 @@ export function AssignmentDialog({
   )
 }
 
-const columns: ColumnsType<AssignmentRecord> = [
+const assignmentColumns: ColumnsType<AssignmentWorkspaceRow> = [
   {
     title: '目录名称',
     dataIndex: 'workspace',
+    key: 'workspace',
     width: 140,
     ellipsis: true,
     render: (_value, record) => (
@@ -246,6 +256,10 @@ const columns: ColumnsType<AssignmentRecord> = [
           <Tag className="m-0 shrink-0 border-0 bg-[color-mix(in_oklch,var(--muted)_16%,transparent)] px-1.5 py-0 text-[11px] leading-4 font-normal text-[var(--muted)]">
             已隐藏
           </Tag>
+        ) : record.partiallyHidden ? (
+          <Tag className="m-0 shrink-0 border-0 bg-[color-mix(in_oklch,var(--muted)_16%,transparent)] px-1.5 py-0 text-[11px] leading-4 font-normal text-[var(--muted)]">
+            部分隐藏
+          </Tag>
         ) : null}
       </span>
     ),
@@ -253,13 +267,16 @@ const columns: ColumnsType<AssignmentRecord> = [
   {
     title: '绝对路径',
     dataIndex: 'workspacePath',
+    key: 'workspacePath',
+    width: 280,
     ellipsis: true,
     render: (_value, record) => <span className="font-mono text-[12px]">{record.workspacePath ?? '—'}</span>,
   },
-  { title: '工具', dataIndex: 'tool', width: 112, ellipsis: true },
+  { title: '记录数', dataIndex: 'recordCount', key: 'recordCount', width: 80, align: 'right' },
   {
     title: '会话',
     dataIndex: 'sessionLabel',
+    key: 'sessionLabel',
     width: 240,
     ellipsis: true,
     render: (_value, record) => {
@@ -271,21 +288,38 @@ const columns: ColumnsType<AssignmentRecord> = [
       )
     },
   },
-  { title: '模型', dataIndex: 'model', width: 148, ellipsis: true },
-  { title: '日期', dataIndex: 'statDay', width: 112 },
   amountColumn('input', '输入', 88),
   amountColumn('output', '输出', 88),
   amountColumn('cache', '缓存', 88),
+  durationColumn('耗时', 104),
   amountColumn('total', '总量', 96),
 ]
 
-function amountColumn(field: 'input' | 'output' | 'cache' | 'total', title: string, width: number): ColumnsType<AssignmentRecord>[number] {
+function amountColumn(
+  field: 'input' | 'output' | 'cache' | 'total',
+  title: string,
+  width: number,
+): ColumnsType<AssignmentWorkspaceRow>[number] {
   return {
     title,
     dataIndex: field,
+    key: field,
     width,
     align: 'right',
     render: (_value, record) => <TokenAmount value={record[field]} />,
+  }
+}
+
+function durationColumn(title: string, width: number): ColumnsType<AssignmentWorkspaceRow>[number] {
+  return {
+    title,
+    dataIndex: 'durationMs',
+    key: 'durationMs',
+    width,
+    align: 'right',
+    render: (_value, record) => (
+      <DurationAmount value={record.durationMs} unsupported={record.durationUnsupported === true} size="mini" />
+    ),
   }
 }
 

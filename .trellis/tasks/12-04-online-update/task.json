@@ -1,0 +1,28 @@
+{
+  "id": "online-update",
+  "name": "online-update",
+  "title": "在线更新升级",
+  "description": "已安装的 Windows 客户端检查新版本，用户确认后升级；离线仍可用",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "phoben",
+  "assignee": "phoben",
+  "createdAt": "2026-12-04",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "workflow_node": "plan_feedback"
+  }
+}

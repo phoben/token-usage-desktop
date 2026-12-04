@@ -6,7 +6,7 @@ The renderer has three hooks. Do not add the template query or mutation hooks un
 
 Defined in `src/renderer/app/useThemeMode.tsx`. Returns the controller from `ThemeModeProvider`. Call it from the title bar and from `ThemedShell`.
 
-The `cycle` callback closes over the next mode calculated in the same `useMemo`. It writes `ledger-theme` and swallows storage errors.
+`setMode` writes `ledger-theme` and swallows storage errors.
 
 ## useLedgerPrototype
 

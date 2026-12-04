@@ -1,0 +1,6 @@
+{"file": ".trellis/tasks/12-04-online-update/research/lingostack-updater.md", "reason": "译栈验签、COS 与不可复用项"}
+{"file": ".trellis/spec/backend/packaging.md", "reason": "C1 未签名包规则，更新包不得放宽"}
+{"file": ".trellis/spec/backend/index.md", "reason": "主进程边界，不引入模板里的未选依赖"}
+{"file": ".trellis/spec/frontend/ipc-electron.md", "reason": "preload 只暴露显式更新方法"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "设置弹窗沿用现有账本界面"}
+{"file": ".trellis/spec/shared/index.md", "reason": "跨进程契约"}

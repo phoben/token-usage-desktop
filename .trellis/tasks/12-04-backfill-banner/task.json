@@ -1,0 +1,28 @@
+{
+  "id": "backfill-banner",
+  "name": "backfill-banner",
+  "title": "回填进度条幅",
+  "description": "主栏内嵌条幅显示各工具今日与历史回填进度，可收起，完成后淡出。",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "phoben",
+  "assignee": "phoben",
+  "createdAt": "2026-12-04",
+  "completedAt": "2026-12-04",
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "workflow_node": "implement"
+  }
+}

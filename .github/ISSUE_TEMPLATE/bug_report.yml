@@ -1,0 +1,48 @@
+name: Bug 报告
+description: 应用行为与 PRD 或文档不一致
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请勿粘贴会话正文、API Key 或完整本地路径。行为口径以 [PRD](/docs/PRD.md) 为准。
+  - type: dropdown
+    id: run_mode
+    attributes:
+      label: 运行方式
+      options:
+        - pnpm dev
+        - 已安装的 release 包
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本或 git 提交（若已知）
+      placeholder: 例如 0.0.0 或 abc1234
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: 1. … 2. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: 已运行的检查（可选）
+      placeholder: pnpm typecheck / pnpm test / …

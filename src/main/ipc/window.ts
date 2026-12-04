@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { contentThemeColor } from '../../shared/chrome-color'
 import { windowChannels } from '../../shared/contracts/window-channels'
 
 function assertNoPayload(args: readonly unknown[]): void {
@@ -42,5 +43,14 @@ export function registerWindowIpc(): void {
   ipcMain.handle(windowChannels.shown, (event, ...args: unknown[]): boolean => {
     assertNoPayload(args)
     return senderWindow(event)?.isVisible() ?? false
+  })
+
+  ipcMain.handle(windowChannels.background, (event, ...args: unknown[]) => {
+    const theme = args[0]
+    const color = args.length === 1 ? contentThemeColor(theme) : null
+    if (color === null) {
+      throw new Error('窗口底色无效')
+    }
+    senderWindow(event)?.setBackgroundColor(color)
   })
 }

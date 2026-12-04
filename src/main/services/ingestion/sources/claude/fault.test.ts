@@ -101,6 +101,7 @@ test('a failing third source still lets Codex and Claude Code refresh, query, an
       displayName: 'Fixture Tool',
       iconKey: 'fixture-tool',
       platforms: ['win32'],
+      durationCapability: 'unsupported',
     },
     discover() {
       throw new Error('第三来源不可读')
@@ -143,6 +144,7 @@ test('a failing third source still lets Codex and Claude Code refresh, query, an
   const today = statDay(now, 'Asia/Shanghai')
   const query = {
     projectId: null,
+      groupId: null,
     toolId: null,
     model: null,
     startDay: '2026-12-01',
@@ -153,13 +155,15 @@ test('a failing third source still lets Codex and Claude Code refresh, query, an
   const codexAdapter = adapters[0]
   assert.ok(codexAdapter !== undefined)
   const report = buildUsageReport(
-    store.events().map((event) => ({ event, projectId: null, projectName: null })),
+    store.events().map((event) => ({ event, projectId: null,
+      groupId: null, projectName: null })),
     query,
     [codexAdapter.descriptor, claudeDescriptor, failing.descriptor],
   )
   assert.equal(metricValue(report.totals.total), 47)
   const claudeOnly = buildUsageReport(
-    store.events().map((event) => ({ event, projectId: null, projectName: null })),
+    store.events().map((event) => ({ event, projectId: null,
+      groupId: null, projectName: null })),
     { ...query, toolId: 'claude-code' },
     [claudeDescriptor],
   )

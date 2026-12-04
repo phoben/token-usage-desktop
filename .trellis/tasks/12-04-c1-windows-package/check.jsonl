@@ -1,0 +1,4 @@
+{"ts":"2026-12-04","check":"pnpm lint","result":"pass"}
+{"ts":"2026-12-04","check":"pnpm test","result":"pass","detail":"151 tests, 0 fail"}
+{"ts":"2026-12-04","check":"pnpm test:db","result":"pass","detail":"db check ok, migrations through 0011 + probe 0012"}
+{"ts":"2026-12-04","check":"pnpm pack:win","result":"generated-not-verified","sha256":"8f3b333d870a8ce5a9f7e40069b2c073261ae1a051f21b6ae45996c6439c8679","note":"dirty worktree; no launch"}

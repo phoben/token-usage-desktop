@@ -6,6 +6,9 @@ import repositoryProfile from './migrations/0005_repository_profile.sql?raw'
 import unassignedSuppressed from './migrations/0006_unassigned_suppressed.sql?raw'
 import eventSessions from './migrations/0007_event_sessions.sql?raw'
 import sessionTitle from './migrations/0008_session_title.sql?raw'
+import turnDurations from './migrations/0009_turn_durations.sql?raw'
+import reportIndexes from './migrations/0010_report_indexes.sql?raw'
+import projectGroups from './migrations/0011_project_groups.sql?raw'
 
 export const bundledMigrations = [
   { version: '0001_baseline', sql: baseline },
@@ -16,4 +19,7 @@ export const bundledMigrations = [
   { version: '0006_unassigned_suppressed', sql: unassignedSuppressed },
   { version: '0007_event_sessions', sql: eventSessions },
   { version: '0008_session_title', sql: sessionTitle },
+  { version: '0009_turn_durations', sql: turnDurations },
+  { version: '0010_report_indexes', sql: reportIndexes },
+  { version: '0011_project_groups', sql: projectGroups },
 ] as const

@@ -1,6 +1,6 @@
 import type { ToolEntry, UsageTotals } from './types'
 
-export const emptyTotals = (): UsageTotals => ({ input: 0, output: 0, cache: 0, total: 0 })
+export const emptyTotals = (): UsageTotals => ({ input: 0, output: 0, cache: 0, durationMs: null, total: 0 })
 
 export function sumTools(tools: readonly ToolEntry[]): UsageTotals {
   let input = 0
@@ -13,7 +13,7 @@ export function sumTools(tools: readonly ToolEntry[]): UsageTotals {
     cache += tool.cache
     total += tool.input + tool.output
   }
-  return { input, output, cache, total }
+  return { input, output, cache, durationMs: null, total }
 }
 
 export function addTotals(left: UsageTotals, right: UsageTotals): UsageTotals {
@@ -21,6 +21,7 @@ export function addTotals(left: UsageTotals, right: UsageTotals): UsageTotals {
     input: addNumber(left.input, right.input),
     output: addNumber(left.output, right.output),
     cache: addNumber(left.cache, right.cache),
+    durationMs: addNumber(left.durationMs, right.durationMs),
     total: addNumber(left.total, right.total),
   }
 }
@@ -37,6 +38,24 @@ export function formatToken(value: number): string {
     return `${Number((value / 1_000_000).toFixed(1))}M`
   }
   return value.toLocaleString('zh-CN')
+}
+
+export type TokenFlowDisplay = {
+  readonly mode: 'full' | 'compact'
+  readonly value: number
+}
+
+export function tokenFlowDisplay(value: number): TokenFlowDisplay {
+  if (value > 1_000_000) {
+    return {
+      mode: 'compact',
+      value: Number((value / 1_000_000).toFixed(1)),
+    }
+  }
+  return {
+    mode: 'full',
+    value,
+  }
 }
 
 export function optionLabel(options: readonly { value: string; label: string }[], value: string): string {

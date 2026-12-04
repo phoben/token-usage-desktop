@@ -1,8 +1,9 @@
 import { useState, useSyncExternalStore } from 'react'
 import {
-  clampExpandedWidth,
+  clampSidebarWidth,
   readExpandedSidebarWidth,
   readSidebarCollapsed,
+  resolveSidebarOnRelease,
   sidebarLayout,
   writeExpandedSidebarWidth,
   writeSidebarCollapsed,
@@ -24,30 +25,38 @@ export function useSidebarFrame(): SidebarFrame {
   const [expandedWidth, setExpandedWidth] = useState(readExpandedSidebarWidth)
   const [userCollapsed, setUserCollapsed] = useState(readSidebarCollapsed)
   const [dragWidth, setDragWidth] = useState<number | null>(null)
-  const collapsed = narrowWindow || (dragWidth === null && userCollapsed)
+
+  const width = narrowWindow
+    ? sidebarLayout.collapsedWidth
+    : (dragWidth ?? (userCollapsed ? sidebarLayout.collapsedWidth : expandedWidth))
+  const collapsed =
+    narrowWindow || (dragWidth === null && userCollapsed && width === sidebarLayout.collapsedWidth)
+
+  function applyRelease(nextWidth: number, wasIconOnly: boolean): void {
+    const released = resolveSidebarOnRelease(nextWidth, wasIconOnly)
+    if (released.kind === 'icon-only') {
+      setUserCollapsed(true)
+      writeSidebarCollapsed(true)
+      return
+    }
+    setUserCollapsed(false)
+    setExpandedWidth(released.width)
+    writeSidebarCollapsed(false)
+    writeExpandedSidebarWidth(released.width)
+  }
 
   function dragTo(pointerX: number): void {
     if (narrowWindow) {
       return
     }
-    const next = Math.max(sidebarLayout.collapsedWidth, Math.min(sidebarLayout.expandedMax, Math.round(pointerX)))
-    setDragWidth(next)
+    setDragWidth(clampSidebarWidth(pointerX))
   }
 
   function finishDrag(): void {
     if (dragWidth === null) {
       return
     }
-    if (dragWidth < sidebarLayout.expandedMin) {
-      setUserCollapsed(true)
-      writeSidebarCollapsed(true)
-    } else {
-      const next = clampExpandedWidth(dragWidth)
-      setUserCollapsed(false)
-      setExpandedWidth(next)
-      writeSidebarCollapsed(false)
-      writeExpandedSidebarWidth(next)
-    }
+    applyRelease(dragWidth, userCollapsed)
     setDragWidth(null)
   }
 
@@ -55,25 +64,12 @@ export function useSidebarFrame(): SidebarFrame {
     if (narrowWindow) {
       return
     }
-    if (userCollapsed) {
-      if (delta > 0) {
-        setUserCollapsed(false)
-        writeSidebarCollapsed(false)
-      }
-      return
-    }
-    if (expandedWidth + delta < sidebarLayout.expandedMin) {
-      setUserCollapsed(true)
-      writeSidebarCollapsed(true)
-      return
-    }
-    const next = clampExpandedWidth(expandedWidth + delta)
-    setExpandedWidth(next)
-    writeExpandedSidebarWidth(next)
+    const current = userCollapsed ? sidebarLayout.collapsedWidth : expandedWidth
+    applyRelease(current + delta, userCollapsed)
   }
 
   return {
-    width: narrowWindow ? sidebarLayout.collapsedWidth : (dragWidth ?? (userCollapsed ? sidebarLayout.collapsedWidth : expandedWidth)),
+    width,
     collapsed,
     narrowWindow,
     dragTo,

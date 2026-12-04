@@ -32,6 +32,7 @@
 
 | Rule                                 | File                                       |
 | ------------------------------------ | ------------------------------------------ |
+| Frontend task delivery needs a live screenshot | [workflow-delivery-evidence.md](../guides/workflow-delivery-evidence.md) |
 | No non-null assertions (`!`)         | [code-quality.md](./code-quality.md)       |
 | Use explicit type annotations        | [typescript.md](./typescript.md)           |
 | Follow commit message format         | [git-conventions.md](./git-conventions.md) |

@@ -1,7 +1,13 @@
-import type { ReactElement } from 'react'
-import { Button, Modal, Radio, Switch, Tag } from 'antd'
+import { useState, type ReactElement } from 'react'
+import { Button, Collapse, Input, Modal, Radio, Switch, Tag } from 'antd'
+import type { CollapseProps } from 'antd'
 import type { ScanMode } from '@shared/contracts/scan-interval'
-import { ToolGlyph } from './icons'
+import type { ToolSourceStatus, ToolSourceTone } from '@shared/contracts/source-status'
+import type { SettingsGroup } from './useLedgerReport'
+import { ChevronIcon, ToolGlyph } from './icons'
+import type { ToolIconName } from './types'
+
+const SETTINGS_SECTION_KEYS = ['sources', 'groups', 'behavior', 'privacy'] as const
 
 type SettingsDialogProps = {
   open: boolean
@@ -9,11 +15,15 @@ type SettingsDialogProps = {
   scanMode: ScanMode
   timeZone: string
   excludedDirectories: readonly string[]
+  settingsGroups: readonly SettingsGroup[]
+  sourceStatuses: readonly ToolSourceStatus[]
   onClose: () => void
   onToggleStartup: () => void
   onScanMode: (mode: ScanMode) => void
   onAddExcluded: () => void
   onRemoveExcluded: (directory: string) => void
+  onCreateGroup: (name: string) => void
+  onDeleteGroup: (groupId: string) => void
 }
 
 export function SettingsDialog({
@@ -22,31 +32,116 @@ export function SettingsDialog({
   scanMode,
   timeZone,
   excludedDirectories,
+  settingsGroups,
+  sourceStatuses,
   onClose,
   onToggleStartup,
   onScanMode,
   onAddExcluded,
   onRemoveExcluded,
+  onCreateGroup,
+  onDeleteGroup,
 }: SettingsDialogProps): ReactElement {
-  return (
-    <Modal
-      open={open}
-      onCancel={onClose}
-      footer={null}
-      width={720}
-      destroyOnHidden
-      title="设置"
-      styles={{ body: { maxHeight: 'calc(100vh - 180px)', overflow: 'auto' }, mask: { backgroundColor: 'rgba(0, 0, 0, 0.58)' } }}
-    >
-      <p className="-mt-2 mb-4 text-xs text-[var(--muted)]">本机来源与运行方式 · 演示状态</p>
-      <section className="overflow-hidden rounded-[10px] border border-[var(--line)]">
-        <SectionHead title="数据来源" note="当前 Windows 用户 · 只读" />
-        <SourceRow icon="codex" name="Codex" state="今日已检查" good detail="可读来源已扫描" />
-        <SourceRow icon="claude" name="Claude Code" state="历史回填中" detail="今天可查询，较早记录仍可能补入" />
-        <p className="m-0 px-[19px] py-3 text-xs leading-relaxed text-[var(--muted)]">来源不可读时说明影响范围，不将缺失解释为零用量。</p>
-      </section>
-      <section className="mt-3.5 overflow-hidden rounded-[10px] border border-[var(--line)]">
-        <SectionHead title="应用行为" />
+  const [groupName, setGroupName] = useState('')
+
+  const collapseItems: CollapseProps['items'] = [
+    {
+      key: 'sources',
+      label: <CollapseSectionLabel title="数据来源" note="当前 Windows 用户 · 只读" />,
+      children: (
+        <>
+          {sourceStatuses.length === 0 ? (
+            <p className="m-0 border-t border-[var(--line)] px-[19px] py-4 text-xs leading-relaxed text-[var(--muted)]">
+              尚未读出数据来源状态；请在本机 Electron 应用中打开设置查看。
+            </p>
+          ) : (
+            sourceStatuses.map((source) => (
+              <SourceRow
+                key={source.toolId}
+                icon={sourceIconKey(source.iconKey)}
+                name={source.displayName}
+                state={source.label}
+                detail={source.detail}
+                tone={source.tone}
+              />
+            ))
+          )}
+          <p className="m-0 px-[19px] py-3 text-xs leading-relaxed text-[var(--muted)]">来源不可读时说明影响范围，不将缺失解释为零用量。</p>
+        </>
+      ),
+    },
+    {
+      key: 'groups',
+      label: <CollapseSectionLabel title="项目分组" />,
+      children: (
+        <>
+        <div className="flex flex-wrap items-end gap-3 border-t border-[var(--line)] px-[19px] py-4">
+          <div className="min-w-[200px] flex-1">
+            <strong className="mb-1 block text-[13px]">新建分组</strong>
+            <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">新发现的仓库会先进入默认分组，可在此创建自定义分组并在侧栏拖入仓库。</p>
+          </div>
+          <Input
+            aria-label="分组名称"
+            placeholder="分组名称"
+            value={groupName}
+            maxLength={40}
+            className="max-w-[220px]"
+            onChange={(event) => {
+              setGroupName(event.target.value)
+            }}
+            onPressEnter={() => {
+              const trimmed = groupName.trim()
+              if (trimmed.length === 0) {
+                return
+              }
+              onCreateGroup(trimmed)
+              setGroupName('')
+            }}
+          />
+          <Button
+            onClick={() => {
+              const trimmed = groupName.trim()
+              if (trimmed.length === 0) {
+                return
+              }
+              onCreateGroup(trimmed)
+              setGroupName('')
+            }}
+          >
+            创建
+          </Button>
+        </div>
+        {settingsGroups.length === 0 ? <p className="m-0 px-[19px] pb-4 text-xs text-[var(--meta)]">当前没有分组。</p> : null}
+        <ul className="m-0 list-none px-[19px] pb-4">
+          {settingsGroups.map((group) => (
+            <li key={group.groupId} className="flex items-center gap-3 border-t border-[var(--line)] py-2 first:border-t-0">
+              <span className="min-w-0 flex-1 truncate text-[13px]" title={group.name}>
+                {group.name}
+              </span>
+              {group.builtIn ? <Tag className="m-0 border-0 bg-[var(--surface-warm)] text-[var(--meta)]">内置</Tag> : null}
+              {!group.builtIn ? (
+                <Button
+                  size="small"
+                  danger
+                  aria-label={`删除分组 ${group.name}`}
+                  onClick={() => {
+                    onDeleteGroup(group.groupId)
+                  }}
+                >
+                  删除
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        </>
+      ),
+    },
+    {
+      key: 'behavior',
+      label: <CollapseSectionLabel title="应用行为" />,
+      children: (
+        <>
         <div className="flex items-center justify-between gap-5 border-t border-[var(--line)] px-[19px] py-4">
           <div>
             <strong className="mb-1 block text-[13px]">开机启动</strong>
@@ -119,9 +214,13 @@ export function SettingsDialog({
           </div>
           <span className="text-[11px] text-[var(--meta)]">{timeZone}</span>
         </div>
-      </section>
-      <section className="mt-3.5 overflow-hidden rounded-[10px] border border-[var(--line)]">
-        <SectionHead title="本地数据与隐私" />
+        </>
+      ),
+    },
+    {
+      key: 'privacy',
+      label: <CollapseSectionLabel title="本地数据与隐私" />,
+      children: (
         <div className="flex items-center justify-between gap-5 border-t border-[var(--line)] px-[19px] py-4">
           <div>
             <strong className="mb-1 block text-[13px]">离线使用 · 无需登录</strong>
@@ -129,29 +228,84 @@ export function SettingsDialog({
           </div>
           <span className="text-[11px] text-[var(--meta)]">零遥测</span>
         </div>
-      </section>
+      ),
+    },
+  ]
+
+  return (
+    <Modal
+      open={open}
+      onCancel={onClose}
+      footer={null}
+      width={720}
+      destroyOnHidden
+      title="设置"
+      styles={{ body: { maxHeight: 'calc(100vh - 180px)', overflow: 'auto' }, mask: { backgroundColor: 'rgba(0, 0, 0, 0.58)' } }}
+    >
+      <p className="-mt-2 mb-4 text-xs text-[var(--muted)]">本机来源与运行方式</p>
+      <Collapse
+        className="settings-collapse"
+        bordered={false}
+        expandIconPosition="end"
+        defaultActiveKey={[...SETTINGS_SECTION_KEYS]}
+        expandIcon={({ isActive }) => (
+          <ChevronIcon
+            className={`h-3.5 w-3.5 shrink-0 text-[var(--muted)] motion-safe:transition-transform motion-safe:duration-200 ${isActive ? 'rotate-90' : ''}`}
+          />
+        )}
+        items={collapseItems}
+      />
     </Modal>
   )
 }
 
-function SectionHead({ title, note }: { title: string; note?: string }): ReactElement {
+function CollapseSectionLabel({ title, note }: { title: string; note?: string }): ReactElement {
   return (
-    <div className="flex items-center justify-between gap-3 px-[19px] py-3.5">
+    <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
       <h3 className="m-0 text-[13px] font-semibold">{title}</h3>
-      {note !== undefined ? <small className="text-[11px] text-[var(--meta)]">{note}</small> : null}
+      {note !== undefined ? <small className="shrink-0 text-[11px] text-[var(--meta)]">{note}</small> : null}
     </div>
   )
 }
 
-function SourceRow({ icon, name, state, detail, good = false }: { icon: 'codex' | 'claude'; name: string; state: string; detail: string; good?: boolean }): ReactElement {
+function sourceIconKey(iconKey: string): ToolIconName {
+  if (iconKey === 'claude' || iconKey === 'grok' || iconKey === 'cursor' || iconKey === 'codex') {
+    return iconKey
+  }
+  return 'codex'
+}
+
+function SourceRow({
+  icon,
+  name,
+  state,
+  detail,
+  tone,
+}: {
+  icon: ToolIconName
+  name: string
+  state: string
+  detail: string
+  tone: ToolSourceTone
+}): ReactElement {
   return (
     <div className="grid items-center gap-4 border-t border-[var(--line)] px-[19px] py-4 text-xs max-[760px]:grid-cols-1 min-[761px]:grid-cols-[minmax(180px,1fr)_minmax(120px,0.7fr)_minmax(190px,1.4fr)]">
       <div className="flex items-center gap-2">
         <ToolGlyph name={icon} size={18} />
         <strong className="text-[13px]">{name}</strong>
       </div>
-      <Tag className={`m-0 w-fit border-0 ${good ? 'bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success)]' : 'bg-[color-mix(in_oklch,var(--warn)_12%,transparent)] text-[var(--warn)]'}`}>{state}</Tag>
+      <Tag className={`m-0 w-fit border-0 ${toneClass(tone)}`}>{state}</Tag>
       <span className="leading-relaxed text-[var(--muted)]">{detail}</span>
     </div>
   )
+}
+
+function toneClass(tone: ToolSourceTone): string {
+  if (tone === 'good') {
+    return 'bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success)]'
+  }
+  if (tone === 'warn') {
+    return 'bg-[color-mix(in_oklch,var(--warn)_12%,transparent)] text-[var(--warn)]'
+  }
+  return 'bg-[var(--surface-warm)] text-[var(--meta)]'
 }

@@ -17,6 +17,7 @@ Executable conventions for the frozen usage-ledger renderer. Product behavior st
 | [ui-libraries.md](./ui-libraries.md) | Providers, Ant Design, Tailwind, theme | Must read |
 | [directory-structure.md](./directory-structure.md) | Where a new renderer file goes | Must read |
 | [components.md](./components.md) | Ledger table, dialogs, missing amounts, scroll | Must read |
+| [ledger-presentation.md](./ledger-presentation.md) | Live report tree, exclusion copy, duration cells, title-bar icons | Must read |
 | [state-management.md](./state-management.md) | Theme, prototype state, local preferences | Must read |
 | [hooks.md](./hooks.md) | The three hooks that exist | Must read |
 | [ipc-electron.md](./ipc-electron.md) | `window.api` window controls and the title bar | Must read |
@@ -32,7 +33,8 @@ Executable conventions for the frozen usage-ledger renderer. Product behavior st
 | --- | --- |
 | Ant Design owns controls. Tailwind owns layout. | [ui-libraries.md](./ui-libraries.md) |
 | Feature code stays in `features/usage-ledger/` until a second feature needs it | [directory-structure.md](./directory-structure.md) |
-| A missing amount is `null` and renders `—`. It is not `0`. | [components.md](./components.md) |
+| A missing amount is `null` and renders `—`. It is not `0`. Unsupported duration renders `不适用`. | [components.md](./components.md), [ledger-presentation.md](./ledger-presentation.md) |
+| The live ledger is `presentReport`. Excluded paths stay visible and marked. | [ledger-presentation.md](./ledger-presentation.md) |
 | The ledger view is built in `build-ledger.ts`, not in JSX. | [state-management.md](./state-management.md) |
 | Renderer code does not import `electron`, `fs`, or SQLite | [ipc-electron.md](./ipc-electron.md) |
 | Feedback goes through `App.useApp()`, never `alert`, `confirm`, or `prompt` | [electron-browser-api-restrictions.md](./electron-browser-api-restrictions.md) |
@@ -40,7 +42,7 @@ Executable conventions for the frozen usage-ledger renderer. Product behavior st
 
 ## What this screen is
 
-`UsageLedgerScreen` reads one report query through `useLedgerReport`. It does not collect logs, open SQLite, or write an Excel file. Export, startup, and assignment confirmation stay on the page, and they do not yet change the ledger. `sample-data.ts` and `useLedgerPrototype` remain for the frozen builder tests. They do not feed this screen.
+`UsageLedgerScreen` reads one report query through `useLedgerReport` and renders it with `presentReport`. It does not collect logs, open SQLite, or build the workbook. `sample-data.ts` and `build-ledger.ts` remain for the prototype builder tests. They do not feed this screen. Live totals, session rows, excluded paths, and duration cells are specified in [ledger-presentation.md](./ledger-presentation.md).
 
 ## Renderer shape
 

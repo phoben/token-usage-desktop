@@ -2,6 +2,8 @@ export type UsageTotals = {
   input: number | null
   output: number | null
   cache: number | null
+  durationMs: number | null
+  durationUnsupported?: boolean
   total: number | null
 }
 
@@ -34,15 +36,17 @@ export type AssignmentRecord = {
   input: number | null
   output: number | null
   cache: number | null
+  durationMs: number | null
+  durationUnsupported?: boolean
   total: number | null
   assignedTo: string | null
 }
 
 export type DateKey = 'today' | 'yesterday' | 'week' | 'month' | 'calendar-month' | 'custom'
 
-export type LedgerKind = 'project' | 'workspace' | 'tool' | 'session' | 'model' | 'note'
+export type LedgerKind = 'group' | 'project' | 'workspace' | 'tool' | 'session' | 'model' | 'note'
 
-export type ToolIconName = 'codex' | 'claude'
+export type ToolIconName = 'codex' | 'claude' | 'grok' | 'cursor'
 
 export type LedgerRecord = {
   key: string

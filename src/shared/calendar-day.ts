@@ -21,3 +21,49 @@ export function calendarDay(occurredAt: string, timeZone: string): string {
   }
   return formatter.format(date)
 }
+
+const dayPattern = /^\d{4}-\d{2}-\d{2}$/
+
+export function assertCalendarDay(day: string): void {
+  parseCalendarDay(day)
+}
+
+export function shiftCalendarDay(day: string, delta: number): string {
+  const { year, month, date } = parseCalendarDay(day)
+  const shifted = new Date(Date.UTC(year, month - 1, date))
+  shifted.setUTCDate(shifted.getUTCDate() + delta)
+  return shifted.toISOString().slice(0, 10)
+}
+
+export function enumerateCalendarDays(startDay: string, endDay: string): readonly string[] {
+  assertCalendarDay(startDay)
+  assertCalendarDay(endDay)
+  if (startDay > endDay) {
+    throw new Error('统计日期范围无效')
+  }
+  const days: string[] = []
+  let current = startDay
+  while (current <= endDay) {
+    days.push(current)
+    current = shiftCalendarDay(current, 1)
+  }
+  return days
+}
+
+export function calendarDaySpan(startDay: string, endDay: string): number {
+  return enumerateCalendarDays(startDay, endDay).length
+}
+
+function parseCalendarDay(day: string): { readonly year: number; readonly month: number; readonly date: number } {
+  if (!dayPattern.test(day)) {
+    throw new Error('统计日期无效')
+  }
+  const [yearText, monthText, dateText] = day.split('-')
+  const year = Number(yearText)
+  const month = Number(monthText)
+  const date = Number(dateText)
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(date)) {
+    throw new Error('统计日期无效')
+  }
+  return { year, month, date }
+}

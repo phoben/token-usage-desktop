@@ -27,6 +27,7 @@ export default defineConfig({
       input: {
         index: path.resolve('src/main/index.ts'),
         'parse-worker': path.resolve('src/main/services/ingestion/parse-worker.ts'),
+        'ledger-worker': path.resolve('src/main/services/ledger/ledger-worker.ts'),
       },
       output: {
         format: 'es',

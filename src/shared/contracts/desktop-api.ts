@@ -1,5 +1,8 @@
+import type { BackfillProgress } from './backfill-progress'
 import type { ScanActivity } from './scan-activity'
+import type { ToolSourceStatus } from './source-status'
 import type { ScanMode } from './scan-interval'
+import type { ProjectGroupLayoutPatch } from './project-groups'
 import type { ReportQuery, UnassignedItem, UnassignedListRequest, UsageReport } from './usage-report'
 
 export type AssignmentRequest = {
@@ -22,6 +25,7 @@ export type DesktopApi = {
     toggleMaximize: () => Promise<void>
     close: () => Promise<void>
     isShown: () => Promise<boolean>
+    setBackground: (theme: 'light' | 'dark') => Promise<void>
   }
   report: {
     query: (request: ReportQuery) => Promise<UsageReport>
@@ -33,6 +37,13 @@ export type DesktopApi = {
   scan: {
     onActivity: (listener: (activity: ScanActivity) => void) => () => void
     onUpdated: (listener: () => void) => () => void
+    onBackfill: (listener: (progress: BackfillProgress) => void) => () => void
+    readSources: () => Promise<readonly ToolSourceStatus[]>
+  }
+  groups: {
+    create: (name: string) => Promise<string>
+    delete: (groupId: string) => Promise<void>
+    applyLayout: (patch: ProjectGroupLayoutPatch) => Promise<void>
   }
   settings: {
     readStartup: () => Promise<boolean>

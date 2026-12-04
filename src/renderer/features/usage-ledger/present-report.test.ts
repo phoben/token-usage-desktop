@@ -1,25 +1,29 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ReportSessionNode, ReportUsage, UsageReport } from '@shared/contracts/usage-report'
+import { ALL_SCOPE, groupFilterId } from './scope-filter'
 import { presentReport } from './present-report'
 
 test('the page total keeps unassigned usage out of the project table', () => {
-  const ledger = presentReport(sampleReport(), null)
+  const ledger = presentReport(sampleReport(), ALL_SCOPE)
   assert.equal(ledger.totalLabel, '当前范围总计（含待归属）')
   assert.equal(ledger.totals?.total, 219)
   assert.equal(ledger.records.some((record) => record.name === '待归属'), false)
-  assert.equal(ledger.records[0]?.name, '奥芸')
-  assert.equal(ledger.records[0]?.totals?.total, 110)
+  const project = ledger.records[0]?.children?.[0]
+  assert.equal(project?.name, '奥芸')
+  assert.equal(project?.totals?.total, 110)
 })
 
-test('all projects nest repository, workspace, tool, and model', () => {
-  const ledger = presentReport(sampleReport(), null)
-  const project = ledger.records[0]
+test('all projects nest group, repository, workspace, tool, and model', () => {
+  const ledger = presentReport(sampleReport(), ALL_SCOPE)
+  const group = ledger.records[0]
+  const project = group?.children?.[0]
   const workspace = project?.children?.[0]
   const tool = workspace?.children?.[0]
   const session = tool?.children?.[0]
   const model = session?.children?.[0]
-  assert.equal(ledger.firstColumnTitle, '仓库 / 工作区 / 工具 / 会话 / 模型')
+  assert.equal(ledger.firstColumnTitle, '分组 / 仓库 / 工作区 / 工具 / 会话 / 模型')
+  assert.equal(group?.kind, 'group')
   assert.equal(project?.kind, 'project')
   assert.equal(project?.detail, null)
   assert.equal(workspace?.kind, 'workspace')
@@ -30,6 +34,13 @@ test('all projects nest repository, workspace, tool, and model', () => {
   assert.equal(session?.name, '2026-12-03 09:00:00')
   assert.equal(model?.kind, 'model')
   assert.equal(model?.name, 'gpt-5')
+})
+
+test('a group view only shows projects that belong to the group', () => {
+  const ledger = presentReport(sampleReport(), groupFilterId('default'))
+  assert.equal(ledger.records.length, 1)
+  assert.equal(ledger.records[0]?.name, '奥芸')
+  assert.equal(ledger.totals?.total, 110)
 })
 
 test('a repository page nests workspace, tool, and model', () => {
@@ -65,7 +76,7 @@ test('the total names directories removed by exclusion', () => {
         { label: 'D:/work/bots/super-3', excludedBy: 'D:/work/bots' },
       ],
     },
-    null,
+    ALL_SCOPE,
   )
   assert.equal(ledger.totalLabel, '当前范围总计（含待归属，不含已排除工作区）')
   assert.equal(ledger.exclusionNote, '合计不含 D:/work/bots 下的 2 个工作区。')
@@ -125,11 +136,36 @@ function sampleReport(): UsageReport {
     totals: usage(219),
     unassignedUsage: unassigned,
     unassignedEventCount: 1,
+    unassignedWorkspaceCount: 1,
     tools: [],
     models: [],
     projectReferences: [],
+    groupReferences: [
+      {
+        groupId: 'default',
+        name: '默认分组',
+        today: { state: 'known', value: 110 },
+        builtIn: true,
+      },
+    ],
+    sidebarLayout: [
+      {
+        groupId: 'default',
+        name: '默认分组',
+        today: { state: 'known', value: 110 },
+        builtIn: true,
+        projects: [{ projectId: 'aoy', name: '奥芸', today: { state: 'known', value: 110 } }],
+      },
+    ],
     omittedWorkspaces: [],
     allToday: { state: 'known', value: 219 },
+    dailyTrend: {
+      startDay: '2026-11-20',
+      endDay: '2026-12-03',
+      rangeStartDay: '2026-12-03',
+      rangeEndDay: '2026-12-03',
+      points: [],
+    },
     timeZone: 'Asia/Shanghai',
   }
 }
@@ -151,5 +187,6 @@ function usage(total: number): ReportUsage {
     output: { state: 'known', value: 10 },
     cache: { state: 'known', value: 1 },
     total: { state: 'known', value: total },
+    duration: { state: 'known', value: 0 },
   }
 }

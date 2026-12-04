@@ -1,23 +1,32 @@
 import { App } from 'antd'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
 import type { AssignmentRequest, ExportResult, SuppressUnassignedRequest } from '@shared/contracts/desktop-api'
 import { calendarDay } from '@shared/calendar-day'
+import { isBackfillProgress, type BackfillProgress } from '@shared/contracts/backfill-progress'
 import type { ScanActivity } from '@shared/contracts/scan-activity'
-import { isScanMode, scanIntervalMs, type ScanMode } from '@shared/contracts/scan-interval'
+import { isToolSourceStatusList, type ToolSourceStatus } from '@shared/contracts/source-status'
+import { isScanMode, type ScanMode } from '@shared/contracts/scan-interval'
+import type { ProjectGroupLayoutPatch, ReportGroupReference, SidebarGroupEntry } from '@shared/contracts/project-groups'
 import type {
   ReportMetric,
+  ReportProjectReference,
   ReportQuery,
   ReportUsage,
   UnassignedItem,
   UnassignedListRequest,
   UsageReport,
 } from '@shared/contracts/usage-report'
+import { eventIdsForWorkspaceSelection } from './assignment-workspace'
+import { backfillDismissStorageKey, backfillHasPending, presentBackfillBanner, type BackfillBannerModel } from './backfill-banner'
 import { describeLiveRange, type DateSelection } from './date-range'
 import { retainReportContext } from './report-context'
 import { describeReportHeader, type WorkspacePathItem } from './report-header'
+import { presentOverview, type OverviewView } from './present-overview'
 import { presentReport } from './present-report'
+import { shareLedgerView } from './share-ledger-view'
 import { shouldRefreshLedger } from './refresh-visibility'
+import { ALL_SCOPE, groupFilterId, scopeToQuery } from './scope-filter'
 import type { AssignmentRecord, LedgerView, ToolIconName } from './types'
 
 const unknownUsage: ReportUsage = {
@@ -25,10 +34,20 @@ const unknownUsage: ReportUsage = {
   output: { state: 'unknown' },
   cache: { state: 'unknown' },
   total: { state: 'unknown' },
+  duration: { state: 'unknown' },
+}
+
+export type SettingsGroup = {
+  readonly groupId: string
+  readonly name: string
+  readonly builtIn: boolean
 }
 
 export type LedgerReport = {
-  sidebarProjects: readonly { id: string; name: string; today: number | null }[]
+  sidebarLayout: readonly SidebarGroupEntry[]
+  projectReferences: readonly ReportProjectReference[]
+  settingsGroups: readonly SettingsGroup[]
+  allToday: number | null
   projectFilter: string
   toolFilter: string
   modelFilter: string
@@ -43,6 +62,8 @@ export type LedgerReport = {
   pageSubtitle: string
   pageWorkspacePaths: readonly WorkspacePathItem[]
   ledger: LedgerView
+  overview: OverviewView
+  isOverview: boolean
   expandedKeys: readonly string[]
   pending: readonly AssignmentRecord[]
   pendingCount: number
@@ -50,6 +71,7 @@ export type LedgerReport = {
   assignmentProjects: readonly { value: string; label: string }[]
   assignmentOpen: boolean
   settingsOpen: boolean
+  sourceStatuses: readonly ToolSourceStatus[]
   startupEnabled: boolean
   scanMode: ScanMode
   timeZone: string
@@ -60,6 +82,8 @@ export type LedgerReport = {
   assignmentShowHidden: boolean
   statusDetail: string
   scanActivity: ScanActivity
+  backfillBanner: BackfillBannerModel | null
+  dismissBackfill: () => void
   setProjectFilter: (projectId: string) => void
   setToolFilter: (tool: string) => void
   setModelFilter: (model: string) => void
@@ -79,7 +103,11 @@ export type LedgerReport = {
   chooseScanMode: (mode: ScanMode) => void
   addExcludedDirectories: () => void
   removeExcludedDirectory: (directory: string) => void
+  excludeProjectWorkspaces: (paths: readonly string[], projectId?: string) => void
   exportCurrent: () => void
+  createGroup: (name: string) => void
+  deleteGroup: (groupId: string) => void
+  applySidebarLayout: (patch: ProjectGroupLayoutPatch) => void
 }
 
 export function useLedgerReport(): LedgerReport {
@@ -103,6 +131,8 @@ export function useLedgerReport(): LedgerReport {
   const [expandedKeys, setExpandedKeys] = useState<string[]>([])
   const [assignmentOpen, setAssignmentOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [sourceStatuses, setSourceStatuses] = useState<readonly ToolSourceStatus[]>([])
+  const settingsOpenRef = useRef(false)
   const [startupEnabled, setStartupEnabled] = useState(false)
   const [scanMode, setScanMode] = useState<ScanMode>('standard')
   const [excludedDirectories, setExcludedDirectories] = useState<readonly string[]>([])
@@ -113,7 +143,21 @@ export function useLedgerReport(): LedgerReport {
   const [refreshTick, setRefreshTick] = useState(0)
   const [refreshPaused, setRefreshPaused] = useState(false)
   const [scanActivity, setScanActivity] = useState<ScanActivity>('idle')
+  const [backfill, setBackfill] = useState<BackfillProgress | null>(null)
+  const [dismissedWaveId, setDismissedWaveId] = useState<string | null>(() => readDismissedWave())
   const [assignmentItems, setAssignmentItems] = useState<readonly AssignmentRecord[]>([])
+  const hasReport = useRef(false)
+  const ledgerView = useRef<LedgerView | null>(null)
+  const liveActions = useRef<{ toggleExpanded: (key: string) => void; exportCurrent: () => void }>({
+    toggleExpanded: () => undefined,
+    exportCurrent: () => undefined,
+  })
+  const toggleExpandedStable = useCallback((key: string) => {
+    liveActions.current.toggleExpanded(key)
+  }, [])
+  const exportCurrentStable = useCallback(() => {
+    liveActions.current.exportCurrent()
+  }, [])
 
   useEffect(() => {
     const settings = readSettings()
@@ -168,18 +212,13 @@ export function useLedgerReport(): LedgerReport {
   }, [])
 
   useEffect(() => {
-    if (refreshPaused) {
-      return
-    }
     const timer = window.setInterval(() => {
       setNow(new Date())
-      setRefreshTick((value) => value + 1)
-    }, scanIntervalMs(scanMode))
-    setRefreshTick((value) => value + 1)
+    }, 60_000)
     return () => {
       window.clearInterval(timer)
     }
-  }, [refreshPaused, scanMode])
+  }, [])
 
   const view = retainReportContext(
     {
@@ -194,9 +233,10 @@ export function useLedgerReport(): LedgerReport {
     { now, timeZone },
   )
 
-  const request = useMemo<ReportQuery>(
+  const reportRequest = useMemo<ReportQuery>(
     () => ({
       projectId: null,
+      groupId: null,
       toolId: view.toolFilter === 'all' ? null : view.toolFilter,
       model: view.modelFilter === 'all' ? null : view.modelFilter,
       startDay: view.startDay,
@@ -205,6 +245,14 @@ export function useLedgerReport(): LedgerReport {
       timeZone,
     }),
     [timeZone, view.endDay, view.modelFilter, view.startDay, view.today, view.toolFilter],
+  )
+
+  const scopedRequest = useMemo<ReportQuery>(
+    () => ({
+      ...reportRequest,
+      ...scopeToQuery(projectFilter),
+    }),
+    [projectFilter, reportRequest],
   )
 
   useEffect(() => {
@@ -222,19 +270,24 @@ export function useLedgerReport(): LedgerReport {
       return
     }
     let cancelled = false
-    setStatusDetail('正在读取本地账本')
-    void query(request).then(
+    if (!hasReport.current) {
+      setStatusDetail('正在读取本地账本')
+    }
+    void query(reportRequest).then(
       (next) => {
         if (!cancelled) {
+          hasReport.current = true
           setReport(next)
           setTimeZone(next.timeZone)
-          setDateSelection((current) => shiftSelection(current, next.timeZone, now))
+          setDateSelection((current) => shiftSelection(current, next.timeZone, new Date()))
           setStatusDetail('已连接本地账本')
         }
       },
       () => {
         if (!cancelled) {
-          setReport(emptyReport())
+          if (!hasReport.current) {
+            setReport(emptyReport())
+          }
           setStatusDetail('账本查询没有完成')
         }
       },
@@ -242,7 +295,29 @@ export function useLedgerReport(): LedgerReport {
     return () => {
       cancelled = true
     }
-  }, [now, refreshPaused, refreshTick, request])
+  }, [refreshPaused, refreshTick, reportRequest])
+
+  const reloadSourceStatuses = useCallback(() => {
+    const scan = readScanEvents()
+    if (scan?.readSources === undefined) {
+      setSourceStatuses([])
+      return Promise.resolve()
+    }
+    return scan.readSources().then(
+      (rows) => {
+        if (isToolSourceStatusList(rows)) {
+          setSourceStatuses(rows)
+        }
+      },
+      () => {
+        setSourceStatuses([])
+      },
+    )
+  }, [])
+
+  useEffect(() => {
+    settingsOpenRef.current = settingsOpen
+  }, [settingsOpen])
 
   useEffect(() => {
     const scan = readScanEvents()
@@ -252,21 +327,37 @@ export function useLedgerReport(): LedgerReport {
     const stopActivity = scan.onActivity((activity) => {
       setScanActivity(activity)
     })
+    const stopBackfill =
+      scan.onBackfill?.((progress) => {
+        if (!isBackfillProgress(progress)) {
+          return
+        }
+        setBackfill(progress)
+        if (!backfillHasPending(progress)) {
+          writeDismissedWave(null)
+          setDismissedWaveId(null)
+        }
+      }) ?? (() => undefined)
     const stopUpdated = scan.onUpdated(() => {
       if (!refreshPaused) {
         setRefreshTick((value) => value + 1)
       }
+      if (settingsOpenRef.current) {
+        void reloadSourceStatuses()
+      }
     })
     return () => {
       stopActivity()
+      stopBackfill()
       stopUpdated()
     }
-  }, [refreshPaused])
+  }, [refreshPaused, reloadSourceStatuses])
 
-  const ledger = useMemo(
-    () => presentReport(report, projectFilter === 'all' ? null : projectFilter),
-    [projectFilter, report],
-  )
+  const presented = useMemo(() => presentReport(report, projectFilter), [projectFilter, report])
+  const overview = useMemo(() => presentOverview(report), [report])
+  const isOverview = projectFilter === ALL_SCOPE
+  const ledger = shareLedgerView(ledgerView.current, presented)
+  ledgerView.current = ledger
   const pending = assignmentItems
   const toolOptions = withSelected(
     [{ value: 'all', label: '全部工具' }, ...report.tools.map((tool) => ({ value: tool.toolId, label: tool.displayName }))],
@@ -280,6 +371,7 @@ export function useLedgerReport(): LedgerReport {
   const toolIcon: ToolIconName | null =
     selectedTool?.iconKey === 'codex' || selectedTool?.iconKey === 'claude' ? selectedTool.iconKey : null
   const pageHeader = useMemo(() => describeReportHeader(projectFilter, report), [projectFilter, report])
+  const backfillBanner = useMemo(() => presentBackfillBanner(backfill, dismissedWaveId), [backfill, dismissedWaveId])
 
   function setDateRange(start: Dayjs, end: Dayjs): void {
     const described = describeLiveRange(start, end, today)
@@ -298,7 +390,7 @@ export function useLedgerReport(): LedgerReport {
     if (load === null) {
       return assignmentItems
     }
-    const items = await load({ query: request, includeHidden })
+    const items = await load({ query: scopedRequest, includeHidden })
     const mapped = items.map(toAssignment)
     setAssignmentItems(mapped)
     return mapped
@@ -309,14 +401,14 @@ export function useLedgerReport(): LedgerReport {
     if (query === null) {
       return null
     }
-    const next = await query(request)
+    const next = await query(reportRequest)
     setReport(next)
     setStatusDetail('已是最新')
     return next
   }
 
   function openAssignment(): void {
-    if (report.unassignedEventCount === 0) {
+    if (report.unassignedWorkspaceCount === 0) {
       return
     }
     const load = readUnassigned()
@@ -325,7 +417,7 @@ export function useLedgerReport(): LedgerReport {
       return
     }
     setAssignmentShowHidden(false)
-    void load({ query: request, includeHidden: false }).then(
+    void load({ query: scopedRequest, includeHidden: false }).then(
       (items) => {
         setAssignmentItems(items.map(toAssignment))
         setSelectedAssignmentIds(new Set())
@@ -340,9 +432,9 @@ export function useLedgerReport(): LedgerReport {
   }
 
   function confirmAssignment(): void {
-    const chosen = pending.filter((record) => selectedAssignmentIds.has(record.id))
-    if (chosen.length === 0) {
-      message.warning('请先选择待归属记录')
+    const eventIds = eventIdsForWorkspaceSelection(pending, selectedAssignmentIds)
+    if (eventIds.length === 0) {
+      message.warning('请先选择待归属工作区')
       return
     }
     if (assignmentTarget === null) {
@@ -355,7 +447,7 @@ export function useLedgerReport(): LedgerReport {
       return
     }
     const assignment: AssignmentRequest = {
-      eventIds: chosen.map((record) => record.id),
+      eventIds: [...eventIds],
       projectId: assignmentTarget,
       remember: rememberWorkspace,
     }
@@ -363,7 +455,7 @@ export function useLedgerReport(): LedgerReport {
       async () => {
         const next = await reloadReport()
         await reloadAssignmentItems(assignmentShowHidden)
-        if (next !== null && next.unassignedEventCount === 0 && !assignmentShowHidden) {
+        if (next !== null && next.unassignedWorkspaceCount === 0 && !assignmentShowHidden) {
           setAssignmentOpen(false)
         }
         setSelectedAssignmentIds(new Set())
@@ -408,15 +500,85 @@ export function useLedgerReport(): LedgerReport {
     )
   }
 
+  liveActions.current.toggleExpanded = toggleExpanded
+  liveActions.current.exportCurrent = () => {
+    const exporter = readReportExport()
+    if (exporter === null) {
+      message.info('导出将在 Electron 应用中生效')
+      return
+    }
+    void exporter(scopedRequest).then(
+      (result) => {
+        if (result !== null) {
+          message.success(`已导出 ${result.fileName}`)
+        }
+      },
+      () => {
+        message.error('导出没有写入工作簿')
+      },
+    )
+  }
+
+  function createGroup(name: string): void {
+    const groups = readGroupsApi()
+    if (groups === null) {
+      message.info('分组将在 Electron 应用中生效')
+      return
+    }
+    const trimmed = name.trim()
+    if (trimmed.length === 0) {
+      message.warning('请输入分组名称')
+      return
+    }
+    void groups.create(trimmed).then(
+      async () => {
+        await reloadReport()
+      },
+      () => {
+        message.error('分组没有创建')
+      },
+    )
+  }
+
+  function deleteGroup(groupId: string): void {
+    const groups = readGroupsApi()
+    if (groups === null) {
+      message.info('分组将在 Electron 应用中生效')
+      return
+    }
+    void groups.delete(groupId).then(
+      async () => {
+        if (projectFilter === groupFilterId(groupId)) {
+          setProjectFilter(ALL_SCOPE)
+        }
+        await reloadReport()
+      },
+      () => {
+        message.error('分组没有删除')
+      },
+    )
+  }
+
+  function applySidebarLayout(patch: ProjectGroupLayoutPatch): void {
+    const groups = readGroupsApi()
+    if (groups === null) {
+      return
+    }
+    void groups.applyLayout(patch).then(
+      async () => {
+        await reloadReport()
+      },
+      () => {
+        message.error('侧栏布局没有保存')
+      },
+    )
+  }
+
   return {
-    sidebarProjects: [
-      { id: 'all', name: '全部', today: metricNumber(report.allToday) },
-      ...report.projectReferences.map((project) => ({
-        id: project.projectId,
-        name: project.name,
-        today: metricNumber(project.today),
-      })),
-    ],
+    sidebarLayout: report.sidebarLayout,
+    projectReferences: report.projectReferences,
+    settingsGroups: report.groupReferences.map(toSettingsGroup),
+    allToday: metricNumber(report.allToday),
     projectFilter,
     toolFilter,
     modelFilter,
@@ -431,13 +593,16 @@ export function useLedgerReport(): LedgerReport {
     pageSubtitle: pageHeader.subtitle,
     pageWorkspacePaths: pageHeader.workspacePaths,
     ledger,
+    overview,
+    isOverview,
     expandedKeys,
     pending,
-    pendingCount: report.unassignedEventCount,
+    pendingCount: report.unassignedWorkspaceCount,
     pendingTotal: metricNumber(report.unassignedUsage.total),
     assignmentProjects: report.projectReferences.map((project) => ({ value: project.projectId, label: project.name })),
     assignmentOpen,
     settingsOpen,
+    sourceStatuses,
     startupEnabled,
     scanMode,
     timeZone,
@@ -447,11 +612,19 @@ export function useLedgerReport(): LedgerReport {
     assignmentShowHidden,
     statusDetail,
     scanActivity,
+    backfillBanner,
+    dismissBackfill: () => {
+      if (backfill === null) {
+        return
+      }
+      writeDismissedWave(backfill.waveId)
+      setDismissedWaveId(backfill.waveId)
+    },
     setProjectFilter,
     setToolFilter,
     setModelFilter,
     setDateRange,
-    toggleExpanded,
+    toggleExpanded: toggleExpandedStable,
     openAssignment,
     closeAssignment: () => {
       setAssignmentOpen(false)
@@ -476,9 +649,9 @@ export function useLedgerReport(): LedgerReport {
       })
     },
     hideSelectedAssignments: () => {
-      const chosen = pending.filter((record) => selectedAssignmentIds.has(record.id))
-      if (chosen.length === 0) {
-        message.warning('请先选择待归属记录')
+      const eventIds = eventIdsForWorkspaceSelection(pending, selectedAssignmentIds)
+      if (eventIds.length === 0) {
+        message.warning('请先选择待归属工作区')
         return
       }
       const suppress = readSuppressUnassigned()
@@ -486,13 +659,13 @@ export function useLedgerReport(): LedgerReport {
         message.info('屏蔽将在 Electron 应用中写入')
         return
       }
-      const payload: SuppressUnassignedRequest = { eventIds: chosen.map((record) => record.id) }
+      const payload: SuppressUnassignedRequest = { eventIds: [...eventIds] }
       void suppress(payload).then(
         async () => {
           const next = await reloadReport()
           const items = await reloadAssignmentItems(assignmentShowHidden)
           setSelectedAssignmentIds(new Set())
-          if (next !== null && next.unassignedEventCount === 0 && items.filter((record) => !record.hidden).length === 0) {
+          if (next !== null && next.unassignedWorkspaceCount === 0 && items.filter((record) => !record.hidden).length === 0) {
             setAssignmentOpen(false)
           }
         },
@@ -504,6 +677,7 @@ export function useLedgerReport(): LedgerReport {
     confirmAssignment,
     openSettings: () => {
       setSettingsOpen(true)
+      void reloadSourceStatuses()
       const settings = readSettings()
       if (settings?.readExcludedDirectories !== undefined) {
         void settings.readExcludedDirectories().then(
@@ -514,6 +688,19 @@ export function useLedgerReport(): LedgerReport {
           },
           () => {
             message.error('排除目录没有读出')
+          },
+        )
+      }
+      const scan = readScan()
+      if (scan?.readSources !== undefined) {
+        void scan.readSources().then(
+          (sources) => {
+            if (isToolSourceStatusList(sources)) {
+              setSourceStatuses(sources)
+            }
+          },
+          () => {
+            message.error('数据来源状态没有读出')
           },
         )
       }
@@ -564,27 +751,36 @@ export function useLedgerReport(): LedgerReport {
         },
       )
     },
-    exportCurrent: () => {
-      const exporter = readReportExport()
-      if (exporter === null) {
-        message.info('导出将在 Electron 应用中生效')
+    excludeProjectWorkspaces: (paths, projectId) => {
+      if (paths.length === 0) {
+        message.info('没有可排除的工作区路径')
         return
       }
-      const exportRequest: ReportQuery = {
-        ...request,
-        projectId: projectFilter === 'all' ? null : projectFilter,
+      const settings = readSettings()
+      if (settings?.setExcludedDirectories === undefined) {
+        message.info('排除工作区将在 Electron 应用中生效')
+        return
       }
-      void exporter(exportRequest).then(
-        (result) => {
-          if (result !== null) {
-            message.success(`已导出 ${result.fileName}`)
+      void settings.setExcludedDirectories([...excludedDirectories, ...paths]).then(
+        (saved) => {
+          if (Array.isArray(saved)) {
+            setExcludedDirectories(saved.filter((item): item is string => typeof item === 'string'))
+            if (projectId !== undefined && projectFilter === projectId) {
+              setProjectFilter(ALL_SCOPE)
+            }
+            setRefreshTick((value) => value + 1)
+            message.success(`已排除 ${String(paths.length)} 个工作区`)
           }
         },
         () => {
-          message.error('导出没有写入工作簿')
+          message.error('排除目录没有保存')
         },
       )
     },
+    exportCurrent: exportCurrentStable,
+    createGroup,
+    deleteGroup,
+    applySidebarLayout,
   }
 }
 
@@ -595,12 +791,63 @@ function emptyReport(): UsageReport {
     totals: unknownUsage,
     unassignedUsage: unknownUsage,
     unassignedEventCount: 0,
+    unassignedWorkspaceCount: 0,
     tools: [],
     models: [],
     projectReferences: [],
+    groupReferences: [],
+    sidebarLayout: [],
     omittedWorkspaces: [],
     allToday: { state: 'unknown' },
+    dailyTrend: emptyDailyTrend(),
     timeZone: 'Asia/Shanghai',
+  }
+}
+
+function emptyDailyTrend(): UsageReport['dailyTrend'] {
+  return {
+    startDay: '',
+    endDay: '',
+    rangeStartDay: '',
+    rangeEndDay: '',
+    points: [],
+  }
+}
+
+function toSettingsGroup(group: ReportGroupReference): SettingsGroup {
+  return {
+    groupId: group.groupId,
+    name: group.name,
+    builtIn: group.builtIn,
+  }
+}
+
+function readGroupsApi(): {
+  create: (name: string) => Promise<string>
+  delete: (groupId: string) => Promise<void>
+  applyLayout: (patch: ProjectGroupLayoutPatch) => Promise<void>
+} | null {
+  if (!('api' in window)) {
+    return null
+  }
+  const candidate: unknown = window.api
+  if (typeof candidate !== 'object' || candidate === null || !('groups' in candidate)) {
+    return null
+  }
+  const groups = (candidate as { groups?: unknown }).groups
+  if (typeof groups !== 'object' || groups === null) {
+    return null
+  }
+  const create = (groups as { create?: unknown }).create
+  const del = (groups as { delete?: unknown }).delete
+  const applyLayout = (groups as { applyLayout?: unknown }).applyLayout
+  if (typeof create !== 'function' || typeof del !== 'function' || typeof applyLayout !== 'function') {
+    return null
+  }
+  return {
+    create: (name: string) => create(name) as Promise<string>,
+    delete: (groupId: string) => del(groupId) as Promise<void>,
+    applyLayout: (patch: ProjectGroupLayoutPatch) => applyLayout(patch) as Promise<void>,
   }
 }
 
@@ -640,6 +887,8 @@ function toAssignment(item: UnassignedItem): AssignmentRecord {
     input: metricNumber(item.usage.input),
     output: metricNumber(item.usage.output),
     cache: metricNumber(item.usage.cache),
+    durationMs: metricNumber(item.usage.duration),
+    durationUnsupported: item.usage.duration.state === 'unsupported',
     total: metricNumber(item.usage.total),
     assignedTo: null,
   }
@@ -680,9 +929,31 @@ function readSuppressUnassigned(): ((request: SuppressUnassignedRequest) => Prom
   return (request: SuppressUnassignedRequest) => suppress(request) as Promise<void>
 }
 
+function readDismissedWave(): string | null {
+  try {
+    return localStorage.getItem(backfillDismissStorageKey)
+  } catch {
+    return null
+  }
+}
+
+function writeDismissedWave(waveId: string | null): void {
+  try {
+    if (waveId === null) {
+      localStorage.removeItem(backfillDismissStorageKey)
+      return
+    }
+    localStorage.setItem(backfillDismissStorageKey, waveId)
+  } catch {
+    // 浏览器禁用本地存储时，收起只在当前这一次渲染里生效。
+  }
+}
+
 function readScanEvents(): {
   onActivity: (listener: (activity: ScanActivity) => void) => () => void
   onUpdated: (listener: () => void) => () => void
+  onBackfill?: (listener: (progress: unknown) => void) => () => void
+  readSources?: () => Promise<unknown>
 } | null {
   if (!('api' in window)) {
     return null
@@ -697,12 +968,18 @@ function readScanEvents(): {
   }
   const onActivity = (scan as { onActivity?: unknown }).onActivity
   const onUpdated = (scan as { onUpdated?: unknown }).onUpdated
+  const onBackfill = (scan as { onBackfill?: unknown }).onBackfill
+  const readSources = (scan as { readSources?: unknown }).readSources
   if (typeof onActivity !== 'function' || typeof onUpdated !== 'function') {
     return null
   }
   return {
     onActivity: (listener) => onActivity(listener) as () => void,
     onUpdated: (listener) => onUpdated(listener) as () => void,
+    ...(typeof onBackfill === 'function'
+      ? { onBackfill: (listener: (progress: unknown) => void) => onBackfill(listener) as () => void }
+      : {}),
+    ...(typeof readSources === 'function' ? { readSources: () => readSources() as Promise<unknown> } : {}),
   }
 }
 
@@ -825,5 +1102,26 @@ function readSettings(): {
     ...(typeof chooseExcludedDirectories === 'function'
       ? { chooseExcludedDirectories: () => chooseExcludedDirectories() as Promise<readonly string[]> }
       : {}),
+  }
+}
+
+function readScan(): { readSources?: () => Promise<unknown> } | null {
+  if (!('api' in window)) {
+    return null
+  }
+  const candidate: unknown = window.api
+  if (typeof candidate !== 'object' || candidate === null || !('scan' in candidate)) {
+    return null
+  }
+  const scan = (candidate as { scan?: unknown }).scan
+  if (typeof scan !== 'object' || scan === null) {
+    return null
+  }
+  const readSources = (scan as { readSources?: unknown }).readSources
+  if (typeof readSources !== 'function') {
+    return null
+  }
+  return {
+    readSources: () => readSources() as Promise<unknown>,
   }
 }

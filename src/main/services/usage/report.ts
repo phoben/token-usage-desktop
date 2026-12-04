@@ -1,4 +1,7 @@
+import { calendarDaySpan, enumerateCalendarDays, shiftCalendarDay } from '../../../shared/calendar-day'
+import { countUnassignedWorkspaces } from '../../../shared/unassigned-workspace'
 import type {
+  ReportDailyTrend,
   ReportModelNode,
   ReportProjectNode,
   ReportSessionNode,
@@ -16,8 +19,11 @@ import type { ToolDescriptor } from '../ingestion/types'
 import type { ProjectCatalogEntry } from './assignment-store'
 import type { BookedUsage } from './account'
 import { aggregate, statDay } from './aggregate'
+import { attachDuration, durationMetricForTools, placeTurnDurations, selectPlacedTurns, type PlacedTurnDuration } from './duration-report'
 import { isInsideDirectory } from '../../directory-exclusion'
 import { eventIdentity, type StoredEvent } from './event'
+import { unsupportedMetric } from './metric'
+import type { StoredTurnDuration } from './turn-duration'
 
 export type ReportEvent = {
   readonly event: StoredEvent
@@ -29,6 +35,7 @@ export type ReportEvent = {
 }
 
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/
+const minTrendDays = 14
 
 export function buildUsageReport(
   sourceEvents: readonly ReportEvent[],
@@ -40,42 +47,117 @@ export function buildUsageReport(
     readonly includeHiddenUnassigned?: boolean
     readonly excludedDirectories?: readonly string[]
     readonly projectCatalog?: ReadonlyMap<string, ProjectCatalogEntry>
+    readonly turnDurations?: readonly StoredTurnDuration[]
+    readonly groupMemberIds?: ReadonlySet<string>
   },
 ): UsageReport {
   assertReportQuery(query)
-  const scoped = select(sourceEvents, query, { project: true, tool: true, model: true })
+  const placedTurns = placeTurnDurations(
+    sourceEvents.filter((item) => !isExcludedWorkspace(item.directory?.label ?? null, options?.excludedDirectories)),
+    options?.turnDurations ?? [],
+  )
+  const durationContext: DurationContext = {
+    turns: placedTurns,
+    tools,
+    query,
+    ...(options?.excludedDirectories === undefined ? {} : { excludedDirectories: options.excludedDirectories }),
+  }
+  const groupMemberIds = options?.groupMemberIds
+  const scoped = select(sourceEvents, query, { project: true, tool: true, model: true }, groupMemberIds)
   const omitted = omittedWorkspaces(scoped, options?.excludedDirectories)
   const events = sourceEvents.filter((item) => !isExcludedWorkspace(item.directory?.label ?? null, options?.excludedDirectories))
-  const pageEvents = select(events, query, { project: true, tool: true, model: true })
+  const pageEvents = select(events, query, { project: true, tool: true, model: true }, groupMemberIds)
   const attributed = pageEvents.filter((item) => item.projectId !== null)
-  const unassignedCandidates = select(events, query, { project: false, tool: true, model: true }).filter(
+  const unassignedCandidates = select(events, query, { project: false, tool: true, model: true }, groupMemberIds).filter(
     (item) => item.projectId === null,
   )
   const suppressed = options?.suppressedUnassignedIds
   const unassignedEvents = unassignedCandidates.filter((item) => !isSuppressedUnassigned(item, suppressed))
   const unassignedListSource =
     options?.includeHiddenUnassigned === true ? unassignedCandidates : unassignedEvents
-  const optionEvents = select(events, query, { project: true, tool: false, model: false })
-  const modelEvents = select(events, query, { project: true, tool: true, model: false })
+  const optionEvents = select(events, query, { project: true, tool: false, model: false }, groupMemberIds)
+  const modelEvents = select(events, query, { project: true, tool: true, model: false }, groupMemberIds)
   const todayEvents = events.filter((item) => dayOf(item, query.timeZone) === query.today)
 
+  const pageFilters = { project: true, tool: true, model: true } as const
   return {
-    projectsInScope: projectNodes(attributed, tools, query.timeZone),
+    projectsInScope: projectNodes(attributed, tools, query.timeZone, durationContext),
     unassigned:
       options?.includeUnassignedItems === false
         ? []
         : unassignedListSource
             .map((item) => unassignedItem(item, tools, query.timeZone, isSuppressedUnassigned(item, suppressed)))
             .sort(byOccurredAtDesc),
-    totals: toUsage(aggregate(pageEvents.map((item) => item.event), openAggregate(query.timeZone))),
-    unassignedUsage: toUsage(aggregate(unassignedEvents.map((item) => item.event), openAggregate(query.timeZone))),
+    totals: usageFrom(
+      pageEvents.map((item) => item.event),
+      query.timeZone,
+      durationContext,
+      pageFilters,
+      () => true,
+    ),
+    unassignedUsage: usageFrom(
+      unassignedEvents.map((item) => item.event),
+      query.timeZone,
+      durationContext,
+      { project: false, tool: true, model: true },
+      (turn) => turn.projectId === null,
+    ),
     unassignedEventCount: unassignedEvents.length,
+    unassignedWorkspaceCount: countUnassignedWorkspaces(unassignedEvents.map(workspaceCountParts)),
     tools: toolOptions(optionEvents, tools),
     models: modelOptions(modelEvents),
-    projectReferences: projectReferences(events, todayEvents, query.timeZone, options?.projectCatalog, options?.excludedDirectories),
+    projectReferences: projectReferences(
+      events,
+      todayEvents,
+      query.timeZone,
+      durationContext,
+      options?.projectCatalog,
+      options?.excludedDirectories,
+    ),
+    groupReferences: [],
+    sidebarLayout: [],
     omittedWorkspaces: omitted,
-    allToday: toUsage(aggregate(todayEvents.map((item) => item.event), openAggregate(query.timeZone))).total,
+    allToday: toTokenUsage(aggregate(todayEvents.map((item) => item.event), openAggregate(query.timeZone))).total,
+    dailyTrend: dailyTrend(events, query, durationContext, groupMemberIds),
     timeZone: query.timeZone,
+  }
+}
+
+function dailyTrend(
+  events: readonly ReportEvent[],
+  query: ReportQuery,
+  duration: DurationContext,
+  groupMemberIds?: ReadonlySet<string>,
+): ReportDailyTrend {
+  const filters = { project: true, tool: true, model: true } as const
+  const window = trendWindow(query)
+  const trendEvents = select(events, { ...query, startDay: window.startDay, endDay: window.endDay }, filters, groupMemberIds)
+  const points = enumerateCalendarDays(window.startDay, window.endDay).map((day) => ({
+    day,
+    total: usageFrom(
+      trendEvents.filter((item) => dayOf(item, query.timeZone) === day).map((item) => item.event),
+      query.timeZone,
+      duration,
+      filters,
+      () => true,
+    ).total,
+  }))
+  return {
+    startDay: window.startDay,
+    endDay: window.endDay,
+    rangeStartDay: query.startDay,
+    rangeEndDay: query.endDay,
+    points,
+  }
+}
+
+function trendWindow(query: ReportQuery): { readonly startDay: string; readonly endDay: string } {
+  if (calendarDaySpan(query.startDay, query.endDay) >= 2) {
+    return { startDay: query.startDay, endDay: query.endDay }
+  }
+  return {
+    startDay: shiftCalendarDay(query.endDay, -(minTrendDays - 1)),
+    endDay: query.endDay,
   }
 }
 
@@ -89,7 +171,11 @@ function assertReportQuery(query: ReportQuery): void {
   if (query.startDay > query.endDay) {
     throw new Error('统计日期范围无效')
   }
+  if (query.groupId !== null && query.projectId !== null) {
+    throw new Error('项目与分组不可同时筛选')
+  }
   assertOptionalId(query.projectId, '项目')
+  assertOptionalId(query.groupId, '分组')
   assertOptionalId(query.toolId, '工具')
   assertOptionalId(query.model, '模型')
 }
@@ -104,11 +190,17 @@ function select(
   events: readonly ReportEvent[],
   query: ReportQuery,
   filters: { readonly project: boolean; readonly tool: boolean; readonly model: boolean },
+  groupMemberIds?: ReadonlySet<string>,
 ): ReportEvent[] {
   return events.filter((item) => {
     const day = dayOf(item, query.timeZone)
     if (day < query.startDay || day > query.endDay) {
       return false
+    }
+    if (filters.project && query.groupId !== null) {
+      if (item.projectId === null || groupMemberIds === undefined || !groupMemberIds.has(item.projectId)) {
+        return false
+      }
     }
     if (filters.project && query.projectId !== null && item.projectId !== query.projectId) {
       return false
@@ -123,7 +215,19 @@ function select(
   })
 }
 
-function projectNodes(events: readonly ReportEvent[], tools: readonly ToolDescriptor[], timeZone: string): ReportProjectNode[] {
+type DurationContext = {
+  readonly turns: readonly PlacedTurnDuration[]
+  readonly tools: readonly ToolDescriptor[]
+  readonly query: ReportQuery
+  readonly excludedDirectories?: readonly string[]
+}
+
+function projectNodes(
+  events: readonly ReportEvent[],
+  tools: readonly ToolDescriptor[],
+  timeZone: string,
+  duration: DurationContext,
+): ReportProjectNode[] {
   const projects = new Map<string, ReportEvent[]>()
   for (const item of events) {
     if (item.projectId === null) {
@@ -139,16 +243,27 @@ function projectNodes(events: readonly ReportEvent[], tools: readonly ToolDescri
       return {
         projectId,
         projectName: named?.projectName ?? projectId,
-        usage: toUsage(aggregate(group.map((item) => item.event), openAggregate(timeZone))),
-        tools: toolNodes(group, tools, timeZone),
-        workspaces: workspaceNodes(group, tools, timeZone),
+        usage: usageFrom(
+          group.map((item) => item.event),
+          timeZone,
+          duration,
+          { project: true, tool: true, model: true },
+          (turn) => turn.projectId === projectId,
+        ),
+        tools: toolNodes(group, tools, timeZone, duration),
+        workspaces: workspaceNodes(group, tools, timeZone, duration),
         directories: directoriesOf(group),
       }
     })
     .sort((left, right) => left.projectName.localeCompare(right.projectName, 'zh-CN'))
 }
 
-function workspaceNodes(events: readonly ReportEvent[], tools: readonly ToolDescriptor[], timeZone: string): ReportWorkspaceNode[] {
+function workspaceNodes(
+  events: readonly ReportEvent[],
+  tools: readonly ToolDescriptor[],
+  timeZone: string,
+  duration: DurationContext,
+): ReportWorkspaceNode[] {
   const groups = new Map<string, ReportEvent[]>()
   for (const item of events) {
     const key = item.directory?.directoryKey ?? ''
@@ -159,11 +274,18 @@ function workspaceNodes(events: readonly ReportEvent[], tools: readonly ToolDesc
   return [...groups.entries()]
     .map(([directoryKey, group]) => {
       const label = group.find((item) => item.directory !== null && item.directory !== undefined)?.directory?.label ?? ''
+      const resolvedKey = directoryKey.length === 0 ? 'unknown' : directoryKey
       return {
-        directoryKey: directoryKey.length === 0 ? 'unknown' : directoryKey,
+        directoryKey: resolvedKey,
         name: directoryKey.length === 0 ? '未标明工作区' : workspaceDisplayName(label),
-        usage: toUsage(aggregate(group.map((item) => item.event), openAggregate(timeZone))),
-        tools: toolNodes(group, tools, timeZone),
+        usage: usageFrom(
+          group.map((item) => item.event),
+          timeZone,
+          duration,
+          { project: true, tool: true, model: true },
+          (turn) => (turn.directoryKey ?? 'unknown') === resolvedKey,
+        ),
+        tools: toolNodes(group, tools, timeZone, duration),
       }
     })
     .sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
@@ -203,7 +325,12 @@ function directoriesOf(events: readonly ReportEvent[]): { directoryKey: string; 
   return directories
 }
 
-function toolNodes(events: readonly ReportEvent[], tools: readonly ToolDescriptor[], timeZone: string): ReportToolNode[] {
+function toolNodes(
+  events: readonly ReportEvent[],
+  tools: readonly ToolDescriptor[],
+  timeZone: string,
+  duration: DurationContext,
+): ReportToolNode[] {
   const grouped = new Map<string, ReportEvent[]>()
   for (const item of events) {
     const group = grouped.get(item.event.toolId) ?? []
@@ -217,14 +344,25 @@ function toolNodes(events: readonly ReportEvent[], tools: readonly ToolDescripto
         toolId,
         toolName: info.name,
         iconKey: info.iconKey,
-        usage: toUsage(aggregate(group.map((item) => item.event), openAggregate(timeZone))),
-        sessions: sessionNodes(group, timeZone),
+        usage: usageFrom(
+          group.map((item) => item.event),
+          timeZone,
+          duration,
+          { project: true, tool: true, model: true },
+          (turn) => turn.toolId === toolId,
+        ),
+        sessions: sessionNodes(group, timeZone, duration, toolId),
       }
     })
     .sort((left, right) => left.toolName.localeCompare(right.toolName, 'zh-CN'))
 }
 
-function sessionNodes(events: readonly ReportEvent[], timeZone: string): ReportSessionNode[] {
+function sessionNodes(
+  events: readonly ReportEvent[],
+  timeZone: string,
+  duration: DurationContext,
+  toolId: string,
+): ReportSessionNode[] {
   const grouped = new Map<string, ReportEvent[]>()
   for (const item of events) {
     const key = item.session?.sessionKey ?? ''
@@ -237,13 +375,20 @@ function sessionNodes(events: readonly ReportEvent[], timeZone: string): ReportS
       const startedAt = group.find((item) => (item.session?.startedAt.length ?? 0) > 0)?.session?.startedAt ?? null
       const title = group.map((item) => item.session?.title ?? '').find((item) => item.length > 0) ?? ''
       const timeLabel = formatSessionLabel(startedAt, timeZone)
+      const resolvedKey = sessionKey.length === 0 ? 'unknown' : sessionKey
       return {
-        sessionKey: sessionKey.length === 0 ? 'unknown' : sessionKey,
+        sessionKey: resolvedKey,
         startedAt,
         timeLabel,
         label: title.length > 0 ? title : timeLabel,
-        usage: toUsage(aggregate(group.map((item) => item.event), openAggregate(timeZone))),
-        models: modelNodes(group, timeZone),
+        usage: usageFrom(
+          group.map((item) => item.event),
+          timeZone,
+          duration,
+          { project: true, tool: true, model: true },
+          (turn) => turn.toolId === toolId && turn.sessionKey === resolvedKey,
+        ),
+        models: modelNodes(group, timeZone, duration, toolId, resolvedKey),
       }
     })
     .sort((left, right) => compareSessions(left, right))
@@ -284,7 +429,13 @@ function formatSessionLabel(startedAt: string | null, timeZone: string): string 
   return `${pick('year')}-${pick('month')}-${pick('day')} ${pick('hour')}:${pick('minute')}:${pick('second')}`
 }
 
-function modelNodes(events: readonly ReportEvent[], timeZone: string): ReportModelNode[] {
+function modelNodes(
+  events: readonly ReportEvent[],
+  timeZone: string,
+  duration: DurationContext,
+  toolId: string,
+  sessionKey: string,
+): ReportModelNode[] {
   const grouped = new Map<string, ReportEvent[]>()
   for (const item of events) {
     const key = item.event.model ?? ''
@@ -293,11 +444,36 @@ function modelNodes(events: readonly ReportEvent[], timeZone: string): ReportMod
     grouped.set(key, group)
   }
   return [...grouped.entries()]
-    .map(([key, group]) => ({
-      model: key.length === 0 ? null : key,
-      usage: toUsage(aggregate(group.map((item) => item.event), openAggregate(timeZone))),
-    }))
+    .map(([key, group]) => {
+      const model = key.length === 0 ? null : key
+      return {
+        model,
+        usage: usageFrom(
+          group.map((item) => item.event),
+          timeZone,
+          duration,
+          { project: true, tool: true, model: true },
+          (turn) =>
+            turn.toolId === toolId &&
+            turn.sessionKey === sessionKey &&
+            (model === null ? turn.model === null : turn.model === model),
+        ),
+      }
+    })
     .sort((left, right) => (left.model ?? '').localeCompare(right.model ?? '', 'zh-CN'))
+}
+
+function workspaceCountParts(item: ReportEvent): {
+  readonly workspacePath: string | null
+  readonly workspaceName: string | null
+  readonly fallbackId: string
+} {
+  const directoryLabel = item.directory?.label ?? null
+  return {
+    workspacePath: absoluteDirectoryPath(directoryLabel),
+    workspaceName: directoryLabel === null ? null : workspaceDisplayName(directoryLabel),
+    fallbackId: eventIdentity(item.event),
+  }
 }
 
 function unassignedItem(item: ReportEvent, tools: readonly ToolDescriptor[], timeZone: string, hidden: boolean): UnassignedItem {
@@ -319,7 +495,7 @@ function unassignedItem(item: ReportEvent, tools: readonly ToolDescriptor[], tim
     occurredAt: item.event.occurredAt,
     statDay: statDay(item.event.occurredAt, timeZone),
     hidden,
-    usage: toUsage(aggregate([item.event], openAggregate(timeZone))),
+    usage: attachDuration(toTokenUsage(aggregate([item.event], openAggregate(timeZone))), unsupportedMetric),
   }
 }
 
@@ -389,6 +565,7 @@ function projectReferences(
   events: readonly ReportEvent[],
   todayEvents: readonly ReportEvent[],
   timeZone: string,
+  duration: DurationContext,
   catalog?: ReadonlyMap<string, ProjectCatalogEntry>,
   directories?: readonly string[],
 ): ReportProjectReference[] {
@@ -410,7 +587,13 @@ function projectReferences(
       return {
         projectId,
         name,
-        today: toUsage(aggregate(todays.map((item) => item.event), openAggregate(timeZone))).total,
+        today: usageFrom(
+          todays.map((item) => item.event),
+          timeZone,
+          duration,
+          { project: true, tool: false, model: false },
+          (turn) => turn.projectId === projectId,
+        ).total,
         remoteUrl: meta?.remoteUrl ?? null,
         ownerName: meta?.ownerName ?? null,
         authorName: meta?.authorName ?? null,
@@ -441,13 +624,26 @@ function openAggregate(timeZone: string): { toolId: null; day: null; timeZone: s
   return { toolId: null, day: null, timeZone }
 }
 
-function toUsage(booked: BookedUsage): ReportUsage {
+function toTokenUsage(booked: BookedUsage): Omit<ReportUsage, 'duration'> {
   return {
     input: booked.input,
     output: booked.output,
     cache: booked.cache,
     total: booked.total,
   }
+}
+
+function usageFrom(
+  eventSlice: readonly StoredEvent[],
+  timeZone: string,
+  context: DurationContext,
+  filters: { readonly project: boolean; readonly tool: boolean; readonly model: boolean },
+  match: (turn: PlacedTurnDuration) => boolean,
+): ReportUsage {
+  const tokenUsage = toTokenUsage(aggregate(eventSlice, openAggregate(timeZone)))
+  const turnSlice = selectPlacedTurns(context.turns, context.query, filters, context.excludedDirectories).filter(match)
+  const toolIds = [...new Set(eventSlice.map((event) => event.toolId))]
+  return attachDuration(tokenUsage, durationMetricForTools(turnSlice, context.tools, toolIds))
 }
 
 function byOccurredAtDesc(left: UnassignedItem, right: UnassignedItem): number {

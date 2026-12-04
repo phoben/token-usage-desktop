@@ -25,6 +25,7 @@ These guides help you **ask the right questions before coding**.
 | ----------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
 | [Cross-Layer Thinking](./cross-layer-thinking-guide.md)           | Think through data flow across layers                        | Before implementing features that span 3+ layers     |
 | [Pre-Implementation Checklist](./pre-implementation-checklist.md) | Verify readiness before coding                               | Before starting any feature implementation           |
+| [交付证据与校验约定](./workflow-delivery-evidence.md) | 任务完成时的验收证据；前端变化必须附实际运行截图 | 验收、提交、归档或 PR 之前 |
 | [Bug Root Cause Analysis](./bug-root-cause-thinking-guide.md)     | Analyze bugs to understand preventability                    | After fixing any non-trivial bug                     |
 | [Code Reuse Thinking](./code-reuse-thinking-guide.md)             | Identify patterns and reduce duplication                     | When you notice repeated code patterns               |
 | [DB Schema Change](./db-schema-change-guide.md)                   | Ensure schema changes are fully deployed                     | When modifying database schema                       |

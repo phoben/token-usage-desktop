@@ -11,6 +11,8 @@ export type WorkbookSnapshot = {
     readonly startDay: string
     readonly endDay: string
     readonly projectId: string | null
+    readonly groupId: string | null
+    readonly scopeLabel: string
     readonly toolId: string | null
     readonly model: string | null
     readonly timeZone: string
@@ -33,6 +35,8 @@ export function buildWorkbookSnapshot(report: UsageReport, query: ReportQuery, e
       startDay: query.startDay,
       endDay: query.endDay,
       projectId: query.projectId,
+      groupId: query.groupId,
+      scopeLabel: scopeSummaryLabel(query, report),
       toolId: query.toolId,
       model: query.model,
       timeZone: report.timeZone,
@@ -54,12 +58,25 @@ export function snapshotBytes(snapshot: WorkbookSnapshot): Buffer {
   return Buffer.from(stableJson(snapshot), 'utf8')
 }
 
+export function scopeSummaryLabel(query: ReportQuery, report: UsageReport): string {
+  if (query.projectId !== null) {
+    const project = report.projectReferences.find((item) => item.projectId === query.projectId)
+    return project?.name ?? query.projectId
+  }
+  if (query.groupId !== null) {
+    const group = report.groupReferences.find((item) => item.groupId === query.groupId)
+    return group?.name ?? query.groupId
+  }
+  return '全部'
+}
+
 function addUsage(left: ReportUsage, right: ReportUsage): ReportUsage {
   return {
     input: addMetric(left.input, right.input),
     output: addMetric(left.output, right.output),
     cache: addMetric(left.cache, right.cache),
     total: addMetric(left.total, right.total),
+    duration: addMetric(left.duration, right.duration),
   }
 }
 

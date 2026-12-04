@@ -55,9 +55,11 @@ test('a running ingestion sees new files and appends once', async () => {
     assert.equal(store.events().length, settled)
     const today = statDay(new Date().toISOString(), 'Asia/Shanghai')
     const report = buildUsageReport(
-      store.events().map((event) => ({ event, projectId: null, projectName: null })),
+      store.events().map((event) => ({ event, projectId: null,
+      groupId: null, projectName: null })),
       {
         projectId: null,
+      groupId: null,
         toolId: 'codex',
         model: null,
         startDay: today,

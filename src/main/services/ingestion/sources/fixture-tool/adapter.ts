@@ -41,6 +41,7 @@ export const fixtureToolAdapter: SourceAdapter = {
     displayName: 'Fixture Tool',
     iconKey: 'fixture-tool',
     platforms: ['win32'],
+    durationCapability: 'unsupported',
   },
   discover() {
     return [

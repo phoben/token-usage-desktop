@@ -56,6 +56,7 @@ test('the sanitized Claude sample reconciles once and the workbook reads the sam
 
   const query = {
     projectId: null,
+      groupId: null,
     toolId: 'claude-code',
     model: null,
     startDay: '2026-01-01',
@@ -64,7 +65,8 @@ test('the sanitized Claude sample reconciles once and the workbook reads the sam
     timeZone: 'Asia/Shanghai',
   }
   const report = buildUsageReport(
-    store.events().map((item) => ({ event: item, projectId: null, projectName: null })),
+    store.events().map((item) => ({ event: item, projectId: null,
+      groupId: null, projectName: null })),
     query,
     [adapter.descriptor],
   )
@@ -79,5 +81,5 @@ test('the sanitized Claude sample reconciles once and the workbook reads the sam
   assert.equal(sheetValue(sheets, '汇总', '总量'), 17087)
   assert.equal(sheetValue(sheets, '汇总', '待归属条数'), 1)
   const detail = sheets.find((item) => item.name === '明细')
-  assert.deepEqual(detail?.rows[1], ['待归属', 'Claude Code', 17084, 3, 0, 17087])
+  assert.deepEqual(detail?.rows[1], ['待归属', 'Claude Code', 17084, 3, 0, '不适用', 17087])
 })

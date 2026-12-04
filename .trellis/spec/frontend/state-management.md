@@ -9,13 +9,12 @@ There is no router, tab model, or auth context. The renderer shows `UsageLedgerS
 | Field | Contract |
 | --- | --- |
 | `mode` | `'light' \| 'dark' \| 'system'` |
-| Order | light, then dark, then system |
 | Storage key | `ledger-theme` |
-| Default when missing or unreadable | `dark` |
+| Default when missing or unreadable | `system` |
 | `resolved` | `system` follows `(prefers-color-scheme: dark)`; the other modes return themselves |
 | DOM | `document.documentElement.dataset.contentTheme` is `resolved` |
 
-`useThemeMode()` throws if it is called outside the provider. The title-bar button cycles with `theme.cycle`.
+`useThemeMode()` throws if it is called outside the provider. The title-bar theme button opens a dropdown with `浅色`, `深色`, and `自动`. `自动` stores `system`. The menu uses `theme.setMode`.
 
 ## Report ledger
 

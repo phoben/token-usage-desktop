@@ -15,6 +15,7 @@ function knownValue(metric: Metric): number {
   return metric.value
 }
 import { createRegistry, ingest, startIngestion } from './ingest'
+import { PRODUCTION_TOOL_ALLOWLIST } from './production-allowlist'
 import { productionAdapters } from './production-registry'
 import { fixtureToolAdapter } from './sources/fixture-tool/adapter'
 import type { SourceAdapter } from './types'
@@ -40,6 +41,7 @@ const companionAdapter: SourceAdapter = {
     displayName: 'Companion',
     iconKey: 'companion-tool',
     platforms: ['win32'],
+    durationCapability: 'unsupported',
   },
   discover() {
     return [{ sourceId: 'companion-local', readability: 'readable', version: '1', diagnostic: '' }]
@@ -80,10 +82,10 @@ test('startup ingestion writes today before history', async () => {
   }
 })
 
-test('production registry ships Codex and Claude Code, not the fixture tool', () => {
+test('production registry ships built-in tool adapters, not the fixture tool', () => {
   assert.deepEqual(
     productionAdapters.map((adapter) => adapter.descriptor.toolId),
-    ['codex', 'claude-code'],
+    [...PRODUCTION_TOOL_ALLOWLIST],
   )
 })
 
@@ -132,6 +134,7 @@ test('one failing tool does not block another and replay adds no rows', () => {
       displayName: 'Failing',
       iconKey: 'failing-tool',
       platforms: ['win32'],
+      durationCapability: 'unsupported',
     },
     discover() {
       throw new Error('格式不支持')

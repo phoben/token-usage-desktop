@@ -14,7 +14,7 @@ test('a date without the sample day stays missing instead of zero', () => {
 
   assert.equal(ledger.totals, null)
   assert.deepEqual(ledger.records, [])
-  assert.equal(ledger.reportMessage, '所选日期尚无演示记录；历史来源仍可能在回填。')
+  assert.equal(ledger.reportMessage, '所选日期尚无已采集记录；历史来源仍可能在回填。')
   assert.equal(ledger.emptyMessage, '当前日期尚无已采集的工作区记录。')
 })
 

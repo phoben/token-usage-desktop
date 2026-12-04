@@ -14,12 +14,13 @@ import { codexEvent } from './examples'
 import { buildUsageReport, type ReportEvent } from './report'
 
 const tools: readonly ToolDescriptor[] = [
-  { toolId: 'codex', displayName: 'Codex', iconKey: 'codex', platforms: ['win32'] },
-  { toolId: 'claude-code', displayName: 'Claude Code', iconKey: 'claude', platforms: ['win32'] },
+  { toolId: 'codex', displayName: 'Codex', iconKey: 'codex', platforms: ['win32'], durationCapability: 'recorded-turn' },
+  { toolId: 'claude-code', displayName: 'Claude Code', iconKey: 'claude', platforms: ['win32'], durationCapability: 'recorded-turn' },
 ]
 
 const query: ReportQuery = {
   projectId: null,
+  groupId: null,
   toolId: null,
   model: null,
   startDay: '2026-12-03',
@@ -93,10 +94,25 @@ test('the snapshot matches the filtered report, including unassigned, and an old
   )
 })
 
+test('a group scope label and totals follow the member filter', () => {
+  const codex = projectEvent('codex-response-1', 'aoy', '样本项目')
+  const other = projectEvent('codex-response-2', 'demo', '其他项目')
+  const groupQuery = { ...query, groupId: 'default', projectId: null }
+  const scoped = buildUsageReport([codex, other], groupQuery, tools, { groupMemberIds: new Set(['aoy']) })
+  const snapshot = buildWorkbookSnapshot(scoped, groupQuery, '2026-12-03T08:00:00.000Z')
+  assert.equal(snapshot.summary.scopeLabel, 'default')
+  assert.equal(snapshot.summary.groupId, 'default')
+  assert.equal(metricValue(snapshot.summary.totals.total), metricValue(scoped.totals.total))
+  assert.deepEqual(
+    snapshot.details.map((row) => row.group),
+    ['样本项目'],
+  )
+})
+
 test('a third tool stays in the project detail and unknown usage is not written as zero', async () => {
   const registered = [
     ...tools,
-    { toolId: 'fixture-tool', displayName: 'Fixture Tool', iconKey: 'fixture-tool', platforms: ['win32'] },
+    { toolId: 'fixture-tool', displayName: 'Fixture Tool', iconKey: 'fixture-tool', platforms: ['win32'], durationCapability: 'unsupported' as const },
   ]
   const report = buildUsageReport([thirdToolEvent()], query, registered)
   const snapshot = buildWorkbookSnapshot(report, query, '2026-12-03T08:00:00.000Z')
@@ -106,7 +122,7 @@ test('a third tool stays in the project detail and unknown usage is not written 
   )
   const sheets = readXlsxSheets(new Uint8Array(await workbookBytes(snapshot)))
   const detail = sheets.find((item) => item.name === '明细')
-  assert.deepEqual(detail?.rows[1], ['样本项目', 'Fixture Tool', '未知', '未知', '未知', '未知'])
+  assert.deepEqual(detail?.rows[1], ['样本项目', 'Fixture Tool', '未知', '未知', '未知', '不适用', '未知'])
   assert.equal(detail?.rows.some((row) => row.includes(0) || row.includes('0')), false)
 })
 

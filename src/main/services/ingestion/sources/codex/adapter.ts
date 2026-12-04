@@ -9,6 +9,7 @@ import type { Discovery, ListedSessionFile, ParsedSessionFile, ReadBatch, Source
 import { codexSessionFromLine, codexUserTitleFromLine, resolveSessionStamp, type SessionStamp } from '../../../usage/session-identity'
 import { readSessionEvidence, sessionEvidenceFromLine } from './identity'
 import { createCodexLineParser, parseCodexRollout } from './parse'
+import { createCodexDurationParser } from './duration'
 
 const sourceId = 'codex-sessions'
 const timeZone = 'Asia/Shanghai'
@@ -19,6 +20,7 @@ export const codexDescriptor = {
   displayName: 'Codex',
   iconKey: 'codex',
   platforms: ['win32'],
+  durationCapability: 'recorded-turn',
 } as const
 
 export function createCodexAdapter(codexHome: string): SourceAdapter {
@@ -68,11 +70,13 @@ export function createCodexAdapter(codexHome: string): SourceAdapter {
     },
     async parseSessionFile(filePath: string): Promise<ParsedSessionFile> {
       const parser = createCodexLineParser(sourceId)
+      const durationParser = createCodexDurationParser(sourceId)
       let found: WorkspaceEvidence | null = null
       let session: SessionStamp | null = null
       let title: string | null = null
       await forEachLine(filePath, (line) => {
         parser.push(line)
+        durationParser.push(line)
         if (found === null) {
           found = sessionEvidenceFromLine(line)
         }
@@ -85,6 +89,7 @@ export function createCodexAdapter(codexHome: string): SourceAdapter {
       })
       const parsed = parser.finish()
       const evidence = found
+      const resolvedSession = resolveSessionStamp('codex', filePath, session, parsed.events[0]?.occurredAt ?? null, title)
       return {
         events: parsed.events,
         evidence:
@@ -96,7 +101,8 @@ export function createCodexAdapter(codexHome: string): SourceAdapter {
                 eventKey: event.eventKey,
                 evidence,
               })),
-        session: resolveSessionStamp('codex', filePath, session, parsed.events[0]?.occurredAt ?? null, title),
+        durations: durationParser.finish(resolvedSession?.sessionKey ?? null),
+        session: resolvedSession,
       }
     },
   }

@@ -1,4 +1,5 @@
 import type { ReportProjectReference, UsageReport } from '@shared/contracts/usage-report'
+import { parseScopeFilter } from './scope-filter'
 
 export type WorkspacePathItem = {
   readonly path: string
@@ -12,21 +13,38 @@ export type ReportHeader = {
 }
 
 export function describeReportHeader(projectFilter: string, report: UsageReport): ReportHeader {
-  if (projectFilter === 'all') {
-    const count = report.projectReferences.length
+  const scope = parseScopeFilter(projectFilter)
+  if (scope.kind === 'all') {
+    const projectCount = report.projectReferences.length
+    const groupCount = report.groupReferences.length
     return {
-      title: '全部项目',
+      title: '用量概览',
       subtitle:
-        count > 0
-          ? `汇总 ${count} 个仓库在本机产生的 Token 用量，按工作区、工具与模型逐层核对。`
-          : '查看本机 AI 工具的 Token 用量，按项目、工作区、工具和模型逐层核对。',
+        projectCount > 0
+          ? groupCount > 1
+            ? `在所选日期范围内汇总 ${String(groupCount)} 个分组、${String(projectCount)} 个仓库的 Token 用量与分布。`
+            : `在所选日期范围内汇总 ${String(projectCount)} 个仓库的 Token 用量与分布。`
+          : '在所选日期范围内查看本机 AI 工具的 Token 汇总、分组占比与仓库排行。',
       workspacePaths: [],
     }
   }
-  const project = report.projectReferences.find((item) => item.projectId === projectFilter)
+  if (scope.kind === 'group') {
+    const group = report.groupReferences.find((item) => item.groupId === scope.groupId)
+    const layout = report.sidebarLayout.find((item) => item.groupId === scope.groupId)
+    const memberCount = layout?.projects.length ?? 0
+    return {
+      title: group?.name ?? scope.groupId,
+      subtitle:
+        memberCount > 0
+          ? `汇总 ${String(memberCount)} 个仓库在本机产生的 Token 用量，按工作区、工具与模型逐层核对。`
+          : '此分组下还没有已归属的仓库。',
+      workspacePaths: [],
+    }
+  }
+  const project = report.projectReferences.find((item) => item.projectId === scope.projectId)
   if (project === undefined) {
     return {
-      title: projectFilter,
+      title: scope.projectId,
       subtitle: '当前仓库还没有可用的路径或作者信息。',
       workspacePaths: [],
     }

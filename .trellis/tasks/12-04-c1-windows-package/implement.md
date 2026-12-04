@@ -15,3 +15,9 @@
 路径卡片已经给已排除目录标「已排除」，合计会写明扣掉的排除目录和少计的工作区个数。这些改动进入提交 `c1101de814d167807dfb219bd743e72fe34e56e7`。
 
 同日在隔离目录 `C:\Users\NINGMEI\AppData\Local\token-usage-c1-c1101de` 执行 `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm exec electron-builder --win nsis --publish never`。未签名安装包是 `release\Token Usage Setup 0.0.0.exe`，121975131 字节，SHA-256 `0abf279159ba724fce502f2e286930df693622e8cd6f0c7c99578b90cbd5c47b`。签名被跳过。没有执行安装，没有启动打包产物，没有覆盖 `token-usage-b-isolate` 里的已验包。旧包的 3 项迁移记录保持不动。第 3 步和第 4 步仍未做，不标完成。
+
+## 2026-12-04 工作区增量包与质量门（未启动安装包）
+
+仓库根目录 `pnpm pack:win` → `E:\Develop\token-usage-desktop\release\Token Usage Setup 0.0.0.exe`，125420061 字节，SHA-256 `8f3b333d870a8ce5a9f7e40069b2c073261ae1a051f21b6ae45996c6439c8679`。`git rev-parse HEAD` 为 `9d7029a55feed0f12f9d984f443b9ba9b5673c6d`，构建时工作区含未提交改动；按 `packaging.md` 只记为开发候选，非可重现发布候选。未启动、未安装。
+
+同日自动化：`pnpm lint` 通过；`pnpm test` 151 项 0 失败；`pnpm test:db` 输出 `db check ok`（11 项迁移 + 探针 0012）。安装版 SQLite / 托盘 / 离线分项仍待隔离环境，不标 C1 完成。

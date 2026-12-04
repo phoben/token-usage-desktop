@@ -1,0 +1,28 @@
+{
+  "id": "project-groups",
+  "name": "project-groups",
+  "title": "自定义项目分组",
+  "description": "侧栏分组层级、拖拽排序、设置维护，报表与导出对齐分组范围。",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "phoben",
+  "assignee": "phoben",
+  "createdAt": "2026-12-04",
+  "completedAt": "2026-12-04",
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "workflow_node": "implement"
+  }
+}

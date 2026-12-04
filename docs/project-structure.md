@@ -7,16 +7,23 @@
 ```text
 token-usage-desktop/
 ├── AGENTS.md                     # 项目级协作规则、规范入口
+├── CONTRIBUTING.md               # 贡献流程、检查命令、适配器入口
+├── LICENSE                       # MIT
 ├── CONTEXT.md                    # 领域术语：项目、工作目录、统计日等
 ├── docs/
 │   ├── PRD.md                    # 产品范围、行为、验收规则
 │   ├── 蓝图.md                   # 任务规划、进度、依赖与交接
+│   ├── ADAPTER.md                # 工具适配器索引（链到 PRD 交付清单与 spec）
+│   ├── PRIVACY.md                # 面向用户的隐私说明
 │   ├── 需求文档.md               # 原始需求记录，保留
 │   ├── 原型方向.md               # 原型方案和取舍记录，保留
 │   ├── 工作区接续.md             # 已有接续记录，保留
 │   ├── project-structure.md      # 本目录规范
 │   ├── prototypes/              # 已定稿的原型说明、截图、评审结论
 │   └── adr/                     # 已确认的长期技术决策，按需新增
+├── .github/
+│   ├── workflows/                # CI（typecheck、lint、test）
+│   └── ISSUE_TEMPLATE/           # Bug / 功能 Issue 表单
 ├── .oil-ui/                      # Oil UI 本机探索区，按现有规则忽略
 ├── prototypes/                   # 需纳入版本管理的可运行原型，按需新增
 ├── src/
@@ -60,7 +67,7 @@ token-usage-desktop/
 
 | 变更 | 放在哪里 | 边界 |
 | --- | --- | --- |
-| 新增日志格式或工具 | `src/main/services/ingestion/sources/` | 仅适配器了解来源格式；先输出规范化的统计记录，再做归属和聚合。 |
+| 新增日志格式或工具 | `src/main/services/ingestion/sources/` | 仅适配器了解来源格式；先输出规范化的统计记录，再做归属和聚合。实现前读 `.trellis/spec/backend/tool-source-adapter.md`。 |
 | 统计、归属或导出规则 | `src/main/services/<业务>/` | 报表和导出共用统计结果；SQL 放 `main/db/`，handler 不直接拼查询或计算用量。 |
 | 新增跨进程接口 | `shared/contracts/` 定契约，`main/ipc/` 验证和调用，`preload/` 桥接 | renderer 通过桥接使用，不 import preload 或 main；preload 不 import main。main、preload、renderer 均可依赖 shared，不允许 shared 反向依赖 Electron、Node、React 或 SQLite。 |
 | 新增界面或查询 Hook | `src/renderer/features/<功能>/` | 组件、Hook、查询键和功能私有状态就近组织；真正跨功能复用后才提取到公共层。不要再建与 `features/` 平行的通用业务 `modules/`。 |

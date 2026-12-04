@@ -72,6 +72,7 @@ test('real-shaped sessions reach attribution only when the repository url exists
     }),
     {
       projectId: null,
+      groupId: null,
       toolId: null,
       model: null,
       startDay: today,

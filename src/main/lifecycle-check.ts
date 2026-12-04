@@ -4,6 +4,7 @@ import { app, BrowserWindow } from 'electron'
 import './lifecycle-check-env'
 import { lifecycleCodexHome } from './lifecycle-check-env'
 import { applyStartupChoice, createAppLifecycle, readStartupEnabled, trayIcon } from './lifecycle'
+import { emptyTraySummary, trayMenuLabels } from './tray-summary'
 import { startIngestion } from './services/ingestion/ingest'
 import { createCodexAdapter } from './services/ingestion/sources/codex/adapter'
 import { createMemoryEventStore } from './services/usage/memory-store'
@@ -84,9 +85,14 @@ void app.whenReady().then(async () => {
       openWindow() {
         return window
       },
+      readScanMode: () => 'standard',
+      setScanMode() {
+        return undefined
+      },
     })
     lifecycle.bind(window)
-    assert(lifecycle.labels().join(',') === '打开,退出', `托盘菜单不是打开和退出：${lifecycle.labels().join(',')}`)
+    const expectedMenu = trayMenuLabels(emptyTraySummary).join(',')
+    assert(lifecycle.labels().join(',') === expectedMenu, `托盘菜单不是${expectedMenu}：${lifecycle.labels().join(',')}`)
     window.close()
     assert(window.isDestroyed() === false, '关窗销毁了窗口')
     assert(window.isVisible() === false, '关窗没有藏进托盘')

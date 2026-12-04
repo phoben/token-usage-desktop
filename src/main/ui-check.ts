@@ -149,21 +149,21 @@ async function waitForNarrow(window: BrowserWindow): Promise<NarrowSnapshot> {
         const visible = rect.width > 8 && rect.height > 8 && rect.top >= -1 && rect.left >= -1 && rect.bottom <= window.innerHeight + 1 && rect.right <= window.innerWidth + 1
         return { name, ok: inside && visible }
       }
-      const exportButton = [...document.querySelectorAll('button')].find((node) => node.innerText.includes('导出当前范围')) ?? null
+      const exportButton = document.querySelector('button[aria-label="导出当前范围"]')
       const aside = document.querySelector('aside')
-      const metrics = [...document.querySelectorAll('[aria-label="四项用量指标"] > div')]
+      const metrics = [...document.querySelectorAll('[aria-label="五项用量指标"] > div')]
       return {
         separator: document.querySelector('[aria-label="调整侧边栏宽度"]') !== null,
         sidebarWidth: aside instanceof HTMLElement ? aside.getBoundingClientRect().width : -1,
         metricsOverflow: metrics.some((node) => node.scrollWidth > node.clientWidth + 1),
         controls: [
-          hit('全部', document.querySelector('[data-project-id="all"]')),
+          hit('概览', document.querySelector('[data-project-id="all"]')),
           hit('样本项目', document.querySelector('[data-project-id="${sampleProjectId}"]')),
           hit('工具筛选', document.querySelector('[data-ledger-filter="tool"]')),
           hit('日期', document.querySelector('[aria-label="选择统计日期或范围"]')),
           hit('导出', exportButton),
           hit('展开', document.querySelector('[data-expand-key="project:${sampleProjectId}"]')),
-          hit('待归属', document.querySelector('[aria-label="管理 1 条待归属记录"]')),
+          hit('待归属', document.querySelector('[aria-label="管理 1 个待归属工作区"]')),
         ],
       }
     })()`)
@@ -285,8 +285,8 @@ void app.whenReady().then(async () => {
     })
     const window = new BrowserWindow({
       show: false,
-      width: 1280,
-      height: 800,
+      width: 1480,
+      height: 860,
       webPreferences: {
         preload: path.resolve('out/preload/index.cjs'),
         contextIsolation: true,
@@ -305,23 +305,23 @@ void app.whenReady().then(async () => {
     })()`)
     assert(startup === 'false,true,true,false,false', `开机启动读取和切换不是默认关再开再关：${String(startup)}`)
     assert(startupCalls.join(',') === 'true,false', `开机启动替身不是开然后关：${startupCalls.join(',')}`)
-    const all = await waitFor(window, '当前范围总计（含待归属）')
-    assert(all.body.includes('219'), `全部总计不是 219：${all.footer}`)
-    assert(all.reminder.includes('2'), `待归属条数不是 2：${all.reminder}`)
+    const all = await waitFor(window, '用量概览')
+    assert(all.body.includes('219'), `概览总计不是 219：${all.body}`)
+    assert(all.reminder.includes('2'), `待归属工作区数不是 2：${all.reminder}`)
     assert(!all.projectNames.some((name) => name.includes('待归属')), `项目表出现了待归属：${all.projectNames.join(',')}`)
     assert(all.expandLabels.length === 0, `没有项目行时不该有展开按钮：${all.expandLabels.join(',')}`)
     assert(all.status.includes('已是最新'), `状态不是已是最新：${all.status}`)
 
     await choose(window, 'tool', 'Codex')
     const filtered = await waitFor(window, '110')
-    assert(filtered.footer.includes('110'), `筛选 Codex 后总计不是 110：${filtered.footer}`)
-    assert(!filtered.footer.includes('219'), `筛选后的页脚仍是全部总计：${filtered.footer}`)
-    assert(filtered.reminder.includes('1'), `筛选后待归属条数不是 1：${filtered.reminder}`)
+    assert(filtered.body.includes('110'), `筛选 Codex 后总计不是 110：${filtered.body}`)
+    assert(!filtered.body.includes('219'), `筛选后概览仍显示全部总计：${filtered.body}`)
+    assert(filtered.reminder.includes('1'), `筛选后待归属工作区数不是 1：${filtered.reminder}`)
     assert(filtered.expandLabels.length === 0, '筛选没有新增可展开的项目行')
 
     await choose(window, 'tool', '全部工具')
     const restored = await waitFor(window, '219')
-    assert(restored.footer.includes('219'), `恢复全部工具后总计不是 219：${restored.footer}`)
+    assert(restored.body.includes('219'), `恢复全部工具后总计不是 219：${restored.body}`)
     assert(restored.expandLabels.length === 0, '恢复后出现了展开按钮')
 
     ensureProject(ledger, sampleProjectId, sampleProjectName)
@@ -341,7 +341,7 @@ void app.whenReady().then(async () => {
     await window.loadFile(path.resolve('out/renderer/index.html'))
     const placed = await waitFor(window, sampleProjectName)
     assert(!placed.body.includes('D:/sample'), `项目行仍显示目录绝对路径：${placed.body}`)
-    assert(placed.footer.includes('219'), `写入归属后总计不是 219：${placed.footer}`)
+    assert(placed.body.includes('219'), `写入归属后总计不是 219：${placed.body}`)
     assert(placed.reminder.includes('1'), `写入归属后待归属不是 1：${placed.reminder}`)
     assert(placed.expandLabels.includes(`展开${sampleProjectName}`), `没有项目展开按钮：${placed.expandLabels.join(',')}`)
     const beforeExpand = placed.footer
@@ -366,7 +366,7 @@ void app.whenReady().then(async () => {
     assert(narrow.separator === false, '窄窗口仍显示侧栏拖拽条')
     assert(narrow.sidebarWidth <= 72, `窄窗口侧栏没有收起：${narrow.sidebarWidth}`)
     assert(narrow.controls.every((item) => item.ok), `窄窗口控件不可操作：${JSON.stringify(narrow.controls)}`)
-    assert(narrow.metricsOverflow === false, '窄窗口的四项用量溢出了格子')
+    assert(narrow.metricsOverflow === false, '窄窗口的五项用量溢出了格子')
     await clickProject(window, sampleProjectId)
     const projectScope = await waitForSnapshot(
       window,
@@ -377,21 +377,21 @@ void app.whenReady().then(async () => {
     await clickProject(window, 'all')
     await waitForSnapshot(
       window,
-      (page) => page.footer.includes('当前范围总计（含待归属）') && page.footer.includes('219'),
-      '回到全部后总计不是 219',
+      (page) => page.body.includes('用量概览') && page.body.includes('219'),
+      '回到概览后总计不是 219',
     )
-    await clickNamed(window, '[aria-label="管理 1 条待归属记录"]')
+    await clickNamed(window, '[aria-label="管理 1 个待归属工作区"]')
     await waitFor(window, '管理待归属用量')
-    await clickDialogText(window, 'claude-sonnet')
+    await clickDialogText(window, '共用目录')
     await chooseTarget(window, sampleProjectName)
     await clickDialogText(window, '记住同一工作区的后续记录')
     await clickDialogText(window, '确认归属')
     const cleared = await waitForSnapshot(
       window,
-      (page) => page.reminder === '' && !page.body.includes('管理待归属用量') && page.footer.includes('219'),
+      (page) => page.reminder === '' && !page.body.includes('管理待归属用量') && page.body.includes('219'),
       '处理最后一条后提醒或总量变了',
     )
-    assert(cleared.footer.includes('219'), `处理最后一条后总计不是 219：${cleared.footer}`)
+    assert(cleared.body.includes('219'), `处理最后一条后总计不是 219：${cleared.body}`)
     const memory = readMemory(ledger)
     assert(
       memory.length === 1 && memory[0]?.repoId === 'sample-repo' && memory[0]?.projectId === sampleProjectId,

@@ -67,6 +67,9 @@ function assertBaselineOnce(filePath: string): void {
   const suppressedAt = readAppliedAt(first, '0006_unassigned_suppressed')
   const sessionsAt = readAppliedAt(first, '0007_event_sessions')
   const titleAt = readAppliedAt(first, '0008_session_title')
+  const turnDurationsAt = readAppliedAt(first, '0009_turn_durations')
+  const reportIndexesAt = readAppliedAt(first, '0010_report_indexes')
+  const projectGroupsAt = readAppliedAt(first, '0011_project_groups')
   first.close()
 
   const second = new Database(filePath)
@@ -79,7 +82,13 @@ function assertBaselineOnce(filePath: string): void {
   assert.equal(readAppliedAt(second, '0006_unassigned_suppressed'), suppressedAt)
   assert.equal(readAppliedAt(second, '0007_event_sessions'), sessionsAt)
   assert.equal(readAppliedAt(second, '0008_session_title'), titleAt)
-  assert.equal(countRows(second, 'schema_migrations'), 8)
+  assert.equal(readAppliedAt(second, '0009_turn_durations'), turnDurationsAt)
+  assert.equal(readAppliedAt(second, '0010_report_indexes'), reportIndexesAt)
+  assert.equal(readAppliedAt(second, '0011_project_groups'), projectGroupsAt)
+  assert.equal(countRows(second, 'schema_migrations'), 11)
+  assert.equal(countRows(second, 'project_groups'), 1)
+  assert.equal(indexCount(second, 'usage_events_occurred_at'), 1)
+  assert.equal(indexCount(second, 'turn_durations_ended_at'), 1)
   const columns = second.prepare('PRAGMA table_info(source_files)').all() as { name: string }[]
   assert.deepEqual(
     columns.map((column) => column.name).sort(),
@@ -88,12 +97,17 @@ function assertBaselineOnce(filePath: string): void {
   const projectColumns = second.prepare('PRAGMA table_info(projects)').all() as { name: string }[]
   assert.deepEqual(
     projectColumns.map((column) => column.name).sort(),
-    ['author_email', 'author_name', 'branch_name', 'name', 'owner_name', 'project_id', 'remote_url'],
+    ['author_email', 'author_name', 'branch_name', 'group_id', 'name', 'owner_name', 'project_id', 'remote_url', 'sidebar_position'],
   )
   const sessionColumns = second.prepare('PRAGMA table_info(event_sessions)').all() as { name: string }[]
   assert.deepEqual(
     sessionColumns.map((column) => column.name).sort(),
     ['event_key', 'session_key', 'source_id', 'started_at', 'title', 'tool_id'],
+  )
+  const turnColumns = second.prepare('PRAGMA table_info(turn_durations)').all() as { name: string }[]
+  assert.deepEqual(
+    turnColumns.map((column) => column.name).sort(),
+    ['duration_ms', 'duration_state', 'ended_at', 'model', 'revision', 'session_key', 'source_id', 'tool_id', 'turn_key'],
   )
   second.close()
 }
@@ -101,18 +115,18 @@ function assertBaselineOnce(filePath: string): void {
 function assertProbeOnce(filePath: string): void {
   const migrations = [
     ...bundledMigrations,
-    { version: '0009_probe', sql: probeSql },
+    { version: '0012_probe', sql: probeSql },
   ]
   const first = new Database(filePath)
   migrate(first, migrations)
-  const appliedAt = readAppliedAt(first, '0009_probe')
+  const appliedAt = readAppliedAt(first, '0012_probe')
   first.close()
 
   const second = new Database(filePath)
   migrate(second, migrations)
   assert.equal(countRows(second, 'probe'), 1)
-  assert.equal(countRows(second, 'schema_migrations'), 9)
-  assert.equal(readAppliedAt(second, '0009_probe'), appliedAt)
+  assert.equal(countRows(second, 'schema_migrations'), 12)
+  assert.equal(readAppliedAt(second, '0012_probe'), appliedAt)
   second.close()
 }
 
@@ -121,7 +135,7 @@ function assertRejectsUnsorted(filePath: string): void {
   assert.throws(
     () =>
       migrate(db, [
-        { version: '0009_probe', sql: probeSql },
+        { version: '0010_probe', sql: probeSql },
         ...bundledMigrations,
       ]),
     /迁移版本必须递增/,
@@ -148,9 +162,11 @@ function assertUsageReplay(filePath: string): void {
     assert.equal(booked.total.value, 110)
   }
   const report = buildUsageReport(
-    readStoredEvents(db).map((event) => ({ event, projectId: null, projectName: null })),
+    readStoredEvents(db).map((event) => ({ event, projectId: null,
+      groupId: null, projectName: null })),
     {
       projectId: null,
+      groupId: null,
       toolId: null,
       model: null,
       startDay: '2026-12-03',
@@ -220,6 +236,7 @@ function assertAssignmentPersists(filePath: string): void {
     }),
     {
       projectId: null,
+      groupId: null,
       toolId: null,
       model: null,
       startDay: '2026-12-03',
@@ -257,6 +274,14 @@ function readAppliedAt(db: Database.Database, version: string): string {
     throw new Error(`迁移时间无效: ${version}`)
   }
   return appliedAt
+}
+
+function indexCount(db: Database.Database, name: string): number {
+  const row = db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'index' AND name = ?").get(name)
+  if (typeof row !== 'object' || row === null || !('count' in row) || typeof row.count !== 'number') {
+    throw new Error('索引数量无法读取')
+  }
+  return row.count
 }
 
 function countRows(db: Database.Database, table: string): number {

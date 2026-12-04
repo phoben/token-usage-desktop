@@ -9,4 +9,6 @@ export function isScanActivity(value: unknown): value is ScanActivity {
 export const scanChannels = {
   activity: 'scan:activity',
   updated: 'scan:updated',
+  backfill: 'scan:backfill',
+  sources: 'scan:sources',
 } as const

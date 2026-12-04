@@ -18,7 +18,7 @@ Ant Design must stay in `@layer antd` via `StyleProvider layer`. Do not import `
 
 `html[data-content-theme='dark']` and `html[data-content-theme='light']` hold the content tokens: `--bg`, `--surface`, `--surface-warm`, `--fg`, `--muted`, `--line`, `--info`. `ThemedShell` writes `data-content-theme` from the resolved theme.
 
-The title bar and sidebar use the chrome hex values directly (`bg-[#07080a]`, `text-[#f9f9f9]`). The main column uses `bg-[var(--surface-warm)]` and `text-[var(--fg)]`. A content theme switch therefore leaves the chrome dark.
+The title bar and sidebar use `var(--chrome)` and the matching text tokens. Light theme redefines those tokens in `html[data-content-theme='light']`. The main column uses `bg-[var(--surface-warm)]` and `text-[var(--fg)]`.
 
 Ant Design component colors are not duplicated here. They come from `createLedgerTheme`.
 

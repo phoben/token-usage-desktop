@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "主进程 SQLite 与 IPC 规范"}
+{"file": ".trellis/spec/backend/sqlite-ledger.md", "reason": "迁移 0011 约定"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "侧栏与报表展示"}
+{"file": ".trellis/spec/frontend/ledger-presentation.md", "reason": "presentReport 树形层级"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "侧栏与筛选状态"}
+{"file": ".trellis/spec/shared/index.md", "reason": "跨进程契约"}

@@ -1,7 +1,9 @@
-import type { CSSProperties, ReactElement } from 'react'
+import { memo, useMemo, type CSSProperties, type ReactElement } from 'react'
 import { Button, Table } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { ChevronIcon, DownloadIcon, ToolGlyph } from './icons'
+import { DurationAmount } from './DurationAmount'
+import { resizableTableComponents, sumColumnWidths, useLedgerResizableColumns } from './resizable-table'
 import { TokenAmount } from './TokenAmount'
 import type { LedgerRecord, LedgerView } from './types'
 
@@ -12,16 +14,26 @@ type LedgerTableProps = {
   onExport: () => void
 }
 
-export function LedgerTable({ ledger, expandedKeys, onToggle, onExport }: LedgerTableProps): ReactElement {
-  const columns = createColumns(ledger.firstColumnTitle, expandedKeys, onToggle)
+function LedgerTableView({ ledger, expandedKeys, onToggle, onExport }: LedgerTableProps): ReactElement {
+  const baseColumns = useMemo(
+    () => createColumns(ledger.firstColumnTitle, expandedKeys, onToggle),
+    [ledger.firstColumnTitle, expandedKeys, onToggle],
+  )
+  const columns = useLedgerResizableColumns(baseColumns as ColumnsType<unknown>) as ColumnsType<LedgerRecord>
+  const scrollX = useMemo(() => sumColumnWidths(columns as ColumnsType<unknown>), [columns])
 
   return (
     <section className="overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--surface)]">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--line)] px-5 py-[18px]">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-3">
         <h2 className="m-0 text-base leading-6 tracking-[-0.02em]">{ledger.ledgerTitle}</h2>
-        <Button className="h-[38px] shrink-0" icon={<DownloadIcon className="h-[15px] w-[15px]" />} onClick={onExport}>
-          导出当前范围
-        </Button>
+        <Button
+          type="text"
+          className="grid h-8 w-8 shrink-0 place-items-center p-0 text-[var(--muted)] hover:text-[var(--fg)]"
+          icon={<DownloadIcon className="h-[15px] w-[15px]" />}
+          aria-label="导出当前范围"
+          title="导出当前范围"
+          onClick={onExport}
+        />
       </div>
       {ledger.reportMessage !== null ? (
         <p className="mx-5 mt-4 mb-4 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 text-[13px] leading-6 text-[var(--fg-2)]" role="status">
@@ -31,11 +43,12 @@ export function LedgerTable({ ledger, expandedKeys, onToggle, onExport }: Ledger
       <Table<LedgerRecord>
         rowKey="key"
         columns={columns}
+        components={resizableTableComponents}
         dataSource={ledger.records}
         pagination={false}
+        scroll={{ x: scrollX }}
         tableLayout="fixed"
         showHeader
-        scroll={{ x: 770 }}
         indentSize={0}
         expandable={{
           showExpandColumn: false,
@@ -46,7 +59,7 @@ export function LedgerTable({ ledger, expandedKeys, onToggle, onExport }: Ledger
           emptyText: <EmptyLedger message={ledger.emptyMessage ?? '当前范围没有可显示的记录。'} />,
         }}
         onRow={(record) => ({
-          style: record.kind === 'project' ? { background: 'var(--surface-warm)' } : undefined,
+          style: record.kind === 'project' || record.kind === 'group' ? { background: 'var(--surface-warm)' } : undefined,
         })}
         summary={() => (
           <Table.Summary.Row>
@@ -56,7 +69,8 @@ export function LedgerTable({ ledger, expandedKeys, onToggle, onExport }: Ledger
             <SummaryValue index={1} value={ledger.totals?.input ?? null} />
             <SummaryValue index={2} value={ledger.totals?.output ?? null} />
             <SummaryValue index={3} value={ledger.totals?.cache ?? null} />
-            <SummaryValue index={4} value={ledger.totals?.total ?? null} />
+            <SummaryDuration index={4} totals={ledger.totals} />
+            <SummaryValue index={5} value={ledger.totals?.total ?? null} />
           </Table.Summary.Row>
         )}
       />
@@ -64,10 +78,26 @@ export function LedgerTable({ ledger, expandedKeys, onToggle, onExport }: Ledger
   )
 }
 
+export const LedgerTable = memo(LedgerTableView, (previous, next) => {
+  return previous.ledger === next.ledger && sameExpanded(previous.expandedKeys, next.expandedKeys)
+})
+
+function sameExpanded(previous: readonly string[], next: readonly string[]): boolean {
+  return previous.length === next.length && previous.every((key, index) => key === next[index])
+}
+
 function SummaryValue({ index, value }: { index: number; value: number | null }): ReactElement {
   return (
     <Table.Summary.Cell index={index} align="right" className="bg-[var(--surface-warm)] px-[18px] py-[14px] align-middle">
       <TokenAmount value={value} />
+    </Table.Summary.Cell>
+  )
+}
+
+function SummaryDuration({ index, totals }: { index: number; totals: LedgerView['totals'] }): ReactElement {
+  return (
+    <Table.Summary.Cell index={index} align="right" className="bg-[var(--surface-warm)] px-[18px] py-[14px] align-middle">
+      <DurationAmount value={totals?.durationMs ?? null} unsupported={totals?.durationUnsupported === true} />
     </Table.Summary.Cell>
   )
 }
@@ -80,28 +110,42 @@ function createColumns(firstTitle: string, expandedKeys: readonly string[], onTo
   const numeric = (field: 'input' | 'output' | 'cache' | 'total', title: string): ColumnsType<LedgerRecord>[number] => ({
     title,
     dataIndex: field,
+    key: field,
     align: 'right',
-    width: '15.25%',
     onHeaderCell: () => ({ style: headerStyle('right') }),
     onCell: (record) => (record.kind === 'note' ? { colSpan: 0 } : { style: bodyStyle('right') }),
     render: (_value, record) => (record.totals === null ? null : <TokenAmount value={record.totals[field]} />),
   })
 
+  const durationColumn: ColumnsType<LedgerRecord>[number] = {
+    title: '耗时',
+    dataIndex: 'durationMs',
+    key: 'durationMs',
+    align: 'right',
+    onHeaderCell: () => ({ style: headerStyle('right') }),
+    onCell: (record) => (record.kind === 'note' ? { colSpan: 0 } : { style: bodyStyle('right') }),
+    render: (_value, record) =>
+      record.totals === null ? null : (
+        <DurationAmount value={record.totals.durationMs} unsupported={record.totals.durationUnsupported === true} />
+      ),
+  }
+
   return [
     {
       title: firstTitle,
       dataIndex: 'name',
-      width: '39%',
+      key: 'name',
       onHeaderCell: () => ({ style: headerStyle('left') }),
       onCell: (record) =>
         record.kind === 'note'
-          ? { colSpan: 5, style: { ...bodyStyle('left'), height: 'auto', minHeight: 0, padding: '16px 20px' } }
+          ? { colSpan: 6, style: { ...bodyStyle('left'), height: 'auto', minHeight: 0, padding: '16px 20px' } }
           : { style: { ...bodyStyle('left'), paddingLeft: record.paddingLeft } },
       render: (_value, record) => <NameCell record={record} expanded={expandedKeys.includes(record.key)} onToggle={onToggle} />,
     },
     numeric('input', '输入'),
     numeric('output', '输出'),
     numeric('cache', '缓存命中'),
+    durationColumn,
     numeric('total', '总量'),
   ]
 }

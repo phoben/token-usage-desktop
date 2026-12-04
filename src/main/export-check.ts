@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow } from 'electron'
@@ -18,6 +18,17 @@ import { createSqliteEventStore } from './services/usage/sqlite-store'
 import { readXlsxSheets, sheetValue, type XlsxSheet } from './services/usage/read-xlsx-cells'
 
 const sampleProjectId = 'sample-project'
+
+function readBuildSources(directory: string): string {
+  const files: string[] = []
+  for (const name of readdirSync(directory, { recursive: true })) {
+    const relative = String(name)
+    if (relative.endsWith('.js')) {
+      files.push(readFileSync(path.join(directory, relative), 'utf8'))
+    }
+  }
+  return files.join('\n')
+}
 const exportDir = mkdtempSync(path.join(tmpdir(), 'ledger-xlsx-'))
 const files: string[] = []
 
@@ -42,7 +53,7 @@ function detailRows(sheets: readonly XlsxSheet[]): readonly (readonly (string | 
 
 async function clickExport(window: BrowserWindow): Promise<void> {
   const clicked = await window.webContents.executeJavaScript(`(() => {
-    const button = [...document.querySelectorAll('button')].find((node) => node.innerText.includes('导出当前范围'))
+    const button = document.querySelector('button[aria-label="导出当前范围"]')
     if (!(button instanceof HTMLElement)) {
       return false
     }
@@ -103,8 +114,9 @@ void app.whenReady().then(async () => {
   const today = calendarDay(occurredAt, 'Asia/Shanghai')
   try {
     const mainBundle = readFileSync(path.resolve('out/main/index.js'), 'utf8')
-    assert(mainBundle.includes('汇总'), '正式主进程构建没有带上工作簿表')
-    assert(mainBundle.includes('toBuffer'), '正式主进程构建没有带上 Node 写入入口')
+    const mainSources = readBuildSources(path.resolve('out/main'))
+    assert(mainSources.includes('汇总'), '正式主进程构建没有带上工作簿表')
+    assert(mainSources.includes('toBuffer'), '正式主进程构建没有带上 Node 写入入口')
     assert(mainBundle.includes('settings:read-startup'), '正式入口没有开机启动读取')
     assert(mainBundle.includes('settings:read-scan-mode'), '正式入口没有扫描间隔读取')
     assert(mainBundle.includes('setLoginItemSettings'), '正式入口没有登记登录项')
@@ -132,8 +144,8 @@ void app.whenReady().then(async () => {
     })
     const window = new BrowserWindow({
       show: false,
-      width: 1280,
-      height: 800,
+      width: 1480,
+      height: 860,
       webPreferences: {
         preload: path.resolve('out/preload/index.cjs'),
         contextIsolation: true,

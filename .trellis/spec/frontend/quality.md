@@ -33,6 +33,8 @@ No non-null assertion. No unused import left behind to satisfy a guess about a f
 
 `pnpm run build` is the production bundle check when the change touches Vite or CSS entry wiring. It is not a substitute for looking at the screen.
 
+A task that changes what the user can see is not done until the acceptance record includes a screenshot of the running window. Put it in the task directory `evidence/screenshots/`. Unit tests and `typecheck` do not replace it. See [交付证据与校验约定](../guides/workflow-delivery-evidence.md).
+
 ## Don't
 
 - Do not add `any` to silence the sample types.

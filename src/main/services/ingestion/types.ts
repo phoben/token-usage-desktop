@@ -1,6 +1,9 @@
 import type { WorkspaceEvidence } from '../usage/attribution'
 import type { SessionStamp } from '../usage/session-identity'
 import type { CanonicalEvent } from '../usage/event'
+import type { CanonicalTurnDuration } from '../usage/turn-duration'
+
+export type DurationCapability = 'recorded-turn' | 'unsupported'
 
 export type EventEvidence = {
   readonly toolId: string
@@ -14,6 +17,7 @@ export type ToolDescriptor = {
   readonly displayName: string
   readonly iconKey: string
   readonly platforms: readonly string[]
+  readonly durationCapability: DurationCapability
 }
 
 export type SourceReadability = 'readable' | 'not-found' | 'denied' | 'unsupported'
@@ -41,6 +45,7 @@ export type ListedSessionFile = {
 export type ParsedSessionFile = {
   readonly events: readonly CanonicalEvent[]
   readonly evidence: readonly EventEvidence[]
+  readonly durations?: readonly CanonicalTurnDuration[]
   readonly session?: SessionStamp | null
 }
 

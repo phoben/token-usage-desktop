@@ -5,23 +5,10 @@ import type BetterSqlite3 from 'better-sqlite3'
 import type { AssignmentRequest, ExportResult, SuppressUnassignedRequest } from '../../shared/contracts/desktop-api'
 import { reportChannels } from '../../shared/contracts/report-channels'
 import type { ReportQuery, UnassignedItem, UnassignedListRequest, UsageReport } from '../../shared/contracts/usage-report'
-import {
-  assignSelected,
-  readEventSessions,
-  readEventWorkspaces,
-  readPlacements,
-  preferredDirectoryLabel,
-  readProjectCatalog,
-  readSuppressedUnassigned,
-  readWorkspaceRepo,
-  suppressUnassigned,
-} from '../services/usage/assignment-store'
-import { buildWorkbookSnapshot } from '../services/usage/export-snapshot'
-import { eventIdentity, type StoredEvent } from '../services/usage/event'
 import type { ToolDescriptor } from '../services/ingestion/types'
-import { buildUsageReport, type ReportEvent } from '../services/usage/report'
-import { readStoredEvents } from '../services/usage/sqlite-store'
-import { workbookBytes } from '../services/usage/write-workbook'
+import type { StoredEvent } from '../services/usage/event'
+import { loadUnassignedItems, loadUsageReport, loadWorkbookBytes } from '../services/usage/load-report'
+import { applyAssignmentRequest, applySuppressRequest } from '../services/usage/report-actions'
 
 type ReportPlacement = {
   projectId: string | null
@@ -29,9 +16,15 @@ type ReportPlacement = {
 }
 
 type ReportSource = {
-  database(): BetterSqlite3.Database
-  tools(): readonly ToolDescriptor[]
+  database?(): BetterSqlite3.Database
+  tools?(): readonly ToolDescriptor[]
   onQuery?(): void
+  /** 正式入口把查询交给账本线程。窗口验收仍直接读本进程里的测试库。 */
+  queryReport?(query: ReportQuery): Promise<UsageReport>
+  unassignedReport?(request: UnassignedListRequest): Promise<readonly UnassignedItem[]>
+  exportBytes?(query: ReportQuery): Promise<Uint8Array>
+  assignEvents?(request: AssignmentRequest): Promise<void>
+  suppressEvents?(request: SuppressUnassignedRequest): Promise<void>
   /** 正式入口读取当前 Windows 时区。测试注入固定时区，不改系统设置。 */
   resolveTimeZone?: () => string
   /** 旧的测试摆放。正式入口和窗口验收不提供，归属以账本为准。 */
@@ -42,42 +35,33 @@ type ReportSource = {
 }
 
 export function registerReportIpc(source: ReportSource): void {
-  ipcMain.handle(reportChannels.query, (_event, payload: unknown): UsageReport => {
+  ipcMain.handle(reportChannels.query, (_event, payload: unknown): UsageReport | Promise<UsageReport> => {
     source.onQuery?.()
     const query = parseReportQuery(payload, source.resolveTimeZone?.() ?? 'Asia/Shanghai')
-    const database = source.database()
-    const suppressed = readSuppressedUnassigned(database)
-    const projectCatalog = readProjectCatalog(database)
-    return buildUsageReport(reportEvents(source), query, source.tools(), {
+    if (source.queryReport !== undefined) {
+      return source.queryReport(query)
+    }
+    return loadUsageReport(requireDatabase(source), requireTools(source), query, {
       includeUnassignedItems: false,
-      suppressedUnassignedIds: suppressed,
       excludedDirectories: source.excludedDirectories?.() ?? [],
-      projectCatalog,
+      ...(source.place === undefined ? {} : { place: source.place }),
     })
   })
-  ipcMain.handle(reportChannels.unassigned, (_event, payload: unknown): readonly UnassignedItem[] => {
+  ipcMain.handle(reportChannels.unassigned, (_event, payload: unknown): readonly UnassignedItem[] | Promise<readonly UnassignedItem[]> => {
     const listRequest = parseUnassignedList(payload, source.resolveTimeZone?.() ?? 'Asia/Shanghai')
-    const database = source.database()
-    const suppressed = readSuppressedUnassigned(database)
-    const projectCatalog = readProjectCatalog(database)
-    return buildUsageReport(reportEvents(source), listRequest.query, source.tools(), {
-      suppressedUnassignedIds: suppressed,
-      includeHiddenUnassigned: listRequest.includeHidden,
-      excludedDirectories: source.excludedDirectories?.() ?? [],
-      projectCatalog,
-    }).unassigned
+    if (source.unassignedReport !== undefined) {
+      return source.unassignedReport(listRequest)
+    }
+    return loadUnassignedItems(
+      requireDatabase(source),
+      requireTools(source),
+      listRequest.query,
+      listRequest.includeHidden,
+      source.excludedDirectories?.() ?? [],
+    )
   })
   ipcMain.handle(reportChannels.export, async (_event, payload: unknown): Promise<ExportResult | null> => {
     const query = parseReportQuery(payload, source.resolveTimeZone?.() ?? 'Asia/Shanghai')
-    const database = source.database()
-    const suppressed = readSuppressedUnassigned(database)
-    const projectCatalog = readProjectCatalog(database)
-    const report = buildUsageReport(reportEvents(source), query, source.tools(), {
-      suppressedUnassignedIds: suppressed,
-      excludedDirectories: source.excludedDirectories?.() ?? [],
-      projectCatalog,
-    })
-    const bytes = await workbookBytes(buildWorkbookSnapshot(report, query, new Date().toISOString()))
     const filePath = await source.chooseExportFile?.(query)
     if (filePath === null || filePath === undefined || filePath.length === 0) {
       return null
@@ -85,28 +69,49 @@ export function registerReportIpc(source: ReportSource): void {
     if (!filePath.toLowerCase().endsWith('.xlsx')) {
       throw new Error('导出文件必须是 xlsx')
     }
+    const bytes =
+      source.exportBytes !== undefined
+        ? await source.exportBytes(query)
+        : await loadWorkbookBytes(
+            requireDatabase(source),
+            requireTools(source),
+            query,
+            source.excludedDirectories?.() ?? [],
+            new Date().toISOString(),
+          )
     writeFileSync(filePath, bytes)
     return { fileName: path.basename(filePath) }
   })
-  ipcMain.handle(reportChannels.assign, (_event, payload: unknown): void => {
+  ipcMain.handle(reportChannels.assign, async (_event, payload: unknown): Promise<void> => {
     const request = parseAssignment(payload)
-    const database = source.database()
-    const identities = request.eventIds.map(parseEventId)
-    const repoIds = request.remember
-      ? identities.flatMap((identity) => {
-          const repoId = readWorkspaceRepo(database, identity)
-          return repoId === null ? [] : [repoId]
-        })
-      : []
-    assignSelected(database, { identities, projectId: request.projectId, repoIdsToRemember: repoIds })
+    if (source.assignEvents !== undefined) {
+      await source.assignEvents(request)
+      return
+    }
+    applyAssignmentRequest(requireDatabase(source), request)
   })
-  ipcMain.handle(reportChannels.suppress, (_event, payload: unknown): void => {
+  ipcMain.handle(reportChannels.suppress, async (_event, payload: unknown): Promise<void> => {
     const request = parseSuppress(payload)
-    suppressUnassigned(
-      source.database(),
-      request.eventIds.map(parseEventId),
-    )
+    if (source.suppressEvents !== undefined) {
+      await source.suppressEvents(request)
+      return
+    }
+    applySuppressRequest(requireDatabase(source), request)
   })
+}
+
+function requireDatabase(source: ReportSource): BetterSqlite3.Database {
+  if (source.database === undefined) {
+    throw new Error('本地账本尚未打开')
+  }
+  return source.database()
+}
+
+function requireTools(source: ReportSource): readonly ToolDescriptor[] {
+  if (source.tools === undefined) {
+    throw new Error('工具清单还没有准备好')
+  }
+  return source.tools()
 }
 
 function parseUnassignedList(value: unknown, timeZone: string): UnassignedListRequest {
@@ -120,48 +125,27 @@ function parseUnassignedList(value: unknown, timeZone: string): UnassignedListRe
   return { query: parseReportQuery(value, timeZone), includeHidden: false }
 }
 
-function reportEvents(source: ReportSource): ReportEvent[] {
-  const database = source.database()
-  const placements = readPlacements(database)
-  const workspaces = readEventWorkspaces(database)
-  const sessions = readEventSessions(database)
-  return readStoredEvents(database).map((event) => {
-    const identity = eventIdentity(event)
-    const stored = placements.get(identity)
-    const workspace = workspaces.get(identity) ?? null
-    const session = sessions.get(identity) ?? null
-    const placed = source.place?.(event) ?? {
-      projectId: stored?.projectId ?? null,
-      projectName: stored?.projectName ?? null,
-    }
-    const label = preferredDirectoryLabel(workspace?.label ?? null, stored?.directory?.label ?? null)
-    const directoryKey = workspace?.directoryKey ?? stored?.directory?.directoryKey ?? null
-    return {
-      event,
-      projectId: placed.projectId,
-      projectName: placed.projectName,
-      directory: directoryKey === null || label === null ? null : { directoryKey, label },
-      directories: stored?.directories ?? [],
-      session,
-    }
-  })
-}
-
 function parseReportQuery(value: unknown, timeZone: string): ReportQuery {
   if (typeof value !== 'object' || value === null) {
     throw new Error('报表查询无效')
   }
   const record = value as Record<string, unknown>
   const keys = Object.keys(record).sort()
-  const expected = ['endDay', 'model', 'projectId', 'startDay', 'timeZone', 'today', 'toolId']
+  const expected = ['endDay', 'groupId', 'model', 'projectId', 'startDay', 'timeZone', 'today', 'toolId']
   if (keys.length !== expected.length || expected.some((key, index) => keys[index] !== key)) {
     throw new Error('报表查询无效')
   }
   if (typeof record.timeZone !== 'string') {
     throw new Error('统计时区无效')
   }
+  const projectId = parseOptionalId(record.projectId, '项目')
+  const groupId = parseOptionalId(record.groupId, '分组')
+  if (projectId !== null && groupId !== null) {
+    throw new Error('项目与分组不可同时筛选')
+  }
   return {
-    projectId: parseOptionalId(record.projectId, '项目'),
+    projectId,
+    groupId,
     toolId: parseOptionalId(record.toolId, '工具'),
     model: parseOptionalId(record.model, '模型'),
     startDay: parseDay(record.startDay),
@@ -232,12 +216,4 @@ function parseAssignment(value: unknown): AssignmentRequest {
     projectId: record.projectId,
     remember: record.remember,
   }
-}
-
-function parseEventId(value: string): { toolId: string; sourceId: string; eventKey: string } {
-  const parts = value.split('\u0000')
-  if (parts.length !== 3 || parts.some((part) => part.length === 0)) {
-    throw new Error('归属记录无效')
-  }
-  return { toolId: parts[0] ?? '', sourceId: parts[1] ?? '', eventKey: parts[2] ?? '' }
 }
