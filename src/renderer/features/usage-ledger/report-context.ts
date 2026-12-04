@@ -4,8 +4,6 @@ import type { DateKey } from './types'
 export type ReportViewContext = {
   readonly key: DateKey
   readonly projectFilter: string
-  readonly toolFilter: string
-  readonly modelFilter: string
   readonly expandedKeys: readonly string[]
   readonly startDay: string
   readonly endDay: string
@@ -20,8 +18,6 @@ export function retainReportContext(
   return {
     key: current.key,
     projectFilter: current.projectFilter,
-    toolFilter: current.toolFilter,
-    modelFilter: current.modelFilter,
     expandedKeys: [...current.expandedKeys],
     startDay: followingToday ? today : current.startDay,
     endDay: followingToday ? today : current.endDay,

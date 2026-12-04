@@ -1,5 +1,5 @@
 import { Select } from 'antd'
-import { useCallback, useMemo, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
 import {
   Bar,
   BarChart,
@@ -22,11 +22,12 @@ import { TokenAmount } from './TokenAmount'
 import { TrendColumnHitLayer } from './TrendColumnHitLayer'
 import type { ToolIconName } from './types'
 
+export type TrendDimension = 'model' | 'tool'
+
 type UsageTrendChartProps = {
   trend: OverviewTrend
+  dimension: TrendDimension
 }
-
-type TrendDimension = 'model' | 'tool'
 
 type TrendRowBase = {
   readonly day: string
@@ -65,9 +66,32 @@ const dimensionOptions = [
   { value: 'tool', label: '按工具' },
 ] as const
 
-export function UsageTrendChart({ trend }: UsageTrendChartProps): ReactElement {
+export function UsageTrendDimensionSelect({
+  value,
+  onChange,
+}: {
+  value: TrendDimension
+  onChange: (dimension: TrendDimension) => void
+}): ReactElement {
+  return (
+    <label className="usage-trend-dimension">
+      <Select
+        aria-label="趋势维度"
+        variant="borderless"
+        value={value}
+        popupMatchSelectWidth={false}
+        options={dimensionOptions.map((option) => ({ value: option.value, label: option.label }))}
+        onChange={(next: TrendDimension) => {
+          onChange(next)
+        }}
+        suffixIcon={<ChevronIcon className="h-3.5 w-3.5 rotate-90" />}
+      />
+    </label>
+  )
+}
+
+export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): ReactElement {
   const theme = useLedgerChartTheme()
-  const [dimension, setDimension] = useState<TrendDimension>('model')
   const [hoveredDay, setHoveredDay] = useState<string | null>(null)
   const [hoveredSliceKey, setHoveredSliceKey] = useState<string | null>(null)
   const chart = useMemo(() => buildTrendChart(trend.points, dimension), [dimension, trend.points])
@@ -89,25 +113,15 @@ export function UsageTrendChart({ trend }: UsageTrendChartProps): ReactElement {
     setHoveredDay(day)
   }, [])
 
+  useEffect(() => {
+    setHoveredDay(null)
+    setHoveredSliceKey(null)
+  }, [dimension])
+
   return (
     <div className="usage-trend ledger-chart">
       <div className="usage-trend-toolbar">
         <span className="usage-trend-caption">{trend.caption}</span>
-        <label className="usage-trend-dimension">
-          <Select
-            aria-label="趋势维度"
-            variant="borderless"
-            value={dimension}
-            popupMatchSelectWidth={false}
-            options={dimensionOptions.map((option) => ({ value: option.value, label: option.label }))}
-            onChange={(value: TrendDimension) => {
-              setDimension(value)
-              setHoveredDay(null)
-              setHoveredSliceKey(null)
-            }}
-            suffixIcon={<ChevronIcon className="h-3.5 w-3.5 rotate-90" />}
-          />
-        </label>
       </div>
       <div
         className="usage-trend-chart"
@@ -158,8 +172,7 @@ export function UsageTrendChart({ trend }: UsageTrendChartProps): ReactElement {
                 dataKey={series.key}
                 stackId="usage"
                 fill={series.color}
-                isAnimationActive={hoveredDay === null && hoveredSliceKey === null}
-                animationDuration={520}
+                isAnimationActive={false}
                 stroke="none"
                 shape={stackedBarShape(chart.series, series.key)}
               >

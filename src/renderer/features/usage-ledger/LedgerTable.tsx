@@ -1,7 +1,7 @@
 import { memo, useMemo, type CSSProperties, type ReactElement } from 'react'
-import { Button, Table } from 'antd'
+import { Table } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { ChevronIcon, DownloadIcon, ToolGlyph } from './icons'
+import { ChevronIcon, ToolGlyph } from './icons'
 import { DurationAmount } from './DurationAmount'
 import { resizableTableComponents, sumColumnWidths, useLedgerResizableColumns } from './resizable-table'
 import { TokenAmount } from './TokenAmount'
@@ -11,10 +11,9 @@ type LedgerTableProps = {
   ledger: LedgerView
   expandedKeys: readonly string[]
   onToggle: (key: string) => void
-  onExport: () => void
 }
 
-function LedgerTableView({ ledger, expandedKeys, onToggle, onExport }: LedgerTableProps): ReactElement {
+function LedgerTableView({ ledger, expandedKeys, onToggle }: LedgerTableProps): ReactElement {
   const baseColumns = useMemo(
     () => createColumns(ledger.firstColumnTitle, expandedKeys, onToggle),
     [ledger.firstColumnTitle, expandedKeys, onToggle],
@@ -24,16 +23,8 @@ function LedgerTableView({ ledger, expandedKeys, onToggle, onExport }: LedgerTab
 
   return (
     <section className="overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--surface)]">
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-3">
+      <div className="border-b border-[var(--line)] px-5 py-3">
         <h2 className="m-0 text-base leading-6 tracking-[-0.02em]">{ledger.ledgerTitle}</h2>
-        <Button
-          type="text"
-          className="grid h-8 w-8 shrink-0 place-items-center p-0 text-[var(--muted)] hover:text-[var(--fg)]"
-          icon={<DownloadIcon className="h-[15px] w-[15px]" />}
-          aria-label="导出当前范围"
-          title="导出当前范围"
-          onClick={onExport}
-        />
       </div>
       {ledger.reportMessage !== null ? (
         <p className="mx-5 mt-4 mb-4 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 text-[13px] leading-6 text-[var(--fg-2)]" role="status">

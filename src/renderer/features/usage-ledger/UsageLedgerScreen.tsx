@@ -9,7 +9,9 @@ import { OverviewDashboard } from './OverviewDashboard'
 import { MetricStrip } from './MetricStrip'
 import { ProjectSidebar } from './ProjectSidebar'
 import { DateRangeCapsule } from './DateRangeCapsule'
-import { ReportToolbar } from './ReportToolbar'
+import { ReportRefreshShell } from './ReportRefreshShell'
+import { ScopeTrendCard } from './ScopeTrendCard'
+import { LedgerTableSkeleton, MetricStripSkeleton, OverviewDashboardSkeleton, ScopeTrendSkeleton } from './ReportSkeleton'
 import { SettingsDialog } from './SettingsDialog'
 import { UpdateConfirmDialog } from './UpdateConfirmDialog'
 import { useAppUpdate } from './useAppUpdate'
@@ -106,70 +108,68 @@ export function UsageLedgerScreen(): ReactElement {
             <div className="mx-auto flex min-h-full w-full max-w-[1430px] flex-col">
               <LedgerViewTransition viewKey={ledger.isOverview ? 'overview' : 'ledger'}>
                 <>
-                  <div className={`page-head${ledger.isOverview ? ' page-head-overview' : ''}`}>
+                  <div className="page-head page-head-overview">
                     <div className="page-head-main">
                       <h1 className="m-0 mb-1.5 text-[30px] leading-tight tracking-[-0.035em]">{ledger.pageTitle}</h1>
                       {ledger.pageSubtitle.length > 0 ? (
                         <p className="m-0 text-[13px] leading-relaxed text-[var(--muted)]">{ledger.pageSubtitle}</p>
                       ) : null}
                     </div>
-                    {ledger.isOverview ? (
-                      <div className="page-head-actions">
-                        <DateRangeCapsule
-                          dateLabel={ledger.dateLabel}
-                          dateStart={ledger.dateStart}
-                          dateEnd={ledger.dateEnd}
-                          today={ledger.today}
-                          onDateRange={ledger.setDateRange}
-                        />
-                        <Button
-                          type="text"
-                          className="overview-export grid h-9 w-9 shrink-0 place-items-center p-0 text-[var(--muted)] hover:text-[var(--fg)]"
-                          icon={<DownloadIcon className="h-[15px] w-[15px]" />}
-                          aria-label="导出当前范围"
-                          title="导出当前范围"
-                          onClick={ledger.exportCurrent}
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="mt-6">
-                    <MetricStrip totals={ledger.ledger.totals} />
-                  </div>
-                  <div className="mt-6">
-                    {ledger.isOverview ? null : (
-                      <ReportToolbar
+                    <div className="page-head-actions">
+                      <DateRangeCapsule
                         dateLabel={ledger.dateLabel}
                         dateStart={ledger.dateStart}
                         dateEnd={ledger.dateEnd}
                         today={ledger.today}
-                        toolFilter={ledger.toolFilter}
-                        modelFilter={ledger.modelFilter}
-                        toolOptions={ledger.toolOptions}
-                        modelOptions={ledger.modelOptions}
-                        toolIcon={ledger.toolIcon}
+                        pending={ledger.reportRefreshing}
                         onDateRange={ledger.setDateRange}
-                        onToolFilter={ledger.setToolFilter}
-                        onModelFilter={ledger.setModelFilter}
                       />
-                    )}
-                    {ledger.isOverview ? (
-                      <OverviewDashboard
-                        view={ledger.overview}
-                        dateLabel={ledger.dateLabel}
-                        pendingCount={ledger.pendingCount}
-                        onSelectScope={ledger.setProjectFilter}
-                        onOpenAssignment={ledger.openAssignment}
+                      <Button
+                        type="text"
+                        className="overview-export grid h-9 w-9 shrink-0 place-items-center p-0 text-[var(--muted)] hover:text-[var(--fg)]"
+                        icon={<DownloadIcon className="h-[15px] w-[15px]" />}
+                        aria-label="导出当前范围"
+                        title="导出当前范围"
+                        onClick={ledger.exportCurrent}
                       />
-                    ) : (
-                      <LedgerTable
-                        ledger={ledger.ledger}
-                        expandedKeys={ledger.expandedKeys}
-                        onToggle={ledger.toggleExpanded}
-                        onExport={ledger.exportCurrent}
-                      />
-                    )}
+                    </div>
                   </div>
+                  <div className={`mt-6${ledger.reportRefreshing ? ' ledger-metrics-stale' : ''}`}>
+                    {ledger.reportInitialLoad ? <MetricStripSkeleton /> : <MetricStrip totals={ledger.ledger.totals} />}
+                  </div>
+                  <ReportRefreshShell pending={ledger.reportRefreshing}>
+                    <div className="mt-6">
+                      {ledger.reportInitialLoad ? (
+                        ledger.isOverview ? (
+                          <OverviewDashboardSkeleton />
+                        ) : (
+                          <>
+                            <ScopeTrendSkeleton />
+                            <div className="mt-6">
+                              <LedgerTableSkeleton />
+                            </div>
+                          </>
+                        )
+                      ) : ledger.isOverview ? (
+                        <OverviewDashboard
+                          view={ledger.overview}
+                          dateLabel={ledger.dateLabel}
+                          onSelectScope={ledger.setProjectFilter}
+                        />
+                      ) : (
+                        <>
+                          <ScopeTrendCard trend={ledger.scopeTrend} />
+                          <div className="mt-6">
+                            <LedgerTable
+                              ledger={ledger.ledger}
+                              expandedKeys={ledger.expandedKeys}
+                              onToggle={ledger.toggleExpanded}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </ReportRefreshShell>
                   <WorkspacePathList paths={ledger.pageWorkspacePaths} />
                   {ledger.ledger.exclusionNote !== null ? (
                     <p className="ledger-exclusion-foot">{ledger.ledger.exclusionNote}</p>

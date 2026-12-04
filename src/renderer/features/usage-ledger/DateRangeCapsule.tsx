@@ -9,6 +9,7 @@ type DateRangeCapsuleProps = {
   dateStart: Dayjs
   dateEnd: Dayjs
   today: Dayjs
+  pending?: boolean
   onDateRange: (start: Dayjs, end: Dayjs) => void
 }
 
@@ -17,14 +18,15 @@ export function DateRangeCapsule({
   dateStart,
   dateEnd,
   today,
+  pending = false,
   onDateRange,
 }: DateRangeCapsuleProps): ReactElement {
   return (
-    <div className="date-range-capsule">
+    <div className={`date-range-capsule${pending ? ' is-pending' : ''}`}>
       <div className="date-range-capsule-shell" aria-hidden>
         <CalendarIcon className="date-range-capsule-icon" />
         <span className="date-range-capsule-label">{dateLabel}</span>
-        <ChevronIcon className="date-range-capsule-chevron" />
+        {pending ? <span className="date-range-capsule-spinner" /> : <ChevronIcon className="date-range-capsule-chevron" />}
       </div>
       <DatePicker.RangePicker
         aria-label="选择统计日期或范围"

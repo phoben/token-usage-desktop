@@ -185,7 +185,9 @@ test('an unscanned file is not stored as zero usage', async () => {
       store.events().map((event) => metricValue(event.usage.output)),
       [4],
     )
-    assert.equal(checkpoints.get('codex', sessionPathHash(gap)), null)
+    const failed = checkpoints.get('codex', sessionPathHash(gap))
+    assert.equal(failed?.complete, false)
+    assert.equal(failed?.failCount, 1)
     fail = false
     await scanSessionFiles(scanOptions(adapter, store, checkpoints))
     assert.deepEqual(

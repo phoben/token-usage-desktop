@@ -1,12 +1,12 @@
-import { isInsideDirectory } from '../../directory-exclusion'
 import type { BackfillProgress, BackfillToolProgress } from '../../../shared/contracts/backfill-progress'
 import { statDay } from '../usage/aggregate'
 import { sessionParserVersion } from './parser-version'
+import { isExcludedByPath, isExcludedSessionFile } from './session-exclusion'
 import { sessionPathHash } from './session-scan'
 import type { CheckpointStore } from './source-file-store'
 import type { Discovery, ListedSessionFile, SourceAdapter } from './types'
 
-export function readBackfillProgress(
+export async function readBackfillProgress(
   adapters: readonly SourceAdapter[],
   checkpoints: CheckpointStore,
   options: {
@@ -15,14 +15,14 @@ export function readBackfillProgress(
     readonly excludedDirectories?: readonly string[]
     readonly parserVersion?: number
   },
-): BackfillProgress {
+): Promise<BackfillProgress> {
   const parserVersion = options.parserVersion ?? sessionParserVersion
   const now = options.now ?? new Date()
   const today = statDay(now.toISOString(), options.timeZone)
   const excluded = options.excludedDirectories ?? []
   const tools: BackfillToolProgress[] = []
   for (const adapter of adapters) {
-    const row = toolProgress(adapter, checkpoints, parserVersion, today, options.timeZone, excluded)
+    const row = await toolProgress(adapter, checkpoints, parserVersion, today, options.timeZone, excluded)
     if (row !== null) {
       tools.push(row)
     }
@@ -30,19 +30,19 @@ export function readBackfillProgress(
   return { waveId: String(parserVersion), tools }
 }
 
-function toolProgress(
+async function toolProgress(
   adapter: SourceAdapter,
   checkpoints: CheckpointStore,
   parserVersion: number,
   today: string,
   timeZone: string,
   excluded: readonly string[],
-): BackfillToolProgress | null {
+): Promise<BackfillToolProgress | null> {
   const discovery = firstDiscovery(adapter)
   if (discovery === null || discovery.readability !== 'readable') {
     return null
   }
-  const files = listFiles(adapter).filter((file) => !isExcludedPath(file.path, excluded))
+  const files = await listScopedFiles(adapter, excluded)
   if (files.length === 0) {
     return null
   }
@@ -76,6 +76,24 @@ function toolProgress(
   }
 }
 
+async function listScopedFiles(adapter: SourceAdapter, excluded: readonly string[]): Promise<readonly ListedSessionFile[]> {
+  const listed = listFiles(adapter)
+  if (excluded.length === 0) {
+    return listed
+  }
+  const kept: ListedSessionFile[] = []
+  for (const file of listed) {
+    if (isExcludedByPath(file.path, excluded)) {
+      continue
+    }
+    if (await isExcludedSessionFile(file.path, excluded)) {
+      continue
+    }
+    kept.push(file)
+  }
+  return kept
+}
+
 function firstDiscovery(adapter: SourceAdapter): Discovery | null {
   try {
     return adapter.discover()[0] ?? null
@@ -94,10 +112,6 @@ function listFiles(adapter: SourceAdapter): readonly ListedSessionFile[] {
   } catch {
     return []
   }
-}
-
-function isExcludedPath(filePath: string, excluded: readonly string[]): boolean {
-  return excluded.some((directory) => isInsideDirectory(directory, filePath))
 }
 
 function isFileIndexed(checkpoints: CheckpointStore, toolId: string, file: ListedSessionFile, parserVersion: number): boolean {

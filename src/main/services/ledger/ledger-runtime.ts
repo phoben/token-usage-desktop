@@ -14,6 +14,7 @@ import { checkpointFromText, checkpointText, settleCalendar } from '../usage/day
 import { applyAttribution } from '../usage/apply-attribution'
 import { applyProjectGroupLayout, createProjectGroup, deleteProjectGroup } from '../usage/group-store'
 import { loadUnassignedItems, loadUsageReport, loadWorkbookBytes } from '../usage/load-report'
+import { invalidateReportSourceCache } from '../usage/report-source-cache'
 import { applyAssignmentRequest, applySuppressRequest } from '../usage/report-actions'
 import { createSqliteEventStore, readEventTimes } from '../usage/sqlite-store'
 import { createSqliteTurnDurationStore } from '../usage/turn-duration-store'
@@ -64,6 +65,11 @@ export function startLedgerRuntime(options: {
   let started = false
   let closed = false
 
+  function markLedgerDataChanged(): void {
+    invalidateReportSourceCache()
+    options.notifyUpdated()
+  }
+
   function settle(): void {
     const file = path.join(options.userData, 'day-checkpoint')
     let text: string | null = null
@@ -97,22 +103,24 @@ export function startLedgerRuntime(options: {
     },
     assign(request) {
       applyAssignmentRequest(database, request)
+      markLedgerDataChanged()
     },
     suppress(request) {
       applySuppressRequest(database, request)
+      markLedgerDataChanged()
     },
     createGroup(name) {
       const groupId = createProjectGroup(database, name)
-      options.notifyUpdated()
+      markLedgerDataChanged()
       return groupId
     },
     deleteGroup(groupId) {
       deleteProjectGroup(database, groupId)
-      options.notifyUpdated()
+      markLedgerDataChanged()
     },
     applyGroupLayout(patch) {
       applyProjectGroupLayout(database, patch)
-      options.notifyUpdated()
+      markLedgerDataChanged()
     },
     setIntervalMs(next) {
       intervalMs = next
@@ -151,6 +159,11 @@ export function startLedgerRuntime(options: {
       started = true
       settle()
       const checkpoints = createSqliteCheckpointStore(database)
+      const timeZone = readWindowsTimeZone()
+      void readBackfillProgress(productionAdapters, checkpoints, {
+        timeZone,
+        excludedDirectories: readExcludedDirectories(options.userData),
+      }).then(options.notifyBackfill)
       const adapters = productionAdapters.map((adapter) => ({
         ...adapter,
         parseSessionFile: (filePath: string) => options.parseFile(adapter.descriptor.toolId, filePath),
@@ -162,7 +175,7 @@ export function startLedgerRuntime(options: {
         markerPath: repositoryProfileMarker(options.userData),
       }).then((renamed) => {
         if (renamed) {
-          options.notifyUpdated()
+          markLedgerDataChanged()
         }
       })
       void backfillEventSessions({
@@ -172,7 +185,7 @@ export function startLedgerRuntime(options: {
         markerPath: sessionLayerMarker(options.userData),
       }).then((linked) => {
         if (linked) {
-          options.notifyUpdated()
+          markLedgerDataChanged()
         }
       })
       ingestion = startIngestion(adapters, createSqliteEventStore(database), {
@@ -194,14 +207,12 @@ export function startLedgerRuntime(options: {
         },
         onActivity: options.notifyActivity,
         onProgress() {
-          options.notifyBackfill(
-            readBackfillProgress(productionAdapters, checkpoints, {
-              timeZone: readWindowsTimeZone(),
-              excludedDirectories: readExcludedDirectories(options.userData),
-            }),
-          )
+          void readBackfillProgress(productionAdapters, checkpoints, {
+            timeZone: readWindowsTimeZone(),
+            excludedDirectories: readExcludedDirectories(options.userData),
+          }).then(options.notifyBackfill)
         },
-        onCommitted: options.notifyUpdated,
+        onCommitted: markLedgerDataChanged,
         excludedDirectories: () => readExcludedDirectories(options.userData),
       })
     },

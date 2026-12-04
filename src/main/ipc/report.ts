@@ -9,6 +9,7 @@ import type { ToolDescriptor } from '../services/ingestion/types'
 import type { StoredEvent } from '../services/usage/event'
 import { loadUnassignedItems, loadUsageReport, loadWorkbookBytes } from '../services/usage/load-report'
 import { applyAssignmentRequest, applySuppressRequest } from '../services/usage/report-actions'
+import { invalidateReportSourceCache } from '../services/usage/report-source-cache'
 
 type ReportPlacement = {
   projectId: string | null
@@ -19,6 +20,7 @@ type ReportSource = {
   database?(): BetterSqlite3.Database
   tools?(): readonly ToolDescriptor[]
   onQuery?(): void
+  onQueryDone?(): void
   /** 正式入口把查询交给账本线程。窗口验收仍直接读本进程里的测试库。 */
   queryReport?(query: ReportQuery): Promise<UsageReport>
   unassignedReport?(request: UnassignedListRequest): Promise<readonly UnassignedItem[]>
@@ -35,17 +37,21 @@ type ReportSource = {
 }
 
 export function registerReportIpc(source: ReportSource): void {
-  ipcMain.handle(reportChannels.query, (_event, payload: unknown): UsageReport | Promise<UsageReport> => {
+  ipcMain.handle(reportChannels.query, async (_event, payload: unknown): Promise<UsageReport> => {
     source.onQuery?.()
-    const query = parseReportQuery(payload, source.resolveTimeZone?.() ?? 'Asia/Shanghai')
-    if (source.queryReport !== undefined) {
-      return source.queryReport(query)
+    try {
+      const query = parseReportQuery(payload, source.resolveTimeZone?.() ?? 'Asia/Shanghai')
+      if (source.queryReport !== undefined) {
+        return await source.queryReport(query)
+      }
+      return loadUsageReport(requireDatabase(source), requireTools(source), query, {
+        includeUnassignedItems: false,
+        excludedDirectories: source.excludedDirectories?.() ?? [],
+        ...(source.place === undefined ? {} : { place: source.place }),
+      })
+    } finally {
+      source.onQueryDone?.()
     }
-    return loadUsageReport(requireDatabase(source), requireTools(source), query, {
-      includeUnassignedItems: false,
-      excludedDirectories: source.excludedDirectories?.() ?? [],
-      ...(source.place === undefined ? {} : { place: source.place }),
-    })
   })
   ipcMain.handle(reportChannels.unassigned, (_event, payload: unknown): readonly UnassignedItem[] | Promise<readonly UnassignedItem[]> => {
     const listRequest = parseUnassignedList(payload, source.resolveTimeZone?.() ?? 'Asia/Shanghai')
@@ -89,6 +95,7 @@ export function registerReportIpc(source: ReportSource): void {
       return
     }
     applyAssignmentRequest(requireDatabase(source), request)
+    invalidateReportSourceCache()
   })
   ipcMain.handle(reportChannels.suppress, async (_event, payload: unknown): Promise<void> => {
     const request = parseSuppress(payload)
@@ -97,6 +104,7 @@ export function registerReportIpc(source: ReportSource): void {
       return
     }
     applySuppressRequest(requireDatabase(source), request)
+    invalidateReportSourceCache()
   })
 }
 

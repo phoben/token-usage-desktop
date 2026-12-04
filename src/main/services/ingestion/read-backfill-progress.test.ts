@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -12,7 +12,7 @@ import type { Discovery, ListedSessionFile, ReadBatch, SourceAdapter } from './t
 const now = new Date('2026-12-04T04:00:00.000Z')
 const historyMs = now.getTime() - 48 * 60 * 60 * 1000
 
-test('backfill progress counts today and older files separately', () => {
+test('backfill progress counts today and older files separately', async () => {
   const todayFile = file('D:/logs/today.jsonl', 10, now.getTime())
   const olderFile = file('D:/logs/older.jsonl', 20, historyMs)
   const checkpoints = createMemoryCheckpointStore()
@@ -24,7 +24,7 @@ test('backfill progress counts today and older files separately', () => {
     parserVersion: 3,
     complete: true,
   })
-  const progress = readBackfillProgress([stub('codex', 'Codex', 'readable', [todayFile, olderFile])], checkpoints, {
+  const progress = await readBackfillProgress([stub('codex', 'Codex', 'readable', [todayFile, olderFile])], checkpoints, {
     timeZone: 'Asia/Shanghai',
     now,
     parserVersion: 3,
@@ -43,7 +43,7 @@ test('backfill progress counts today and older files separately', () => {
   assert.equal(JSON.stringify(progress).includes('D:/logs'), false)
 })
 
-test('a parser version change makes indexed files pending again', () => {
+test('a parser version change makes indexed files pending again', async () => {
   const todayFile = file('D:/logs/today.jsonl', 10, now.getTime())
   const checkpoints = createMemoryCheckpointStore()
   checkpoints.save({
@@ -54,7 +54,7 @@ test('a parser version change makes indexed files pending again', () => {
     parserVersion: 2,
     complete: true,
   })
-  const progress = readBackfillProgress([stub('codex', 'Codex', 'readable', [todayFile])], checkpoints, {
+  const progress = await readBackfillProgress([stub('codex', 'Codex', 'readable', [todayFile])], checkpoints, {
     timeZone: 'Asia/Shanghai',
     now,
     parserVersion: 3,
@@ -63,18 +63,39 @@ test('a parser version change makes indexed files pending again', () => {
   assert.equal(progress.tools[0]?.todayTotal, 1)
 })
 
-test('excluded directories and missing sources stay out of the banner', () => {
+test('excluded directories and missing sources stay out of the banner', async () => {
   const home = path.join(tmpdir(), `ledger-backfill-${Date.now()}`)
   mkdirSync(home, { recursive: true })
   const filePath = path.join(home, 'skip.jsonl')
   writeFileSync(filePath, '{}\n', 'utf8')
   const skipped = file(filePath, 2, now.getTime())
-  const progress = readBackfillProgress(
+  const progress = await readBackfillProgress(
     [stub('codex', 'Codex', 'readable', [skipped]), stub('claude-code', 'Claude Code', 'not-found', [])],
     createMemoryCheckpointStore(),
     { timeZone: 'Asia/Shanghai', now, parserVersion: 3, excludedDirectories: [home] },
   )
   assert.deepEqual(progress.tools, [])
+})
+
+test('excluded workspace evidence keeps session files out of backfill totals', async () => {
+  const home = path.join(tmpdir(), `ledger-backfill-evidence-${Date.now()}`)
+  const sessions = path.join(home, 'sessions')
+  mkdirSync(sessions, { recursive: true })
+  const workspace = path.join(home, 'workspace')
+  mkdirSync(workspace, { recursive: true })
+  const filePath = path.join(sessions, 'one.jsonl')
+  writeFileSync(
+    filePath,
+    `${JSON.stringify({ type: 'session_meta', payload: { cwd: workspace } })}\n`,
+    'utf8',
+  )
+  const progress = await readBackfillProgress(
+    [stub('codex', 'Codex', 'readable', [file(filePath, 40, now.getTime())])],
+    createMemoryCheckpointStore(),
+    { timeZone: 'Asia/Shanghai', now, parserVersion: 3, excludedDirectories: [workspace] },
+  )
+  assert.deepEqual(progress.tools, [])
+  rmSync(home, { recursive: true, force: true })
 })
 
 test('emit budget allows the first send and then waits', () => {

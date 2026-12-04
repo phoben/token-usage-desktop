@@ -55,4 +55,4 @@
 
 ## 技术备注
 
-实施方案在 `design.md`，执行顺序在 `implement.md`，译栈依据在 `research/lingostack-updater.md`。
+实施方案在 `design.md`，执行顺序在 `implement.md`，译栈依据在 `research/lingostack-updater.md`。人工发布与隔离验收教程见 `docs/在线更新-人工发布与验收.md`。

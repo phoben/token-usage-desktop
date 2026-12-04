@@ -38,6 +38,16 @@ test('deriveLedgerStatus shows backfill while idle ingestion catches up', () => 
   assert.equal(status.busy, true)
 })
 
+test('deriveLedgerStatus prefers reading over backfill', () => {
+  const status = deriveLedgerStatus({
+    activity: 'idle',
+    backfill: pendingBackfill,
+    reading: true,
+  })
+  assert.equal(status.label, '正在读取账本')
+  assert.equal(status.busy, true)
+})
+
 test('deriveLedgerStatus is ready only when idle with no pending backfill', () => {
   const done: BackfillProgress = {
     ...pendingBackfill,

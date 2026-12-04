@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
 import { statSync } from 'node:fs'
 import path from 'node:path'
-import { isInsideDirectory } from '../../directory-exclusion'
-import { readLeadingEvidence } from './sources/codex/identity'
+import { isExcludedSessionFile } from './session-exclusion'
 import { statDay } from '../usage/aggregate'
 import type { ScanActivity } from '../../../shared/contracts/scan-activity'
 import { applyEvents, type EventStore } from '../usage/apply'
@@ -116,7 +115,7 @@ export async function scanSessionFiles(options: {
         return
       }
       options.onActivity?.('scanning')
-      if (excluded.length > 0 && (await isExcludedSession(file.path, excluded))) {
+      if (excluded.length > 0 && (await isExcludedSessionFile(file.path, excluded))) {
         continue
       }
       const pathHash = sessionPathHash(file.path)
@@ -134,6 +133,7 @@ export async function scanSessionFiles(options: {
       try {
         parsed = await parse(file.path)
       } catch {
+        recordParseFailure(options.checkpoints, commit, adapter.descriptor.toolId, pathHash, file, parserVersion)
         continue
       }
       const fresh = stamp(file.path)
@@ -187,11 +187,13 @@ export async function scanSessionFiles(options: {
                 mtimeMs: fresh.mtimeMs,
                 parserVersion,
                 complete: true,
+                failCount: 0,
               })
             }
           })
         }
       } catch {
+        recordParseFailure(options.checkpoints, commit, adapter.descriptor.toolId, pathHash, file, parserVersion)
         continue
       }
       wrote = true
@@ -217,17 +219,29 @@ export async function scanSessionFiles(options: {
 }
 
 const writeBatchSize = 200
+const maxParseFailures = 3
 
-async function isExcludedSession(filePath: string, excluded: readonly string[]): Promise<boolean> {
-  if (excluded.some((directory) => isInsideDirectory(directory, filePath))) {
-    return true
-  }
-  try {
-    const evidence = await readLeadingEvidence(filePath)
-    return evidence !== null && excluded.some((directory) => isInsideDirectory(directory, evidence.label))
-  } catch {
-    return false
-  }
+function recordParseFailure(
+  checkpoints: CheckpointStore,
+  commit: (work: () => void) => void,
+  toolId: string,
+  pathHash: string,
+  file: ListedSessionFile,
+  parserVersion: number,
+): void {
+  const saved = checkpoints.get(toolId, pathHash)
+  const failCount = (saved?.failCount ?? 0) + 1
+  commit(() => {
+    checkpoints.save({
+      toolId,
+      pathHash,
+      size: file.size,
+      mtimeMs: file.mtimeMs,
+      parserVersion,
+      complete: failCount >= maxParseFailures,
+      failCount,
+    })
+  })
 }
 
 function stamp(filePath: string): ListedSessionFile | null {

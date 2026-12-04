@@ -1,20 +1,11 @@
 import type BetterSqlite3 from 'better-sqlite3'
 import type { ReportQuery, UnassignedItem, UsageReport } from '../../../shared/contracts/usage-report'
 import type { ToolDescriptor } from '../ingestion/types'
-import {
-  preferredDirectoryLabel,
-  readEventSessions,
-  readEventWorkspaces,
-  readPlacements,
-  readProjectCatalog,
-  readSuppressedUnassigned,
-} from './assignment-store'
 import { buildSidebarLayout, readGroupMemberIds } from './group-store'
 import { buildWorkbookSnapshot } from './export-snapshot'
-import { eventIdentity, type StoredEvent } from './event'
-import { buildUsageReport, type ReportEvent } from './report'
-import { readStoredEvents } from './sqlite-store'
-import { readStoredTurnDurations } from './turn-duration-store'
+import type { StoredEvent } from './event'
+import { buildUsageReport } from './report'
+import { readReportSourceBundle } from './report-source-cache'
 import { workbookBytes } from './write-workbook'
 
 type SqliteDatabase = BetterSqlite3.Database
@@ -37,14 +28,15 @@ export function loadUsageReport(
   query: ReportQuery,
   options?: LoadReportOptions,
 ): UsageReport {
+  const source = readReportSourceBundle(database, options?.place)
   const groupMemberIds = query.groupId === null ? undefined : readGroupMemberIds(database, query.groupId)
-  const report = buildUsageReport(readReportEvents(database, options?.place), query, tools, {
+  const report = buildUsageReport(source.events, query, tools, {
     ...(options?.includeUnassignedItems === undefined ? {} : { includeUnassignedItems: options.includeUnassignedItems }),
     ...(options?.includeHiddenUnassigned === undefined ? {} : { includeHiddenUnassigned: options.includeHiddenUnassigned }),
-    suppressedUnassignedIds: readSuppressedUnassigned(database),
+    suppressedUnassignedIds: source.suppressedUnassignedIds,
     excludedDirectories: options?.excludedDirectories ?? [],
-    projectCatalog: readProjectCatalog(database),
-    turnDurations: readStoredTurnDurations(database),
+    projectCatalog: source.projectCatalog,
+    turnDurations: source.turnDurations,
     ...(groupMemberIds === undefined ? {} : { groupMemberIds }),
   })
   const layout = buildSidebarLayout(database, report.projectReferences)
@@ -75,29 +67,4 @@ export async function loadWorkbookBytes(
   return workbookBytes(buildWorkbookSnapshot(report, query, exportedAt))
 }
 
-function readReportEvents(database: SqliteDatabase, place?: (event: StoredEvent) => ReportPlacement): ReportEvent[] {
-  const placements = readPlacements(database)
-  const workspaces = readEventWorkspaces(database)
-  const sessions = readEventSessions(database)
-  return readStoredEvents(database).map((event) => {
-    const identity = eventIdentity(event)
-    const stored = placements.get(identity)
-    const workspace = workspaces.get(identity) ?? null
-    const session = sessions.get(identity) ?? null
-    const placed = place?.(event) ?? {
-      projectId: stored?.projectId ?? null,
-      projectName: stored?.projectName ?? null,
-    }
-    const label = preferredDirectoryLabel(workspace?.label ?? null, stored?.directory?.label ?? null)
-    const directoryKey = workspace?.directoryKey ?? stored?.directory?.directoryKey ?? null
-    return {
-      event,
-      projectId: placed.projectId,
-      projectName: placed.projectName,
-      directory: directoryKey === null || label === null ? null : { directoryKey, label },
-      directories: stored?.directories ?? [],
-      session,
-    }
-  })
-}
 

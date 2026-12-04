@@ -692,6 +692,193 @@
     cursor: pointer;
   }
 
+  .ledger-a11y-busy {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    white-space: nowrap;
+    border: 0;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .ledger-report-shell {
+    position: relative;
+  }
+
+  .ledger-report-progress {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 2;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--line) 70%, transparent);
+    pointer-events: none;
+  }
+
+  .ledger-report-progress::before {
+    display: block;
+    width: 42%;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, transparent, var(--info), transparent);
+    animation: ledger-report-progress 1.05s ease-in-out infinite;
+    content: '';
+  }
+
+  .ledger-report-shell.is-pending .ledger-report-body {
+    opacity: 0.58;
+    transition: opacity 160ms ease-out;
+    pointer-events: none;
+  }
+
+  .ledger-metrics-stale {
+    opacity: 0.58;
+    transition: opacity 160ms ease-out;
+  }
+
+  .date-range-capsule.is-pending .date-range-capsule-label {
+    color: var(--muted);
+  }
+
+  .date-range-capsule-spinner {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    border: 1.5px solid color-mix(in oklch, var(--muted) 35%, transparent);
+    border-top-color: var(--info);
+    border-radius: 50%;
+    animation: ledger-inline-spin 0.75s linear infinite;
+  }
+
+  .ledger-skeleton {
+    border-radius: 6px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklch, var(--line) 75%, transparent) 0%,
+      color-mix(in oklch, var(--line) 35%, transparent) 45%,
+      color-mix(in oklch, var(--line) 75%, transparent) 100%
+    );
+    background-size: 220% 100%;
+    animation: ledger-skeleton-shimmer 1.35s ease-in-out infinite;
+  }
+
+  .ledger-skeleton-label {
+    width: 56%;
+    height: 12px;
+  }
+
+  .ledger-skeleton-metric {
+    width: 72%;
+    max-width: 112px;
+    height: 22px;
+  }
+
+  .ledger-skeleton-foot {
+    width: 88%;
+    height: 10px;
+  }
+
+  .ledger-skeleton-panel-title {
+    width: 96px;
+    height: 14px;
+  }
+
+  .ledger-skeleton-panel-hint {
+    width: 64px;
+    height: 11px;
+  }
+
+  .ledger-skeleton-chart {
+    width: 100%;
+    border-radius: 10px;
+  }
+
+  .ledger-skeleton-title {
+    width: 112px;
+    height: 18px;
+  }
+
+  .ledger-skeleton-table-head {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+    padding: 12px 20px;
+  }
+
+  .ledger-skeleton-table-head .ledger-skeleton {
+    height: 12px;
+  }
+
+  .ledger-skeleton-table-body {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ledger-skeleton-table-row {
+    display: grid;
+    grid-template-columns: 2fr repeat(4, 1fr);
+    gap: 12px;
+    border-bottom: 1px solid color-mix(in oklch, var(--line) 65%, transparent);
+    padding: 14px 20px;
+  }
+
+  .ledger-skeleton-table-row .ledger-skeleton {
+    height: 14px;
+  }
+
+  .ledger-skeleton-cell {
+    width: 72%;
+  }
+
+  @keyframes ledger-report-progress {
+    from {
+      transform: translateX(-120%);
+    }
+    to {
+      transform: translateX(320%);
+    }
+  }
+
+  @keyframes ledger-skeleton-shimmer {
+    from {
+      background-position: 120% 0;
+    }
+    to {
+      background-position: -120% 0;
+    }
+  }
+
+  @keyframes ledger-inline-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ledger-report-progress::before,
+    .ledger-skeleton,
+    .date-range-capsule-spinner {
+      animation: none;
+    }
+
+    .ledger-report-shell.is-pending .ledger-report-body,
+    .ledger-metrics-stale {
+      transition: none;
+    }
+  }
+
+  .scope-trend .overview-panel {
+    animation: none;
+  }
+
   .overview-dash {
     margin-top: 20px;
     animation: overview-enter 420ms cubic-bezier(0.2, 0, 0, 1) both;
@@ -976,40 +1163,6 @@
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-  }
-
-  .overview-pending-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border: 1px solid color-mix(in oklch, var(--warn) 40%, var(--line));
-    border-radius: 999px;
-    background: color-mix(in oklch, var(--warn) 12%, var(--surface));
-    color: var(--fg);
-    font: inherit;
-    cursor: pointer;
-    transition: background 150ms ease-out;
-  }
-
-  .overview-pending-chip:hover {
-    background: color-mix(in oklch, var(--warn) 18%, var(--surface));
-  }
-
-  .overview-pending-chip-title {
-    color: var(--warn);
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .overview-pending-chip-count {
-    min-width: 1.25rem;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: color-mix(in oklch, var(--warn) 22%, transparent);
-    color: var(--fg-2);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
   }
 
   .overview-panel-title {

@@ -188,4 +188,43 @@ test('presentOverview ranks projects and merges tools', () => {
   assert.equal(view.trend.peak, 300)
   assert.equal(view.trend.points[2]?.models.length, 2)
   assert.equal(view.trend.points[2]?.tools[0]?.label, 'Codex')
+  assert.equal(view.rangeHasKnownUsage, true)
+})
+
+test('presentOverview marks an empty in-range day when trend keeps history', () => {
+  const view = presentOverview({
+    ...base,
+    totals: {
+      input: { state: 'unknown' },
+      output: { state: 'unknown' },
+      cache: { state: 'unknown' },
+      total: { state: 'unknown' },
+      duration: { state: 'unknown' },
+    },
+    projectsInScope: [],
+    toolDistribution: [],
+    allToday: { state: 'unknown' },
+    dailyTrend: {
+      startDay: '2026-11-22',
+      endDay: '2026-12-05',
+      rangeStartDay: '2026-12-05',
+      rangeEndDay: '2026-12-05',
+      points: [
+        {
+          day: '2026-12-04',
+          total: { state: 'known', value: 120 },
+          tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 120 } }],
+          models: [],
+        },
+        {
+          day: '2026-12-05',
+          total: { state: 'unknown' },
+          tools: [],
+          models: [],
+        },
+      ],
+    },
+  })
+  assert.equal(view.rangeHasKnownUsage, false)
+  assert.equal(view.latestKnownTrendDay, '2026-12-04')
 })

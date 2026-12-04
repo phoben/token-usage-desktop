@@ -57,6 +57,28 @@ export function aggregateAssignmentRecords(records: readonly AssignmentRecord[])
     })
 }
 
+export function removeAssignedWorkspaces(
+  records: readonly AssignmentRecord[],
+  selectedWorkspaceIds: ReadonlySet<string>,
+): readonly AssignmentRecord[] {
+  if (selectedWorkspaceIds.size === 0) {
+    return records
+  }
+  return records.filter((record) => !selectedWorkspaceIds.has(workspaceGroupKey(record)))
+}
+
+export function markWorkspacesHidden(
+  records: readonly AssignmentRecord[],
+  selectedWorkspaceIds: ReadonlySet<string>,
+): readonly AssignmentRecord[] {
+  if (selectedWorkspaceIds.size === 0) {
+    return records
+  }
+  return records.map((record) =>
+    selectedWorkspaceIds.has(workspaceGroupKey(record)) ? { ...record, hidden: true } : record,
+  )
+}
+
 export function eventIdsForWorkspaceSelection(
   records: readonly AssignmentRecord[],
   selectedWorkspaceIds: ReadonlySet<string>,

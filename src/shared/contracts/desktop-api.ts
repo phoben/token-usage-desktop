@@ -37,6 +37,7 @@ export type DesktopApi = {
   scan: {
     onStatus: (listener: (status: LedgerStatus) => void) => () => void
     onUpdated: (listener: () => void) => () => void
+    readStatus: () => Promise<LedgerStatus | null>
     readSources: () => Promise<readonly ToolSourceStatus[]>
   }
   groups: {

@@ -36,6 +36,7 @@ const api: DesktopApi = {
   scan: {
     onStatus: (listener) => subscribeStatus(listener),
     onUpdated: (listener) => subscribeUpdated(listener),
+    readStatus: () => ipcRenderer.invoke(scanChannels.readStatus) as Promise<LedgerStatus | null>,
     readSources: () => ipcRenderer.invoke(scanChannels.sources),
   },
   settings: {

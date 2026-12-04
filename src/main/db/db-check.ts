@@ -70,6 +70,7 @@ function assertBaselineOnce(filePath: string): void {
   const turnDurationsAt = readAppliedAt(first, '0009_turn_durations')
   const reportIndexesAt = readAppliedAt(first, '0010_report_indexes')
   const projectGroupsAt = readAppliedAt(first, '0011_project_groups')
+  const sourceFileFailuresAt = readAppliedAt(first, '0012_source_file_failures')
   first.close()
 
   const second = new Database(filePath)
@@ -85,14 +86,15 @@ function assertBaselineOnce(filePath: string): void {
   assert.equal(readAppliedAt(second, '0009_turn_durations'), turnDurationsAt)
   assert.equal(readAppliedAt(second, '0010_report_indexes'), reportIndexesAt)
   assert.equal(readAppliedAt(second, '0011_project_groups'), projectGroupsAt)
-  assert.equal(countRows(second, 'schema_migrations'), 11)
+  assert.equal(readAppliedAt(second, '0012_source_file_failures'), sourceFileFailuresAt)
+  assert.equal(countRows(second, 'schema_migrations'), 12)
   assert.equal(countRows(second, 'project_groups'), 1)
   assert.equal(indexCount(second, 'usage_events_occurred_at'), 1)
   assert.equal(indexCount(second, 'turn_durations_ended_at'), 1)
   const columns = second.prepare('PRAGMA table_info(source_files)').all() as { name: string }[]
   assert.deepEqual(
     columns.map((column) => column.name).sort(),
-    ['complete', 'mtime_ms', 'parser_version', 'path_hash', 'size_bytes', 'tool_id'],
+    ['complete', 'fail_count', 'mtime_ms', 'parser_version', 'path_hash', 'size_bytes', 'tool_id'],
   )
   const projectColumns = second.prepare('PRAGMA table_info(projects)').all() as { name: string }[]
   assert.deepEqual(
@@ -115,18 +117,18 @@ function assertBaselineOnce(filePath: string): void {
 function assertProbeOnce(filePath: string): void {
   const migrations = [
     ...bundledMigrations,
-    { version: '0012_probe', sql: probeSql },
+    { version: '0013_probe', sql: probeSql },
   ]
   const first = new Database(filePath)
   migrate(first, migrations)
-  const appliedAt = readAppliedAt(first, '0012_probe')
+  const appliedAt = readAppliedAt(first, '0013_probe')
   first.close()
 
   const second = new Database(filePath)
   migrate(second, migrations)
   assert.equal(countRows(second, 'probe'), 1)
-  assert.equal(countRows(second, 'schema_migrations'), 12)
-  assert.equal(readAppliedAt(second, '0012_probe'), appliedAt)
+  assert.equal(countRows(second, 'schema_migrations'), 13)
+  assert.equal(readAppliedAt(second, '0013_probe'), appliedAt)
   second.close()
 }
 

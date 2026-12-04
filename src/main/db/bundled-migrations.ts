@@ -9,6 +9,7 @@ import sessionTitle from './migrations/0008_session_title.sql?raw'
 import turnDurations from './migrations/0009_turn_durations.sql?raw'
 import reportIndexes from './migrations/0010_report_indexes.sql?raw'
 import projectGroups from './migrations/0011_project_groups.sql?raw'
+import sourceFileFailures from './migrations/0012_source_file_failures.sql?raw'
 
 export const bundledMigrations = [
   { version: '0001_baseline', sql: baseline },
@@ -22,4 +23,5 @@ export const bundledMigrations = [
   { version: '0009_turn_durations', sql: turnDurations },
   { version: '0010_report_indexes', sql: reportIndexes },
   { version: '0011_project_groups', sql: projectGroups },
+  { version: '0012_source_file_failures', sql: sourceFileFailures },
 ] as const

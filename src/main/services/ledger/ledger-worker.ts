@@ -22,6 +22,7 @@ let statusTracker: LedgerStatusTracker | null = null
 let parseFile: (toolId: string, filePath: string) => Promise<ParsedSessionFile> = () => Promise.reject(new Error('解析线程还没有接上'))
 const pendingParses = new Map<number, ParseWaiter>()
 let nextParseId = 0
+const parseTimeoutMs = 5 * 60 * 1000
 
 parent.on('message', (message: LedgerRequest | LedgerPortMessage) => {
   if (message.type === 'parse-port') {
@@ -51,7 +52,22 @@ function bindParsePort(port: MessagePort): void {
     const id = nextParseId
     nextParseId += 1
     return new Promise((resolve, reject) => {
-      pendingParses.set(id, { resolve, reject })
+      const timer = setTimeout(() => {
+        if (!pendingParses.delete(id)) {
+          return
+        }
+        reject(new Error('解析超时'))
+      }, parseTimeoutMs)
+      pendingParses.set(id, {
+        resolve(value) {
+          clearTimeout(timer)
+          resolve(value)
+        },
+        reject(error) {
+          clearTimeout(timer)
+          reject(error)
+        },
+      })
       port.postMessage({ id, toolId, filePath })
     })
   }

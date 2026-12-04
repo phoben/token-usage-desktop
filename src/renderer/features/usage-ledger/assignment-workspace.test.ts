@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { aggregateAssignmentRecords, eventIdsForWorkspaceSelection, workspaceGroupKey } from './assignment-workspace'
+import {
+  aggregateAssignmentRecords,
+  eventIdsForWorkspaceSelection,
+  markWorkspacesHidden,
+  removeAssignedWorkspaces,
+  workspaceGroupKey,
+} from './assignment-workspace'
 import type { AssignmentRecord } from './types'
 
 function record(partial: Partial<AssignmentRecord> & Pick<AssignmentRecord, 'id'>): AssignmentRecord {
@@ -45,6 +51,33 @@ test('assignment workspaces group by directory path and sum usage', () => {
   assert.equal(main.total, 31)
   assert.deepEqual(main.eventIds, ['b', 'a'])
   assert.equal(workspaceGroupKey(record({ id: 'x', workspacePath: 'D:/sample/main' })), 'path:D:/sample/main')
+})
+
+test('assigned workspaces are removed optimistically', () => {
+  const records = [
+    record({ id: 'a' }),
+    record({ id: 'b', occurredAt: '2026-12-04T11:00:00.000Z' }),
+    record({ id: 'c', workspacePath: 'D:/sample/clone' }),
+  ]
+  const rows = aggregateAssignmentRecords(records)
+  const selected = new Set([rows[0]?.id ?? ''])
+  const remaining = removeAssignedWorkspaces(records, selected)
+  assert.equal(remaining.length, 1)
+  assert.equal(remaining[0]?.id, 'c')
+})
+
+test('hidden workspaces stay in list when showing suppressed rows', () => {
+  const records = [
+    record({ id: 'a' }),
+    record({ id: 'b', occurredAt: '2026-12-04T11:00:00.000Z' }),
+    record({ id: 'c', workspacePath: 'D:/sample/clone' }),
+  ]
+  const rows = aggregateAssignmentRecords(records)
+  const selected = new Set([rows[0]?.id ?? ''])
+  const hidden = markWorkspacesHidden(records, selected)
+  assert.equal(hidden.length, 3)
+  assert.equal(hidden.filter((item) => item.hidden).length, 2)
+  assert.equal(hidden.find((item) => item.id === 'c')?.hidden, false)
 })
 
 test('assignment workspace selection expands to event ids', () => {

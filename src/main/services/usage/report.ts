@@ -136,8 +136,9 @@ function dailyTrend(
   const filters = { project: true, tool: true, model: true } as const
   const window = trendWindow(query)
   const trendEvents = select(events, { ...query, startDay: window.startDay, endDay: window.endDay }, filters, groupMemberIds)
+  const eventsByDay = bucketEventsByDay(trendEvents, query.timeZone)
   const points = enumerateCalendarDays(window.startDay, window.endDay).map((day) => {
-    const dayEvents = trendEvents.filter((item) => dayOf(item, query.timeZone) === day)
+    const dayEvents = eventsByDay.get(day) ?? []
     return {
       day,
       total: usageFrom(
@@ -683,6 +684,20 @@ function describeTool(tools: readonly ToolDescriptor[], toolId: string): { name:
     return { name: toolId, iconKey: null }
   }
   return { name: found.displayName, iconKey: found.iconKey }
+}
+
+function bucketEventsByDay(events: readonly ReportEvent[], timeZone: string): Map<string, ReportEvent[]> {
+  const byDay = new Map<string, ReportEvent[]>()
+  for (const item of events) {
+    const day = statDay(item.event.occurredAt, timeZone)
+    const bucket = byDay.get(day)
+    if (bucket === undefined) {
+      byDay.set(day, [item])
+    } else {
+      bucket.push(item)
+    }
+  }
+  return byDay
 }
 
 function dayOf(item: ReportEvent, timeZone: string): string {

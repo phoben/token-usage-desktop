@@ -25,6 +25,8 @@ export function createLedgerStatusTracker(notify: (status: LedgerStatus) => void
     )
   }
 
+  publish()
+
   return {
     setActivity(next) {
       activity = next

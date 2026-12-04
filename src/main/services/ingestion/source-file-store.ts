@@ -7,6 +7,7 @@ export type SourceCheckpoint = {
   readonly mtimeMs: number
   readonly parserVersion: number
   readonly complete: boolean
+  readonly failCount?: number
 }
 
 export type CheckpointStore = {
@@ -21,6 +22,7 @@ type CheckpointRow = {
   mtime_ms: number
   parser_version: number
   complete: number
+  fail_count: number
 }
 
 export function createMemoryCheckpointStore(): CheckpointStore {
@@ -37,18 +39,19 @@ export function createMemoryCheckpointStore(): CheckpointStore {
 
 export function createSqliteCheckpointStore(db: SqliteDatabase): CheckpointStore {
   const read = db.prepare(
-    `SELECT size_bytes, mtime_ms, parser_version, complete
+    `SELECT size_bytes, mtime_ms, parser_version, complete, fail_count
      FROM source_files
      WHERE tool_id = ? AND path_hash = ?`,
   )
   const write = db.prepare(
-    `INSERT INTO source_files (tool_id, path_hash, size_bytes, mtime_ms, parser_version, complete)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO source_files (tool_id, path_hash, size_bytes, mtime_ms, parser_version, complete, fail_count)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(tool_id, path_hash) DO UPDATE SET
        size_bytes = excluded.size_bytes,
        mtime_ms = excluded.mtime_ms,
        parser_version = excluded.parser_version,
-       complete = excluded.complete`,
+       complete = excluded.complete,
+       fail_count = excluded.fail_count`,
   )
   return {
     get(toolId, pathHash) {
@@ -63,6 +66,7 @@ export function createSqliteCheckpointStore(db: SqliteDatabase): CheckpointStore
         mtimeMs: row.mtime_ms,
         parserVersion: row.parser_version,
         complete: row.complete === 1,
+        failCount: row.fail_count,
       }
     },
     save(checkpoint) {
@@ -73,6 +77,7 @@ export function createSqliteCheckpointStore(db: SqliteDatabase): CheckpointStore
         checkpoint.mtimeMs,
         checkpoint.parserVersion,
         checkpoint.complete ? 1 : 0,
+        checkpoint.failCount ?? 0,
       )
     },
   }
@@ -91,6 +96,7 @@ function isCheckpointRow(value: unknown): value is CheckpointRow {
     typeof row.size_bytes === 'number' &&
     typeof row.mtime_ms === 'number' &&
     typeof row.parser_version === 'number' &&
-    typeof row.complete === 'number'
+    typeof row.complete === 'number' &&
+    typeof row.fail_count === 'number'
   )
 }

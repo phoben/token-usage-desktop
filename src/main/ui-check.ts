@@ -3,7 +3,9 @@ import { app, BrowserWindow } from 'electron'
 import './ui-check-env'
 import './env-setup'
 import { openLedgerDatabase } from './db/open-database'
+import { deriveLedgerStatus } from '../shared/contracts/ledger-status'
 import { registerReportIpc } from './ipc/report'
+import { registerScanStandIn } from './ipc/scan-stand-in'
 import { registerStandInSettings } from './ipc/settings-stand-in'
 import { registerWindowIpc } from './ipc/window'
 import { productionAdapters } from './services/ingestion/production-registry'
@@ -272,6 +274,7 @@ void app.whenReady().then(async () => {
     registerWindowIpc()
     const startupCalls: boolean[] = []
     registerStandInSettings(startupCalls)
+    const scanStandIn = registerScanStandIn()
     registerReportIpc({
       database() {
         return ledger
@@ -281,6 +284,10 @@ void app.whenReady().then(async () => {
       },
       onQuery() {
         queries += 1
+        scanStandIn.setStatus(deriveLedgerStatus({ activity: 'idle', backfill: null, reading: true }))
+      },
+      onQueryDone() {
+        scanStandIn.setStatus(deriveLedgerStatus({ activity: 'idle', backfill: null, reading: false }))
       },
     })
     const window = new BrowserWindow({

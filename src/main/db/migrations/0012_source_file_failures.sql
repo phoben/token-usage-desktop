@@ -1,0 +1,1 @@
+ALTER TABLE source_files ADD COLUMN fail_count INTEGER NOT NULL DEFAULT 0;

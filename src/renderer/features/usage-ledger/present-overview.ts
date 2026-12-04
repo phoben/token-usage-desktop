@@ -67,6 +67,9 @@ export type OverviewView = {
   readonly composition: OverviewComposition
   readonly trend: OverviewTrend
   readonly hasData: boolean
+  readonly rangeHasKnownUsage: boolean
+  readonly latestKnownTrendDay: string | null
+  readonly latestKnownTrendLabel: string | null
 }
 
 const TOP_PROJECTS = 10
@@ -140,6 +143,9 @@ export function presentOverview(report: UsageReport): OverviewView {
     projects.length > 0 ||
     report.unassignedWorkspaceCount > 0 ||
     trend.points.some((point) => point.total !== null)
+  const inRangePoints = trend.points.filter((point) => point.inRange)
+  const rangeHasKnownUsage = hasKnownAmount(totals) || inRangePoints.some((point) => point.total !== null)
+  const latestKnownTrend = [...trend.points].reverse().find((point) => point.total !== null) ?? null
 
   return {
     totals: hasKnownAmount(totals) ? totals : null,
@@ -154,10 +160,13 @@ export function presentOverview(report: UsageReport): OverviewView {
     composition,
     trend,
     hasData,
+    rangeHasKnownUsage,
+    latestKnownTrendDay: latestKnownTrend?.day ?? null,
+    latestKnownTrendLabel: latestKnownTrend?.label ?? null,
   }
 }
 
-function presentTrend(daily: ReportDailyTrend): OverviewTrend {
+export function presentTrend(daily: ReportDailyTrend): OverviewTrend {
   const extended = daily.startDay !== daily.rangeStartDay || daily.endDay !== daily.rangeEndDay
   const points = daily.points.map((point) => ({
     day: point.day,

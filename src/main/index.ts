@@ -30,6 +30,7 @@ let lifecycle: ReturnType<typeof createAppLifecycle> | null = null
 let windowsBorderApplied = false
 let quitting = false
 let startCollection: () => void = () => {}
+let lastLedgerStatus: LedgerStatus | null = null
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(appUserModelId)
@@ -229,6 +230,9 @@ void app.whenReady().then(async () => {
     readSources() {
       return host.sourceStatuses(readExcludedDirectories(userData))
     },
+    readStatus() {
+      return lastLedgerStatus
+    },
   })
   registerGroupIpc({
     createGroup(name) {
@@ -307,6 +311,7 @@ app.on('window-all-closed', () => {
 })
 
 function publishStatus(status: LedgerStatus): void {
+  lastLedgerStatus = status
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
       window.webContents.send(scanChannels.status, status)

@@ -2,13 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { retainReportContext } from './report-context'
 
-test('a today view follows the new zone and keeps the filters', () => {
+test('a today view follows the new zone and keeps the scope', () => {
   const next = retainReportContext(
     {
       key: 'today',
       projectFilter: 'sample',
-      toolFilter: 'codex',
-      modelFilter: 'gpt-5',
       expandedKeys: ['project:sample'],
       startDay: '2026-12-02',
       endDay: '2026-12-02',
@@ -19,8 +17,6 @@ test('a today view follows the new zone and keeps the filters', () => {
   assert.equal(next.startDay, '2026-12-03')
   assert.equal(next.endDay, '2026-12-03')
   assert.equal(next.projectFilter, 'sample')
-  assert.equal(next.toolFilter, 'codex')
-  assert.equal(next.modelFilter, 'gpt-5')
   assert.deepEqual(next.expandedKeys, ['project:sample'])
 })
 
@@ -29,8 +25,6 @@ test('a chosen historical day stays put when the zone changes', () => {
     {
       key: 'custom',
       projectFilter: 'sample',
-      toolFilter: 'codex',
-      modelFilter: 'all',
       expandedKeys: ['project:sample'],
       startDay: '2026-12-01',
       endDay: '2026-12-01',

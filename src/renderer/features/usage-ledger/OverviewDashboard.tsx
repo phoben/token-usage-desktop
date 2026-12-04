@@ -1,30 +1,27 @@
-import type { ReactElement, ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 import { groupFilterId } from './scope-filter'
 import { projectMarkColor } from './sidebar-layout'
 import { TokenAmount } from './TokenAmount'
 import { ToolGlyph } from './icons'
 import { CompositionPieChart } from './CompositionPieChart'
-import { FlowCount, SharePercent } from './overview-primitives'
+import { SharePercent } from './overview-primitives'
 import { RankResizeHandle, useOverviewRankColumns } from './resizable-table'
 import type { OverviewSegment, OverviewView } from './present-overview'
-import { UsageTrendChart } from './UsageTrendChart'
+import { UsageTrendChart, UsageTrendDimensionSelect, type TrendDimension } from './UsageTrendChart'
 import type { ToolIconName } from './types'
 
 type OverviewDashboardProps = {
   view: OverviewView
   dateLabel: string
-  pendingCount: number
   onSelectScope: (filterId: string) => void
-  onOpenAssignment: () => void
 }
 
 export function OverviewDashboard({
   view,
   dateLabel,
-  pendingCount,
   onSelectScope,
-  onOpenAssignment,
 }: OverviewDashboardProps): ReactElement {
+  const [trendDimension, setTrendDimension] = useState<TrendDimension>('model')
   if (!view.hasData) {
     return (
       <section className="overview-empty" aria-label="用量概览">
@@ -40,13 +37,9 @@ export function OverviewDashboard({
         <Panel
           className="overview-panel-full"
           title="用量趋势"
-          aside={
-            pendingCount > 0 ? (
-              <PendingChip count={pendingCount} total={view.unassignedTotal} onOpen={onOpenAssignment} />
-            ) : null
-          }
+          aside={<UsageTrendDimensionSelect value={trendDimension} onChange={setTrendDimension} />}
         >
-          <UsageTrendChart trend={view.trend} />
+          <UsageTrendChart trend={view.trend} dimension={trendDimension} />
         </Panel>
 
         <Panel className="overview-panel-span-2 overview-panel-hero" title="今日脉搏" hint={dateLabel}>
@@ -113,26 +106,6 @@ export function OverviewDashboard({
         </Panel>
       </div>
     </section>
-  )
-}
-
-function PendingChip({
-  count,
-  total,
-  onOpen,
-}: {
-  count: number
-  total: number | null
-  onOpen: () => void
-}): ReactElement {
-  return (
-    <button type="button" className="overview-pending-chip" onClick={onOpen}>
-      <span className="overview-pending-chip-title">待归属</span>
-      <span className="overview-pending-chip-count">
-        <FlowCount value={count} />
-      </span>
-      <TokenAmount value={total} size="mini" />
-    </button>
   )
 }
 
