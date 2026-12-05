@@ -44,7 +44,7 @@ export function buildLedgerTree(report: UsageReport, scope: LedgerScope): readon
     return groupScopeNodes(report, scope.groupId)
   }
   const selected = report.projectsInScope.find((project) => project.projectId === scope.projectId)
-  return (selected?.workspaces ?? []).map((workspace) => workspaceNode(scope.projectId, workspace, 'project'))
+  return (selected?.workspaces ?? []).map((workspace) => workspaceNode(scope.projectId, workspace))
 }
 
 export function flattenLedgerTree(nodes: readonly LedgerTreeNode[]): readonly LedgerTreeNode[] {
