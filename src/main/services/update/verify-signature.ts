@@ -1,4 +1,5 @@
-import { createHash, createPublicKey, timingSafeEqual, verify } from 'node:crypto'
+import { blake2b } from '@noble/hashes/blake2.js'
+import { createPublicKey, timingSafeEqual, verify } from 'node:crypto'
 
 const TRUSTED_COMMENT_PREFIX = 'trusted comment: '
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex')
@@ -73,7 +74,8 @@ function verifyEd25519(message: Buffer, signature: Buffer, publicKey: ReturnType
 }
 
 function prehash(message: Buffer): Buffer {
-  return createHash('blake2b512').update(message).digest()
+  // Electron's OpenSSL build does not expose BLAKE2b-512; Minisign prehashed signatures need it.
+  return Buffer.from(blake2b(message, { dkLen: 64 }))
 }
 
 function parsePublicKeyRecord(line: string): {

@@ -36,3 +36,8 @@ test('rejects malformed updater material', () => {
     verifyUpdaterSignature('not base64', Buffer.from('artifact'), 'not base64')
   }, /not valid base64/)
 })
+
+test('prehashed Minisign signatures do not rely on OpenSSL BLAKE2b-512', () => {
+  // Modern minisign defaults to the prehashed algorithm (`hashed` in the trusted comment).
+  verifyUpdaterSignature(publicKey, Buffer.from('test', 'utf8'), rawSignature)
+})

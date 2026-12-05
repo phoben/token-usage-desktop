@@ -10,6 +10,9 @@ const external = [
 ]
 
 export default defineConfig({
+  ssr: {
+    noExternal: ['@noble/hashes'],
+  },
   define: {
     __TOKEN_USAGE_UPDATER_PUBLIC_KEY__: JSON.stringify(process.env.TOKEN_USAGE_UPDATER_PUBLIC_KEY ?? ''),
   },
