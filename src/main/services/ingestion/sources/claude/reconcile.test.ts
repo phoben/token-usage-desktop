@@ -81,5 +81,6 @@ test('the sanitized Claude sample reconciles once and the workbook reads the sam
   assert.equal(sheetValue(sheets, '汇总', '总量'), 17087)
   assert.equal(sheetValue(sheets, '汇总', '待归属条数'), 1)
   const detail = sheets.find((item) => item.name === '明细')
-  assert.deepEqual(detail?.rows[1], ['待归属', 'Claude Code', 17084, 3, 0, '不适用', 17087])
+  assert.deepEqual(detail?.rows[0], ['层级', '名称', '补充说明', '输入', '输出', '缓存命中', '耗时', '总量'])
+  assert.equal(detail?.rows.length, 1)
 })
