@@ -17,3 +17,8 @@ test('release workflow keeps token-usage prefix and stable helper argv', { skip:
   assert.match(workflow, /publish-stable-manifest\.py/)
   assert.doesNotMatch(workflow, /python -c /)
 })
+
+test('release workflow wires Tencent CLI credentials from COS secrets', { skip: workflow.length === 0 }, () => {
+  assert.match(workflow, /TENCENTCLOUD_SECRET_ID: \$\{\{ secrets\.COS_SECRET_ID \}\}/)
+  assert.match(workflow, /TENCENTCLOUD_SECRET_KEY: \$\{\{ secrets\.COS_SECRET_KEY \}\}/)
+})
