@@ -88,11 +88,9 @@ export function ledgerTreeKindLabel(kind: LedgerTreeKind): string {
   }
 }
 
-type PaddingMode = 'all' | 'group' | 'project'
-
 function allScopeNodes(report: UsageReport): LedgerTreeNode[] {
   if (report.sidebarLayout.length === 0) {
-    return report.projectsInScope.map((project) => projectNode(project, 'all'))
+    return report.projectsInScope.map((project) => projectNode(project))
   }
   const projectById = new Map(report.projectsInScope.map((project) => [project.projectId, project]))
   return report.sidebarLayout.map((group) => ({
@@ -111,7 +109,7 @@ function allScopeNodes(report: UsageReport): LedgerTreeNode[] {
     children: group.projects
       .map((entry) => projectById.get(entry.projectId))
       .filter((project): project is ReportProjectNode => project !== undefined)
-      .map((project) => projectNode(project, 'all')),
+      .map((project) => projectNode(project)),
   }))
 }
 
@@ -122,12 +120,12 @@ function groupScopeNodes(report: UsageReport, groupId: string): LedgerTreeNode[]
     return group.projects
       .map((entry) => projectById.get(entry.projectId))
       .filter((project): project is ReportProjectNode => project !== undefined)
-      .map((project) => projectNode(project, 'group'))
+      .map((project) => projectNode(project))
   }
-  return report.projectsInScope.map((project) => projectNode(project, 'group'))
+  return report.projectsInScope.map((project) => projectNode(project))
 }
 
-function projectNode(project: ReportProjectNode, mode: 'all' | 'group'): LedgerTreeNode {
+function projectNode(project: ReportProjectNode): LedgerTreeNode {
   return {
     key: `project:${project.projectId}`,
     kind: 'project',
@@ -136,11 +134,11 @@ function projectNode(project: ReportProjectNode, mode: 'all' | 'group'): LedgerT
     detailPlacement: 'block',
     iconKey: null,
     usage: project.usage,
-    children: project.workspaces.map((workspace) => workspaceNode(project.projectId, workspace, mode)),
+    children: project.workspaces.map((workspace) => workspaceNode(project.projectId, workspace)),
   }
 }
 
-function workspaceNode(projectId: string, workspace: ReportWorkspaceNode, mode: PaddingMode): LedgerTreeNode {
+function workspaceNode(projectId: string, workspace: ReportWorkspaceNode): LedgerTreeNode {
   return {
     key: `workspace:${projectId}:${workspace.directoryKey}`,
     kind: 'workspace',
@@ -149,11 +147,11 @@ function workspaceNode(projectId: string, workspace: ReportWorkspaceNode, mode: 
     detailPlacement: 'block',
     iconKey: null,
     usage: workspace.usage,
-    children: workspace.tools.map((tool) => toolNode(projectId, workspace.directoryKey, tool, mode)),
+    children: workspace.tools.map((tool) => toolNode(projectId, workspace.directoryKey, tool)),
   }
 }
 
-function toolNode(projectId: string, directoryKey: string, tool: ReportToolNode, _mode: PaddingMode): LedgerTreeNode {
+function toolNode(projectId: string, directoryKey: string, tool: ReportToolNode): LedgerTreeNode {
   return {
     key: `tool:${projectId}:${directoryKey}:${tool.toolId}`,
     kind: 'tool',

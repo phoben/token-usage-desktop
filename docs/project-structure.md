@@ -19,6 +19,7 @@ token-usage-desktop/
 │   ├── 原型方向.md               # 原型方案和取舍记录，保留
 │   ├── 工作区接续.md             # 已有接续记录，保留
 │   ├── project-structure.md      # 本目录规范
+│   ├── 发版方案.md               # 日常 tag 发版；代理走 release 技能
 │   ├── prototypes/              # 已定稿的原型说明、截图、评审结论
 │   └── adr/                     # 已确认的长期技术决策，按需新增
 ├── .github/

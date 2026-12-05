@@ -31,6 +31,7 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 - **开始实现或审核**：按 [Trellis 工作流](.trellis/workflow.md) 确认任务与阶段；读取 [通用规范](.trellis/spec/shared/index.md)，再按改动加载 [前端](.trellis/spec/frontend/index.md) 或 [主进程](.trellis/spec/backend/index.md) 规范。IPC 跨层改动同时加载两侧规范；有上下文清单的执行模式，将相关规范明确加入实施及审核清单。
 - **新增或改造工具采集（Codex / Claude Code 同类）**：必须先读 [.trellis/spec/backend/tool-source-adapter.md](.trellis/spec/backend/tool-source-adapter.md) 与 [sqlite-ledger.md](.trellis/spec/backend/sqlite-ledger.md)；行为验收仍以 [PRD](docs/PRD.md) 为准。
 - **原型和 UI**：先读 [原型方向](docs/原型方向.md)；有已确认原型时以确认稿为准。原型只用样例数据，不接正式采集链路。
+- **发版**：先读 [发版方案](docs/发版方案.md)，并按技能 `release` 执行。云侧一次性准备与隔离安装验收仍以 [在线更新-人工发布与验收](docs/在线更新-人工发布与验收.md) 为准。
 
 ## 不可跨越的边界
 

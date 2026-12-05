@@ -400,7 +400,7 @@ export function useLedgerReport(): LedgerReport {
     rangeEmptyNotifiedRef.current = notifyKey
     const recent = overview.latestKnownTrendLabel ?? overview.latestKnownTrendDay
     message.info(`${dateSelection.label} 还没有可汇总的用量；最近一次有数据的是 ${recent}`)
-  }, [dateSelection.end, dateSelection.label, dateSelection.start, isOverview, overview])
+  }, [dateSelection.end, dateSelection.label, dateSelection.start, isOverview, message, overview])
   const ledger = shareLedgerView(ledgerView.current, presented)
   ledgerView.current = ledger
   const pending = assignmentItems
