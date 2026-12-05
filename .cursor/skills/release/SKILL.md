@@ -49,8 +49,8 @@ gh api repos/phoben/token-usage-desktop/actions/runs/<RUN_ID>/pending_deployment
 批准体使用 `environment_ids`、`state=approved`、简短 comment。不要在命令或回复里打印任何 secret。
 
 6. `gh run watch <RUN_ID> -R phoben/token-usage-desktop --exit-status`。
-7. 请求 `https://lsupdates.yugasoft.cn/token-usage/channels/stable/latest.json`，确认 `version`。
-8. 用中文回复：版本、run URL、`latest.json` 是否已是该版本、workflow 是否全绿。界面无变化，写明截图不适用。
+7. 请求 `https://lsupdates.yugasoft.cn/token-usage/channels/stable/latest.json`，确认 `version`；核对 [GitHub Releases](https://github.com/phoben/token-usage-desktop/releases) 上同版本是否已有 `.exe` 与 `.exe.sig`（手动下载镜像，非应用内更新源）。
+8. 用中文回复：版本、run URL、`latest.json` 是否已是该版本、GitHub Release 是否已有附件、workflow 是否全绿。界面无变化，写明截图不适用。
 
 ## 失败时
 

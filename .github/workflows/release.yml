@@ -161,3 +161,27 @@ jobs:
           $purgePaths = ConvertTo-Json -Compress @("https://$env:CDN_DOMAIN/token-usage/channels/stable/latest.json")
           & tccli cdn PurgePathCache --Paths $purgePaths --FlushType delete
           if ($LASTEXITCODE -ne 0) { throw "tccli failed with exit code $LASTEXITCODE" }
+      - name: Publish GitHub Release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.Substring(1)
+          $artifact = Get-Item $env:ARTIFACT
+          $signature = Get-Item "$($artifact.FullName).sig"
+          $cdnExe = "https://$env:CDN_DOMAIN/token-usage/releases/$version/windows-x86_64/$([uri]::EscapeDataString($artifact.Name))"
+          $notes = @"
+          Windows installer for Token Usage $version.
+
+          - Manual download mirror of the CDN stable channel; in-app updates still use latest.json on lsupdates.yugasoft.cn only.
+          - CDN: $cdnExe
+          "@
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $artifact.FullName $signature.FullName --clobber
+          } else {
+            gh release create $tag $artifact.FullName $signature.FullName --title "Token Usage $version" --notes $notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release failed with exit code $LASTEXITCODE" }
