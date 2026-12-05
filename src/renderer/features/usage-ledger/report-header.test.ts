@@ -64,7 +64,7 @@ const base: UsageReport = {
     endDay: '2026-12-03',
     rangeStartDay: '2026-12-03',
     rangeEndDay: '2026-12-03',
-    points: [{ day: '2026-12-03', total: { state: 'unknown' }, tools: [], models: [] }],
+    points: [{ day: '2026-12-03', total: { state: 'unknown' }, duration: { state: 'unknown' }, tools: [], models: [] }],
   },
   timeZone: 'Asia/Shanghai',
 }

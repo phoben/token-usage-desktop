@@ -56,6 +56,10 @@ export function updateIsBusy(status: UpdateStatus): boolean {
   return status === 'checking' || status === 'downloading' || status === 'installing' || status === 'restarting'
 }
 
+export function updateHasAvailable(snapshot: UpdateSnapshot): boolean {
+  return snapshot.enabled && snapshot.available !== null
+}
+
 export function updateErrorLabel(error: UpdateError): string {
   if (error === 'check') {
     return '检查失败'

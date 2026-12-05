@@ -40,6 +40,8 @@ export type OverviewTrendPoint = {
   readonly day: string
   readonly label: string
   readonly total: number | null
+  readonly durationMs: number | null
+  readonly durationUnsupported: boolean
   readonly inRange: boolean
   readonly tools: readonly OverviewTrendSlice[]
   readonly models: readonly OverviewTrendSlice[]
@@ -172,6 +174,8 @@ export function presentTrend(daily: ReportDailyTrend): OverviewTrend {
     day: point.day,
     label: formatTrendLabel(point.day),
     total: metricNumber(point.total),
+    durationMs: metricNumber(point.duration),
+    durationUnsupported: point.duration.state === 'unsupported',
     inRange: point.day >= daily.rangeStartDay && point.day <= daily.rangeEndDay,
     tools: point.tools.map(mapTrendSlice),
     models: point.models.map(mapTrendSlice),

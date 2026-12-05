@@ -19,7 +19,7 @@ import type {
 } from '@shared/contracts/usage-report'
 import { eventIdsForWorkspaceSelection, markWorkspacesHidden, removeAssignedWorkspaces } from './assignment-workspace'
 import { backfillDismissStorageKey, presentBackfillBanner, type BackfillBannerModel } from './backfill-banner'
-import { describeLiveRange, type DateSelection } from './date-range'
+import { describeLiveRange, initialLiveDateSelection, type DateSelection } from './date-range'
 import { reportQueryKey } from './report-query-key'
 import { retainReportContext } from './report-context'
 import { describeReportHeader, type WorkspacePathItem } from './report-header'
@@ -118,14 +118,7 @@ export function useLedgerReport(): LedgerReport {
   )
   const [statusError, setStatusError] = useState<string | null>(null)
   const [projectFilter, setProjectFilter] = useState('all')
-  const [dateSelection, setDateSelection] = useState<DateSelection>(() => {
-    const initial = dayjs(calendarDay(new Date().toISOString(), 'Asia/Shanghai'))
-    return {
-      ...describeLiveRange(initial, initial, initial),
-      start: initial.startOf('day'),
-      end: initial.startOf('day'),
-    }
-  })
+  const [dateSelection, setDateSelection] = useState<DateSelection>(() => initialLiveDateSelection('Asia/Shanghai'))
   const [expandedKeys, setExpandedKeys] = useState<string[]>([])
   const [assignmentOpen, setAssignmentOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)

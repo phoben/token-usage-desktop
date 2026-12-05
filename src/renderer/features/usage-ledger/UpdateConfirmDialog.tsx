@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react'
 import { Button, Modal } from 'antd'
-import type { UpdateAvailable } from '@shared/contracts/update-state'
 import { updateHint, updateIsBusy, updateProgressPercent } from './update-settings'
 import type { UpdateSnapshot } from '@shared/contracts/update-state'
+import { UpdateVersionSummary } from './UpdateVersionSummary'
 
 type UpdateConfirmDialogProps = {
   open: boolean
@@ -36,25 +36,11 @@ export function UpdateConfirmDialog({ open, snapshot, onClose, onConfirm }: Upda
         </div>
       }
     >
-      <UpdateDetails available={snapshot.available} />
+      <UpdateVersionSummary available={snapshot.available} />
       <p className="mb-0 mt-3 text-xs leading-relaxed text-[var(--muted)]">{updateHint(snapshot)}</p>
       {snapshot.status === 'downloading' && progress !== null ? (
         <p className="mb-0 mt-2 text-xs text-[var(--meta)]">下载进度 {progress}%</p>
       ) : null}
     </Modal>
-  )
-}
-
-function UpdateDetails({ available }: { available: UpdateAvailable }): ReactElement {
-  return (
-    <div className="text-sm">
-      <p className="mb-1 mt-0 font-medium">版本 {available.version}</p>
-      {available.date !== null ? <p className="mb-2 mt-0 text-xs text-[var(--meta)]">{available.date}</p> : null}
-      {available.notes.trim().length > 0 ? (
-        <p className="mb-0 mt-0 whitespace-pre-wrap text-xs leading-relaxed text-[var(--muted)]">{available.notes}</p>
-      ) : (
-        <p className="mb-0 mt-0 text-xs text-[var(--meta)]">本次更新未附带额外说明。</p>
-      )}
-    </div>
   )
 }

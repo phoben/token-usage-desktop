@@ -14,6 +14,7 @@ import { ScopeTrendCard } from './ScopeTrendCard'
 import { LedgerTableSkeleton, MetricStripSkeleton, OverviewDashboardSkeleton, ScopeTrendSkeleton } from './ReportSkeleton'
 import { SettingsDialog } from './SettingsDialog'
 import { UpdateConfirmDialog } from './UpdateConfirmDialog'
+import { UpdateNoticeCard } from './UpdateNoticeCard'
 import { useAppUpdate } from './useAppUpdate'
 import { sidebarLayout } from './sidebar-layout'
 import { StatusBar } from './StatusBar'
@@ -54,7 +55,11 @@ export function UsageLedgerScreen(): ReactElement {
   return (
     <WindowChrome>
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--chrome)] text-[var(--fg)]">
-      <TitleBar onOpenSettings={ledger.openSettings} />
+      <TitleBar
+        updateAvailable={appUpdate.hasAvailable}
+        onOpenUpdate={appUpdate.openUpdate}
+        onOpenSettings={ledger.openSettings}
+      />
       <NumberFlowGroup>
       <div className="flex min-h-0 flex-1">
         <div
@@ -226,6 +231,12 @@ export function UsageLedgerScreen(): ReactElement {
         </main>
       </div>
       </NumberFlowGroup>
+      <UpdateNoticeCard
+        open={appUpdate.noticeOpen}
+        snapshot={appUpdate.snapshot}
+        onDismiss={appUpdate.dismissNotice}
+        onUpdate={appUpdate.openUpdate}
+      />
       <StatusBar status={ledger.ledgerStatus} error={ledger.statusError} />
     </div>
     </WindowChrome>

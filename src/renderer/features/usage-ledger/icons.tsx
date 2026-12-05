@@ -1,4 +1,4 @@
-import type { ReactElement, SVGProps } from 'react'
+import { useId, type ReactElement, type SVGProps } from 'react'
 import appIconUrl from '../../assets/app-icon.svg'
 import { resolveAgentIconUrl } from './agent-icon-assets'
 
@@ -49,6 +49,36 @@ export function DownloadIcon(props: IconProps): ReactElement {
     <StrokeIcon {...props}>
       <path d="M12 3v12m-4-4 4 4 4-4M4 18v3h16v-3" />
     </StrokeIcon>
+  )
+}
+
+export function UpdateAvailableIcon(props: IconProps): ReactElement {
+  const { className, ...rest } = props
+  const gradientId = useId()
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+      {...rest}
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38bdf8" />
+          <stop offset="55%" stopColor="#6366f1" />
+          <stop offset="100%" stopColor="#c026d3" />
+        </linearGradient>
+      </defs>
+      <circle cx="12" cy="12" r="9" stroke={`url(#${gradientId})`} strokeWidth="1.75" />
+      <path
+        d="M12 7.5v6m-3.25-2.75L12 13.5l3.25-2.75M7.5 16.25h9"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   )
 }
 

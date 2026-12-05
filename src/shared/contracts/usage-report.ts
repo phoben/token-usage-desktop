@@ -120,6 +120,7 @@ export type ReportDailyTrendSlice = {
 export type ReportDailyTrendPoint = {
   readonly day: string
   readonly total: ReportMetric
+  readonly duration: ReportMetric
   readonly tools: readonly ReportDailyTrendSlice[]
   readonly models: readonly ReportDailyTrendSlice[]
 }

@@ -62,8 +62,11 @@ export function BackfillSidebarCard({ model }: { model: BackfillBannerModel | nu
       >
         <BackfillActivityIcon className="backfill-card-activity h-4 w-4 shrink-0" />
         <span className="backfill-card-compact-body">
-          <span className="backfill-card-title">{shown.title}</span>
-          <BackfillTrack ratio={shown.overallRatio} />
+          <span className="backfill-card-compact-head">
+            <span className="backfill-card-title">{shown.title}</span>
+            <span className="backfill-card-percent">{shown.overallPercent}</span>
+          </span>
+          <BackfillTrack ratio={shown.overallRatio} showPercent={false} />
         </span>
       </button>
     )
@@ -76,22 +79,25 @@ export function BackfillSidebarCard({ model }: { model: BackfillBannerModel | nu
     >
       <div className="backfill-card-head">
         <span className="backfill-card-title">{shown.title}</span>
-        <button
-          type="button"
-          className="backfill-card-minimize ledger-no-drag"
-          aria-label="最小化回填进度"
-          onClick={() => {
-            setCompact(true)
-            writeCompactPreference(true)
-          }}
-        >
-          <MinimizeIcon className="h-3.5 w-3.5" />
-        </button>
+        <span className="backfill-card-head-meta">
+          <span className="backfill-card-percent">{shown.overallPercent}</span>
+          <button
+            type="button"
+            className="backfill-card-minimize ledger-no-drag"
+            aria-label="最小化回填进度"
+            onClick={() => {
+              setCompact(true)
+              writeCompactPreference(true)
+            }}
+          >
+            <MinimizeIcon className="h-3.5 w-3.5" />
+          </button>
+        </span>
       </div>
       <ul className="backfill-card-rows">
         {shown.rows.map((row) => {
           const icon = normalizeToolIconKey(row.iconKey)
-          const percent = `${String(Math.round(row.ratio * 100))}%`
+          const percent = formatBackfillPercent(row.ratio)
           return (
             <li key={row.toolId} aria-label={`${row.displayName} ${percent}`}>
               <BackfillToolRow icon={icon} displayName={row.displayName} ratio={row.ratio} />
@@ -103,10 +109,22 @@ export function BackfillSidebarCard({ model }: { model: BackfillBannerModel | nu
   )
 }
 
-function BackfillTrack({ ratio }: { ratio: number }): ReactElement {
+function formatBackfillPercent(ratio: number): string {
+  return `${String(Math.round(ratio * 100))}%`
+}
+
+function BackfillTrack({ ratio, showPercent = true }: { ratio: number; showPercent?: boolean }): ReactElement {
+  const percent = Math.round(ratio * 100)
+  const busy = ratio < 1
+  const indeterminate = busy && percent === 0
   return (
-    <div className="backfill-card-track" aria-hidden="true">
-      <div className="backfill-card-fill" style={{ width: `${String(Math.round(ratio * 100))}%` }} />
+    <div className="backfill-card-track-wrap">
+      <div className={`backfill-card-track${indeterminate ? ' is-pending' : ''}`} aria-hidden="true">
+        {indeterminate ? null : (
+          <div className={`backfill-card-fill${busy ? ' is-active' : ''}`} style={{ width: `${String(percent)}%` }} />
+        )}
+      </div>
+      {showPercent ? <span className="backfill-card-percent backfill-card-percent-track">{formatBackfillPercent(ratio)}</span> : null}
     </div>
   )
 }
@@ -127,8 +145,9 @@ function BackfillToolRow({
           {icon === null ? null : <ToolGlyph iconKey={icon} size={12} />}
           <span className="truncate">{displayName}</span>
         </span>
+        <span className="backfill-card-percent">{formatBackfillPercent(ratio)}</span>
       </div>
-      <BackfillTrack ratio={ratio} />
+      <BackfillTrack ratio={ratio} showPercent={false} />
     </>
   )
 }

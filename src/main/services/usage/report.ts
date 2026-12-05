@@ -81,7 +81,6 @@ export function buildUsageReport(
   const optionEvents = select(events, query, { project: true, tool: false, model: false }, groupMemberIds)
   const modelEvents = select(events, query, { project: true, tool: true, model: false }, groupMemberIds)
   const todayEvents = events.filter((item) => dayOf(item, query.timeZone) === query.today)
-
   return {
     projectsInScope: projectNodes(attributed, tools, query.timeZone, durationContext),
     unassigned:
@@ -139,15 +138,17 @@ function dailyTrend(
   const eventsByDay = bucketEventsByDay(trendEvents, query.timeZone)
   const points = enumerateCalendarDays(window.startDay, window.endDay).map((day) => {
     const dayEvents = eventsByDay.get(day) ?? []
+    const usage = usageFrom(
+      dayEvents.map((item) => item.event),
+      query.timeZone,
+      duration,
+      filters,
+      () => true,
+    )
     return {
       day,
-      total: usageFrom(
-        dayEvents.map((item) => item.event),
-        query.timeZone,
-        duration,
-        filters,
-        () => true,
-      ).total,
+      total: usage.total,
+      duration: usage.duration,
       tools: trendBreakdownSlices(dayEvents, 'tool', tools, query, duration),
       models: trendBreakdownSlices(dayEvents, 'model', tools, query, duration),
     }

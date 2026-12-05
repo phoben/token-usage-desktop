@@ -1,4 +1,5 @@
 import dayjs, { type Dayjs } from 'dayjs'
+import { calendarDay } from '@shared/calendar-day'
 import type { DateKey } from './types'
 
 /** 演示数据只覆盖这一天。范围不含这一天时，页面应说明没有记录，而不是显示 0。 */
@@ -16,6 +17,17 @@ export const initialDateSelection: DateSelection = {
   label: '今天 · 12月3日',
   start: sampleDay,
   end: sampleDay,
+}
+
+/** 实时账本默认展示近 7 天（含今天）。 */
+export function initialLiveDateSelection(zone: string, now: Date = new Date()): DateSelection {
+  const today = dayjs(calendarDay(now.toISOString(), zone)).startOf('day')
+  const start = today.subtract(6, 'day')
+  return {
+    ...describeLiveRange(start, today, today),
+    start,
+    end: today,
+  }
 }
 
 export function rangeIncludesSample(start: Dayjs, end: Dayjs): boolean {

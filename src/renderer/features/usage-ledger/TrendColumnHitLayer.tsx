@@ -1,4 +1,4 @@
-import { useCallback, type ReactElement } from 'react'
+import { useCallback, type MouseEvent, type ReactElement } from 'react'
 import { Layer, Rectangle, usePlotArea, ZIndexLayer } from 'recharts'
 import { buildTrendColumnHitZones } from './trend-column-hit-zones'
 
@@ -6,16 +6,28 @@ type TrendColumnHitRow = {
   readonly day: string
 }
 
-type TrendColumnHitLayerProps = {
-  readonly rows: readonly TrendColumnHitRow[]
-  readonly onHoverDay: (day: string) => void
+export type TrendColumnHoverAnchor = {
+  readonly x: number
+  readonly y: number
 }
 
-export function TrendColumnHitLayer({ rows, onHoverDay }: TrendColumnHitLayerProps): ReactElement | null {
+type TrendColumnHitLayerProps = {
+  readonly rows: readonly TrendColumnHitRow[]
+  readonly onHoverDay: (day: string, anchor: TrendColumnHoverAnchor) => void
+  readonly onHoverEnd: () => void
+}
+
+export function TrendColumnHitLayer({ rows, onHoverDay, onHoverEnd }: TrendColumnHitLayerProps): ReactElement | null {
   const plotArea = usePlotArea()
   const handleHover = useCallback(
-    (day: string) => {
-      onHoverDay(day)
+    (day: string, event: Pick<MouseEvent, 'clientX' | 'clientY'> & { currentTarget: SVGElement }) => {
+      const host = event.currentTarget.ownerSVGElement?.closest('.usage-trend-chart')
+      if (!(host instanceof HTMLElement)) {
+        onHoverDay(day, { x: 0, y: 0 })
+        return
+      }
+      const rect = host.getBoundingClientRect()
+      onHoverDay(day, { x: event.clientX - rect.left, y: event.clientY - rect.top })
     },
     [onHoverDay],
   )
@@ -43,9 +55,13 @@ export function TrendColumnHitLayer({ rows, onHoverDay }: TrendColumnHitLayerPro
               height={zone.height}
               fill="transparent"
               stroke="none"
-              onMouseEnter={() => {
-                handleHover(row.day)
+              onMouseEnter={(event) => {
+                handleHover(row.day, event)
               }}
+              onMouseMove={(event) => {
+                handleHover(row.day, event)
+              }}
+              onMouseLeave={onHoverEnd}
             />
           )
         })}

@@ -148,18 +148,21 @@ const base: UsageReport = {
       {
         day: '2026-12-01',
         total: { state: 'known', value: 50 },
+        duration: { state: 'known', value: 3_600_000 },
         tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 50 } }],
         models: [{ key: 'gpt-5', label: 'gpt-5', iconKey: null, total: { state: 'known', value: 50 } }],
       },
       {
         day: '2026-12-02',
         total: { state: 'known', value: 80 },
+        duration: { state: 'known', value: 7_200_000 },
         tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 80 } }],
         models: [{ key: 'gpt-5', label: 'gpt-5', iconKey: null, total: { state: 'known', value: 80 } }],
       },
       {
         day: '2026-12-03',
         total: { state: 'known', value: 300 },
+        duration: { state: 'unsupported' },
         tools: [
           { key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 200 } },
           { key: 'claude-code', label: 'Claude Code', iconKey: 'claude', total: { state: 'known', value: 100 } },
@@ -188,6 +191,8 @@ test('presentOverview ranks projects and merges tools', () => {
   assert.equal(view.trend.peak, 300)
   assert.equal(view.trend.points[2]?.models.length, 2)
   assert.equal(view.trend.points[2]?.tools[0]?.label, 'Codex')
+  assert.equal(view.trend.points[0]?.durationMs, 3_600_000)
+  assert.equal(view.trend.points[2]?.durationUnsupported, true)
   assert.equal(view.rangeHasKnownUsage, true)
 })
 
@@ -213,12 +218,14 @@ test('presentOverview marks an empty in-range day when trend keeps history', () 
         {
           day: '2026-12-04',
           total: { state: 'known', value: 120 },
+          duration: { state: 'unknown' },
           tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 120 } }],
           models: [],
         },
         {
           day: '2026-12-05',
           total: { state: 'unknown' },
+          duration: { state: 'unknown' },
           tools: [],
           models: [],
         },

@@ -18,8 +18,9 @@ import { formatToken } from './format'
 import { ChevronIcon, ToolGlyph } from './icons'
 import { SharePercent } from './overview-primitives'
 import type { OverviewTrend, OverviewTrendPoint, OverviewTrendSlice } from './present-overview'
+import { DurationAmount } from './DurationAmount'
 import { TokenAmount } from './TokenAmount'
-import { TrendColumnHitLayer } from './TrendColumnHitLayer'
+import { TrendColumnHitLayer, type TrendColumnHoverAnchor } from './TrendColumnHitLayer'
 import { normalizeToolIconKey } from './tool-icon'
 import {
   sortTrendStackSegments,
@@ -42,6 +43,8 @@ type TrendRowBase = {
   readonly day: string
   readonly label: string
   readonly total: number | null
+  readonly durationMs: number | null
+  readonly durationUnsupported: boolean
   readonly inRange: boolean
   readonly selected: boolean
 }
@@ -103,6 +106,7 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
   const theme = useLedgerChartTheme()
   const [hoveredDay, setHoveredDay] = useState<string | null>(null)
   const [hoveredSliceKey, setHoveredSliceKey] = useState<string | null>(null)
+  const [hoverAnchor, setHoverAnchor] = useState<TrendColumnHoverAnchor | null>(null)
   const chart = useMemo(() => buildTrendChart(trend.points, dimension), [dimension, trend.points])
   const rows = chart.rows
   const rangeRows = useMemo(() => chart.rows.filter((row) => row.inRange), [chart.rows])
@@ -117,15 +121,21 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
   const hasBars = rows.some((row) => row.total !== null && row.total > 0)
   const rangeBand = useMemo(() => rangeLabels(rows), [rows])
   const peakLabel = trend.peak === null ? null : formatToken(trend.peak)
-  const handleHoverDay = useCallback((day: string) => {
+  const handleHoverDay = useCallback((day: string, anchor: TrendColumnHoverAnchor) => {
     setHoveredSliceKey(null)
     setHoveredDay(day)
+    setHoverAnchor(anchor)
+  }, [])
+
+  const clearColumnHover = useCallback(() => {
+    setHoveredDay(null)
+    setHoverAnchor(null)
   }, [])
 
   useEffect(() => {
-    setHoveredDay(null)
+    clearColumnHover()
     setHoveredSliceKey(null)
-  }, [dimension])
+  }, [clearColumnHover, dimension])
 
   return (
     <div className="usage-trend ledger-chart">
@@ -133,9 +143,7 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
         className="usage-trend-chart"
         role="img"
         aria-label={`用量趋势 Token 用量${peakLabel === null ? '' : `，峰值 ${peakLabel}`}`}
-        onMouseLeave={() => {
-          setHoveredDay(null)
-        }}
+        onMouseLeave={clearColumnHover}
       >
         <ResponsiveContainer width="100%" height={220}>
           <BarChart data={rows} margin={{ top: 8, right: 12, left: 4, bottom: 4 }} barCategoryGap="18%">
@@ -200,9 +208,12 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
                 })}
               </Bar>
             ))}
-            <TrendColumnHitLayer rows={rows} onHoverDay={handleHoverDay} />
+            <TrendColumnHitLayer rows={rows} onHoverDay={handleHoverDay} onHoverEnd={clearColumnHover} />
           </BarChart>
         </ResponsiveContainer>
+        {hoveredRow !== null && hoverAnchor !== null ? (
+          <UsageTrendHoverTooltip row={hoveredRow} anchor={hoverAnchor} />
+        ) : null}
       </div>
       {!hasBars ? <p className="usage-trend-empty">所选时段内每天尚无完整 Token 统计，回填完成后趋势会显示在这里。</p> : null}
       {detailSlices.length > 0 ? (
@@ -375,6 +386,8 @@ function buildTrendChart(points: readonly OverviewTrendPoint[], dimension: Trend
       day: point.day,
       label: point.label,
       total: point.total,
+      durationMs: point.durationMs,
+      durationUnsupported: point.durationUnsupported,
       inRange: point.inRange,
       selected: false,
       ...values,
@@ -515,4 +528,32 @@ function ratio(part: number | null, whole: number | null): number | null {
     return null
   }
   return part / whole
+}
+
+function UsageTrendHoverTooltip({
+  row,
+  anchor,
+}: {
+  row: TrendRow
+  anchor: TrendColumnHoverAnchor
+}): ReactElement {
+  return (
+    <div className="usage-trend-hover-tooltip ledger-chart-tooltip" style={{ left: anchor.x, top: anchor.y }} role="tooltip">
+      <span className="ledger-chart-tooltip-label">{row.label}</span>
+      <dl className="usage-trend-tooltip-metrics">
+        <div className="usage-trend-tooltip-metric">
+          <dt className="usage-trend-tooltip-metric-label">Token 总消耗</dt>
+          <dd className="usage-trend-tooltip-metric-value">
+            <TokenAmount value={row.total} size="mini" />
+          </dd>
+        </div>
+        <div className="usage-trend-tooltip-metric">
+          <dt className="usage-trend-tooltip-metric-label">总耗时</dt>
+          <dd className="usage-trend-tooltip-metric-value">
+            <DurationAmount value={row.durationMs} unsupported={row.durationUnsupported} size="mini" />
+          </dd>
+        </div>
+      </dl>
+    </div>
+  )
 }

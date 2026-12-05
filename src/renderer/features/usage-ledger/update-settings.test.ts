@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { UpdateSnapshot } from '@shared/contracts/update-state'
-import { updateActionLabel, updateHint, updateProgressPercent, updateIsBusy } from './update-settings'
+import { updateActionLabel, updateHasAvailable, updateHint, updateProgressPercent, updateIsBusy } from './update-settings'
 
 const baseSnapshot = (): UpdateSnapshot => ({
   enabled: true,
@@ -30,4 +30,13 @@ test('update settings labels cover manual outcomes and progress', () => {
   assert.equal(updateProgressPercent(50, null), null)
   assert.equal(updateIsBusy('downloading'), true)
   assert.equal(updateIsBusy('idle'), false)
+  assert.equal(updateHasAvailable(baseSnapshot()), false)
+  assert.equal(
+    updateHasAvailable({
+      ...baseSnapshot(),
+      status: 'available',
+      available: { version: '1.1.0', date: null, notes: '' },
+    }),
+    true,
+  )
 })

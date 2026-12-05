@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { isUpdateSnapshot } from '@shared/contracts/update-channels'
 import type { UpdateSnapshot } from '@shared/contracts/update-state'
-import { updateActionLabel, updateHint, updateIsBusy } from './update-settings'
+import { updateActionLabel, updateHasAvailable, updateHint, updateIsBusy } from './update-settings'
 
 const disabledSnapshot: UpdateSnapshot = {
   enabled: false,
@@ -15,16 +15,23 @@ const disabledSnapshot: UpdateSnapshot = {
 
 export function useAppUpdate(): {
   snapshot: UpdateSnapshot
+  hasAvailable: boolean
   actionLabel: string | null
   hint: string | null
   busy: boolean
   confirmOpen: boolean
+  noticeOpen: boolean
   closeConfirm: () => void
+  dismissNotice: () => void
   runAction: () => void
+  openUpdate: () => void
   confirmInstall: () => void
 } {
   const [snapshot, setSnapshot] = useState<UpdateSnapshot>(disabledSnapshot)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [noticeOpen, setNoticeOpen] = useState(false)
+  const [dismissedVersion, setDismissedVersion] = useState<string | null>(null)
+  const hadAvailableRef = useRef(false)
   const api = readUpdateApi()
 
   useEffect(() => {
@@ -40,6 +47,32 @@ export function useAppUpdate(): {
       setSnapshot(value)
     })
   }, [api])
+
+  const hasAvailable = updateHasAvailable(snapshot)
+
+  useEffect(() => {
+    if (!hasAvailable || snapshot.available === null) {
+      hadAvailableRef.current = false
+      return
+    }
+    if (snapshot.available.version === dismissedVersion) {
+      return
+    }
+    if (snapshot.status === 'available' || (snapshot.status === 'error' && snapshot.error !== 'check')) {
+      if (!hadAvailableRef.current) {
+        hadAvailableRef.current = true
+        setNoticeOpen(true)
+      }
+    }
+  }, [dismissedVersion, hasAvailable, snapshot.available, snapshot.error, snapshot.status])
+
+  const openUpdate = useCallback(() => {
+    if (!hasAvailable) {
+      return
+    }
+    setNoticeOpen(false)
+    setConfirmOpen(true)
+  }, [hasAvailable])
 
   const runAction = useCallback(() => {
     if (api === null || !snapshot.enabled) {
@@ -60,6 +93,7 @@ export function useAppUpdate(): {
       return
     }
     setConfirmOpen(false)
+    setNoticeOpen(false)
     void api.install()
   }, [api])
 
@@ -70,21 +104,35 @@ export function useAppUpdate(): {
     setConfirmOpen(false)
   }, [snapshot.status])
 
+  const dismissNotice = useCallback(() => {
+    if (updateIsBusy(snapshot.status)) {
+      return
+    }
+    if (snapshot.available !== null) {
+      setDismissedVersion(snapshot.available.version)
+    }
+    setNoticeOpen(false)
+  }, [snapshot.available, snapshot.status])
+
   return {
     snapshot,
+    hasAvailable,
     actionLabel: updateActionLabel(snapshot),
     hint: updateHint(snapshot),
     busy: updateIsBusy(snapshot.status),
     confirmOpen,
+    noticeOpen,
     closeConfirm,
+    dismissNotice,
     runAction,
+    openUpdate,
     confirmInstall,
   }
 }
 
 function readUpdateApi(): {
   state: () => Promise<unknown>
-  check: (source: 'manual') => Promise<void>
+  check: (source: 'manual' | 'automatic') => Promise<void>
   install: () => Promise<void>
   onChanged: (listener: (snapshot: UpdateSnapshot) => void) => () => void
 } | null {
