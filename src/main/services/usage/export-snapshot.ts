@@ -1,12 +1,24 @@
+import { calendarDaySpan } from '../../../shared/calendar-day'
 import type { ReportQuery, ReportUsage, UsageReport } from '../../../shared/contracts/usage-report'
 import {
+  buildDailyLedgerTree,
   buildLedgerTree,
+  flattenDailyLedgerTree,
   flattenLedgerTree,
   ledgerScopeFromQuery,
   ledgerTreeFirstColumnTitle,
   ledgerTreeKindLabel,
   type LedgerTreeKind,
 } from '../../../shared/ledger-tree'
+
+export type DailySnapshotDetail = {
+  readonly kind: LedgerTreeKind
+  readonly day: string
+  readonly name: string
+  readonly tool: string
+  readonly model: string
+  readonly usage: ReportUsage
+}
 
 export type SnapshotDetail = {
   readonly kind: LedgerTreeKind
@@ -32,6 +44,7 @@ export type WorkbookSnapshot = {
     readonly detailColumnTitle: string
   }
   readonly details: readonly SnapshotDetail[]
+  readonly dailyDetails: readonly DailySnapshotDetail[]
 }
 
 export function buildWorkbookSnapshot(report: UsageReport, query: ReportQuery, exportedAt: string): WorkbookSnapshot {
@@ -42,6 +55,17 @@ export function buildWorkbookSnapshot(report: UsageReport, query: ReportQuery, e
     detail: row.detail,
     usage: row.usage,
   }))
+  const multiDay = calendarDaySpan(query.startDay, query.endDay) >= 2
+  const dailyDetails = multiDay
+    ? flattenDailyLedgerTree(buildDailyLedgerTree(report, scope)).map((row) => ({
+        kind: row.kind,
+        day: row.day,
+        name: row.name,
+        tool: row.tool,
+        model: row.model,
+        usage: row.usage,
+      }))
+    : []
   return {
     summary: {
       startDay: query.startDay,
@@ -59,6 +83,7 @@ export function buildWorkbookSnapshot(report: UsageReport, query: ReportQuery, e
       detailColumnTitle: ledgerTreeFirstColumnTitle(scope),
     },
     details,
+    dailyDetails,
   }
 }
 

@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { isLedgerStatus, type LedgerStatus } from '../shared/contracts/ledger-status'
 import { scanChannels } from '../shared/contracts/scan-activity'
 import type { ScanMode } from '../shared/contracts/scan-interval'
-import type { AssignmentRequest, DesktopApi, ExportResult, SuppressUnassignedRequest } from '../shared/contracts/desktop-api'
+import type { AssignmentRequest, DesktopApi, ExportResult, ShareImageRequest, SuppressUnassignedRequest } from '../shared/contracts/desktop-api'
 import { groupChannels } from '../shared/contracts/group-channels'
 import { reportChannels } from '../shared/contracts/report-channels'
 import type { ProjectGroupLayoutPatch } from '../shared/contracts/project-groups'
@@ -27,6 +27,7 @@ const api: DesktopApi = {
     assign: (request: AssignmentRequest) => ipcRenderer.invoke(reportChannels.assign, request),
     suppress: (request: SuppressUnassignedRequest) => ipcRenderer.invoke(reportChannels.suppress, request),
     export: (request: ReportQuery): Promise<ExportResult | null> => ipcRenderer.invoke(reportChannels.export, request),
+    saveImage: (request: ShareImageRequest): Promise<ExportResult | null> => ipcRenderer.invoke(reportChannels.saveImage, request),
   },
   groups: {
     create: (name: string) => ipcRenderer.invoke(groupChannels.create, { name }),

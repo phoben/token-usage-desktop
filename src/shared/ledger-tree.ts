@@ -1,4 +1,5 @@
 import type {
+  ReportDailyLedgerEntry,
   ReportProjectNode,
   ReportQuery,
   ReportSessionNode,
@@ -13,7 +14,7 @@ export type LedgerScope =
   | { readonly kind: 'group'; readonly groupId: string }
   | { readonly kind: 'project'; readonly projectId: string }
 
-export type LedgerTreeKind = 'group' | 'project' | 'workspace' | 'tool' | 'session' | 'model'
+export type LedgerTreeKind = 'group' | 'project' | 'workspace' | 'tool' | 'session' | 'model' | 'day'
 
 export type LedgerTreeNode = {
   readonly key: string
@@ -85,8 +86,258 @@ export function ledgerTreeKindLabel(kind: LedgerTreeKind): string {
       return '会话'
     case 'model':
       return '模型'
+    case 'day':
+      return '日期'
   }
 }
+
+export function dailyLedgerTreeFirstColumnTitle(scope: LedgerScope): string {
+  if (scope.kind === 'all') {
+    return '分组 / 仓库 / 日期 / 工具 / 模型'
+  }
+  if (scope.kind === 'group') {
+    return '仓库 / 日期 / 工具 / 模型'
+  }
+  return '日期 / 工具 / 模型'
+}
+
+export function buildDailyLedgerTree(report: UsageReport, scope: LedgerScope): readonly LedgerTreeNode[] {
+  if (report.dailyLedger.length === 0) {
+    return []
+  }
+  const entries = dailyEntriesForScope(report.dailyLedger, scope, report)
+  if (entries.length === 0) {
+    return []
+  }
+  if (scope.kind === 'project') {
+    return dayToolModelNodes(entries)
+  }
+  if (scope.kind === 'group') {
+    return projectDayNodes(entries, scope.groupId, report)
+  }
+  return allDailyNodes(entries, report)
+}
+
+export type DailyLedgerFlatRow = {
+  readonly kind: LedgerTreeKind
+  readonly day: string
+  readonly name: string
+  readonly tool: string
+  readonly model: string
+  readonly usage: ReportUsage
+}
+
+export function flattenDailyLedgerTree(nodes: readonly LedgerTreeNode[]): readonly DailyLedgerFlatRow[] {
+  const rows: DailyLedgerFlatRow[] = []
+  const walk = (items: readonly LedgerTreeNode[], day: string, tool: string): void => {
+    for (const item of items) {
+      let nextDay = day
+      let nextTool = tool
+      if (item.kind === 'day') {
+        nextDay = item.name
+      }
+      if (item.kind === 'tool') {
+        nextTool = item.name
+      }
+      rows.push({
+        kind: item.kind,
+        day: nextDay,
+        name: item.name,
+        tool: item.kind === 'tool' || item.kind === 'model' ? nextTool : '',
+        model: item.kind === 'model' ? item.name : '',
+        usage: item.usage,
+      })
+      if (item.children !== undefined && item.children.length > 0) {
+        walk(item.children, nextDay, nextTool)
+      }
+    }
+  }
+  walk(nodes, '', '')
+  return rows
+}
+
+function dailyEntriesForScope(
+  entries: readonly ReportDailyLedgerEntry[],
+  scope: LedgerScope,
+  report: UsageReport,
+): readonly ReportDailyLedgerEntry[] {
+  if (scope.kind === 'project') {
+    return entries.filter((entry) => entry.projectId === scope.projectId)
+  }
+  if (scope.kind === 'group') {
+    const memberIds = groupMemberIds(report, scope.groupId)
+    return entries.filter((entry) => entry.projectId !== null && memberIds.has(entry.projectId))
+  }
+  return entries
+}
+
+function groupMemberIds(report: UsageReport, groupId: string): ReadonlySet<string> {
+  const group = report.sidebarLayout.find((entry) => entry.groupId === groupId)
+  if (group === undefined) {
+    return new Set(report.projectsInScope.map((project) => project.projectId))
+  }
+  return new Set(group.projects.map((project) => project.projectId))
+}
+
+function allDailyNodes(entries: readonly ReportDailyLedgerEntry[], report: UsageReport): LedgerTreeNode[] {
+  const attributed = entries.filter((entry) => entry.projectId !== null)
+  const unassigned = entries.filter((entry) => entry.projectId === null)
+  const byProject = groupEntriesByProject(attributed)
+  const nodes: LedgerTreeNode[] = []
+  if (report.sidebarLayout.length === 0) {
+    nodes.push(...[...byProject.entries()].map(([projectId, projectEntries]) => projectDailyNode(projectId, projectEntries)))
+  } else {
+    for (const group of report.sidebarLayout) {
+      const children = group.projects
+        .map((project) => {
+          const projectEntries = byProject.get(project.projectId)
+          if (projectEntries === undefined || projectEntries.length === 0) {
+            return null
+          }
+          return projectDailyNode(project.projectId, projectEntries)
+        })
+        .filter((node): node is LedgerTreeNode => node !== null)
+      if (children.length === 0) {
+        continue
+      }
+      nodes.push({
+        key: `group:${group.groupId}`,
+        kind: 'group',
+        name: group.name,
+        detail: null,
+        detailPlacement: 'block',
+        iconKey: null,
+        usage: mergeUsage(children.map((child) => child.usage)),
+        children,
+      })
+    }
+  }
+  if (unassigned.length > 0) {
+    nodes.push(unassignedProjectDailyNode(unassigned))
+  }
+  return nodes
+}
+
+function projectDayNodes(
+  entries: readonly ReportDailyLedgerEntry[],
+  groupId: string,
+  report: UsageReport,
+): LedgerTreeNode[] {
+  const memberIds = groupMemberIds(report, groupId)
+  const byProject = groupEntriesByProject(entries.filter((entry) => entry.projectId !== null && memberIds.has(entry.projectId)))
+  return [...byProject.entries()].map(([projectId, projectEntries]) => projectDailyNode(projectId, projectEntries))
+}
+
+function groupEntriesByProject(entries: readonly ReportDailyLedgerEntry[]): Map<string, ReportDailyLedgerEntry[]> {
+  const map = new Map<string, ReportDailyLedgerEntry[]>()
+  for (const entry of entries) {
+    if (entry.projectId === null) {
+      continue
+    }
+    const bucket = map.get(entry.projectId)
+    if (bucket === undefined) {
+      map.set(entry.projectId, [entry])
+    } else {
+      bucket.push(entry)
+    }
+  }
+  return map
+}
+
+function projectDailyNode(projectId: string, entries: readonly ReportDailyLedgerEntry[]): LedgerTreeNode {
+  const name = entries[0]?.projectName ?? projectId
+  const children = dayToolModelNodes(entries)
+  return {
+    key: `project:${projectId}`,
+    kind: 'project',
+    name,
+    detail: null,
+    detailPlacement: 'block',
+    iconKey: null,
+    usage: mergeUsage(children.map((child) => child.usage)),
+    children,
+  }
+}
+
+function unassignedProjectDailyNode(entries: readonly ReportDailyLedgerEntry[]): LedgerTreeNode {
+  const children = dayToolModelNodes(entries)
+  return {
+    key: 'project:__unassigned__',
+    kind: 'project',
+    name: '待归属',
+    detail: null,
+    detailPlacement: 'block',
+    iconKey: null,
+    usage: mergeUsage(children.map((child) => child.usage)),
+    children,
+  }
+}
+
+function dayToolModelNodes(entries: readonly ReportDailyLedgerEntry[]): LedgerTreeNode[] {
+  const byDay = new Map<string, ReportDailyLedgerEntry[]>()
+  for (const entry of entries) {
+    const bucket = byDay.get(entry.day)
+    if (bucket === undefined) {
+      byDay.set(entry.day, [entry])
+    } else {
+      bucket.push(entry)
+    }
+  }
+  const days = [...byDay.keys()].sort((left, right) => right.localeCompare(left))
+  return days.map((day) => {
+    const dayEntries = byDay.get(day) ?? []
+    const tools = toolModelNodesForDay(day, dayEntries)
+    return {
+      key: `day:${day}`,
+      kind: 'day',
+      name: day,
+      detail: null,
+      detailPlacement: 'block',
+      iconKey: null,
+      usage: mergeUsage(dayEntries.map((entry) => entry.usage)),
+      children: tools,
+    }
+  })
+}
+
+function toolModelNodesForDay(day: string, entries: readonly ReportDailyLedgerEntry[]): LedgerTreeNode[] {
+  const byTool = new Map<string, ReportDailyLedgerEntry[]>()
+  for (const entry of entries) {
+    const bucket = byTool.get(entry.toolId)
+    if (bucket === undefined) {
+      byTool.set(entry.toolId, [entry])
+    } else {
+      bucket.push(entry)
+    }
+  }
+  return [...byTool.entries()]
+    .map(([toolId, toolEntries]) => {
+      const first = toolEntries[0]
+      const models = toolEntries
+        .map((entry) => ({
+          key: `model:${day}:${toolId}:${entry.model ?? ''}`,
+          kind: 'model' as const,
+          name: entry.model ?? '未标明模型',
+          detail: null,
+          detailPlacement: 'block' as const,
+          iconKey: null,
+          usage: entry.usage,
+        }))
+        .sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
+      return {
+        key: `tool:${day}:${toolId}`,
+        kind: 'tool' as const,
+        name: first?.toolName ?? toolId,
+        detail: `${String(models.length)} 个模型`,
+        detailPlacement: 'inline' as const,
+        iconKey: first?.iconKey ?? null,
+        usage: mergeUsage(toolEntries.map((entry) => entry.usage)),
+        children: models,
+      }
+    })
+    .sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
+}
+
 
 function allScopeNodes(report: UsageReport): LedgerTreeNode[] {
   if (report.sidebarLayout.length === 0) {

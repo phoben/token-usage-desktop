@@ -59,6 +59,7 @@ const base: UsageReport = {
     },
   ],
   allToday: { state: 'unknown' },
+  dailyLedger: [],
   dailyTrend: {
     startDay: '2026-12-03',
     endDay: '2026-12-03',

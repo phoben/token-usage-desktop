@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ReportSessionNode, ReportUsage, UsageReport } from '@shared/contracts/usage-report'
 import { ALL_SCOPE, groupFilterId } from './scope-filter'
-import { presentReport } from './present-report'
+import { presentDailyLedger, presentReport } from './present-report'
 
 test('the page total keeps unassigned usage out of the project table', () => {
   const ledger = presentReport(sampleReport(), ALL_SCOPE)
@@ -160,7 +160,8 @@ function sampleReport(): UsageReport {
     ],
     omittedWorkspaces: [],
     allToday: { state: 'known', value: 219 },
-    dailyTrend: {
+    dailyLedger: [],
+  dailyTrend: {
       startDay: '2026-11-20',
       endDay: '2026-12-03',
       rangeStartDay: '2026-12-03',
@@ -191,3 +192,39 @@ function usage(total: number): ReportUsage {
     duration: { state: 'known', value: 0 },
   }
 }
+
+test('daily ledger presentation nests day tool and model rows', () => {
+  const report = sampleReport()
+  const dailyReport: typeof report = {
+    ...report,
+    dailyLedger: [
+      {
+        day: '2026-12-03',
+        projectId: 'aoy',
+        projectName: '奥芸',
+        toolId: 'codex',
+        toolName: 'Codex',
+        iconKey: 'codex',
+        model: 'gpt-5',
+        usage: usage(110),
+      },
+      {
+        day: '2026-12-02',
+        projectId: 'aoy',
+        projectName: '奥芸',
+        toolId: 'codex',
+        toolName: 'Codex',
+        iconKey: 'codex',
+        model: 'gpt-5',
+        usage: usage(50),
+      },
+    ],
+  }
+  const ledger = presentDailyLedger(dailyReport, 'aoy')
+  assert.equal(ledger.ledgerTitle, '按日汇总')
+  assert.equal(ledger.firstColumnTitle, '日期 / 工具 / 模型')
+  assert.equal(ledger.records[0]?.kind, 'day')
+  assert.equal(ledger.records[0]?.name, '2026-12-03')
+  assert.equal(ledger.records[0]?.children?.[0]?.kind, 'tool')
+})
+

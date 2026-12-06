@@ -7,7 +7,7 @@ import {
   type ExportResult,
   type SuppressUnassignedRequest,
 } from '@shared/contracts/desktop-api'
-import { calendarDay } from '@shared/calendar-day'
+import { calendarDay, calendarDaySpan } from '@shared/calendar-day'
 import { backfillHasPending, type BackfillProgress } from '@shared/contracts/backfill-progress'
 import { deriveLedgerStatus, isLedgerStatus, type LedgerStatus } from '@shared/contracts/ledger-status'
 import { isToolSourceStatusList, type ToolSourceStatus } from '@shared/contracts/source-status'
@@ -29,7 +29,8 @@ import { reportQueryKey } from './report-query-key'
 import { retainReportContext } from './report-context'
 import { describeReportHeader, type WorkspacePathItem } from './report-header'
 import { presentOverview, presentTrend, type OverviewTrend, type OverviewView } from './present-overview'
-import { presentReport } from './present-report'
+import { presentDailyLedger, presentReport } from './present-report'
+import { presentSharePoster, type SharePoster } from './present-share'
 import { shareLedgerView } from './share-ledger-view'
 import { shouldRefreshLedger } from './refresh-visibility'
 import { ALL_SCOPE, groupFilterId, scopeToQuery } from './scope-filter'
@@ -42,6 +43,8 @@ const unknownUsage: ReportUsage = {
   total: { state: 'unknown' },
   duration: { state: 'unknown' },
 }
+
+export type LedgerLayout = 'structure' | 'daily'
 
 export type SettingsGroup = {
   readonly groupId: string
@@ -66,6 +69,8 @@ export type LedgerReport = {
   overview: OverviewView
   scopeTrend: OverviewTrend
   isOverview: boolean
+  isMultiDayRange: boolean
+  ledgerLayout: LedgerLayout
   expandedKeys: readonly string[]
   pending: readonly AssignmentRecord[]
   pendingCount: number
@@ -90,6 +95,7 @@ export type LedgerReport = {
   dismissBackfill: () => void
   setProjectFilter: (projectId: string) => void
   setDateRange: (start: Dayjs, end: Dayjs) => void
+  setLedgerLayout: (layout: LedgerLayout) => void
   toggleExpanded: (key: string) => void
   openAssignment: () => void
   closeAssignment: () => void
@@ -107,6 +113,7 @@ export type LedgerReport = {
   removeExcludedDirectory: (directory: string) => void
   excludeProjectWorkspaces: (paths: readonly string[], projectId?: string) => void
   exportCurrent: () => void
+  sharePoster: SharePoster
   createGroup: (name: string) => void
   deleteGroup: (groupId: string) => void
   applySidebarLayout: (patch: ProjectGroupLayoutPatch) => void
@@ -125,6 +132,7 @@ export function useLedgerReport(): LedgerReport {
   const [projectFilter, setProjectFilter] = useState('all')
   const [dateSelection, setDateSelection] = useState<DateSelection>(() => initialLiveDateSelection('Asia/Shanghai'))
   const [expandedKeys, setExpandedKeys] = useState<string[]>([])
+  const [ledgerLayout, setLedgerLayout] = useState<LedgerLayout>('structure')
   const [assignmentOpen, setAssignmentOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [sourceStatuses, setSourceStatuses] = useState<readonly ToolSourceStatus[]>([])
@@ -374,7 +382,18 @@ export function useLedgerReport(): LedgerReport {
     }
   }, [refreshPaused, reloadSourceStatuses])
 
-  const presented = useMemo(() => presentReport(report, projectFilter), [projectFilter, report])
+  const isMultiDayRange = calendarDaySpan(view.startDay, view.endDay) >= 2
+  useEffect(() => {
+    if (!isMultiDayRange && ledgerLayout !== 'structure') {
+      setLedgerLayout('structure')
+    }
+  }, [isMultiDayRange, ledgerLayout])
+  const presented = useMemo(() => {
+    if (isMultiDayRange && ledgerLayout === 'daily') {
+      return presentDailyLedger(report, projectFilter)
+    }
+    return presentReport(report, projectFilter)
+  }, [isMultiDayRange, ledgerLayout, projectFilter, report])
   const overview = useMemo(() => presentOverview(report), [report])
   const scopeTrend = useMemo(() => presentTrend(report.dailyTrend), [report.dailyTrend])
   const isOverview = projectFilter === ALL_SCOPE
@@ -403,6 +422,17 @@ export function useLedgerReport(): LedgerReport {
   ledgerView.current = ledger
   const pending = assignmentItems
   const pageHeader = useMemo(() => describeReportHeader(projectFilter, report), [projectFilter, report])
+  const sharePoster = useMemo(
+    () =>
+      presentSharePoster({
+        report,
+        scopeId: projectFilter,
+        title: pageHeader.title,
+        startDay: dateSelection.start.format('YYYY-MM-DD'),
+        endDay: dateSelection.end.format('YYYY-MM-DD'),
+      }),
+    [dateSelection.end, dateSelection.start, pageHeader.title, projectFilter, report],
+  )
   const backfillBanner = useMemo(() => presentBackfillBanner(backfill, dismissedWaveId), [backfill, dismissedWaveId])
 
   function setDateRange(start: Dayjs, end: Dayjs): void {
@@ -654,6 +684,8 @@ export function useLedgerReport(): LedgerReport {
     overview,
     scopeTrend,
     isOverview,
+    isMultiDayRange,
+    ledgerLayout,
     expandedKeys,
     pending,
     pendingCount: report.unassignedWorkspaceCount,
@@ -683,6 +715,7 @@ export function useLedgerReport(): LedgerReport {
     },
     setProjectFilter,
     setDateRange,
+    setLedgerLayout,
     toggleExpanded: toggleExpandedStable,
     openAssignment,
     closeAssignment: () => {
@@ -854,6 +887,7 @@ export function useLedgerReport(): LedgerReport {
       )
     },
     exportCurrent: exportCurrentStable,
+    sharePoster,
     createGroup,
     deleteGroup,
     applySidebarLayout,
@@ -877,6 +911,7 @@ function emptyReport(): UsageReport {
     omittedWorkspaces: [],
     allToday: { state: 'unknown' },
     dailyTrend: emptyDailyTrend(),
+    dailyLedger: [],
     timeZone: 'Asia/Shanghai',
   }
 }

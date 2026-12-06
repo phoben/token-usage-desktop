@@ -168,3 +168,19 @@ function metricValue(metric: { state: string; value?: number }): number {
   assert.equal(metric.state, 'known')
   return metric.value ?? 0
 }
+
+test('multi-day export includes a daily sheet', async () => {
+  const codex = projectEvent('codex-response-1', 'aoy', '样本项目')
+  const nextDay = {
+    ...codex,
+    event: { ...codex.event, eventKey: 'codex-response-2', occurredAt: '2026-12-04T01:00:00.000Z' },
+  }
+  const multiQuery = { ...query, startDay: '2026-12-03', endDay: '2026-12-04' }
+  const report = buildUsageReport([codex, nextDay], multiQuery, tools)
+  assert.ok(report.dailyLedger.length > 0)
+  const snapshot = buildWorkbookSnapshot(report, multiQuery, '2026-12-04T08:00:00.000Z')
+  assert.ok(snapshot.dailyDetails.length > 0)
+  const sheets = readXlsxSheets(new Uint8Array(await workbookBytes(snapshot)))
+  assert.ok(sheets.some((sheet) => sheet.name === '按日'))
+})
+

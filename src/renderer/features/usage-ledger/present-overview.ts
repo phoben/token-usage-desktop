@@ -34,6 +34,8 @@ export type OverviewTrendSlice = {
   readonly label: string
   readonly iconKey: string | null
   readonly total: number | null
+  readonly durationMs: number | null
+  readonly durationUnsupported: boolean
 }
 
 export type OverviewTrendPoint = {
@@ -207,6 +209,8 @@ function mapTrendSlice(slice: ReportDailyTrendSlice): OverviewTrendSlice {
     label: slice.label,
     iconKey: slice.iconKey,
     total: metricNumber(slice.total),
+    durationMs: metricNumber(slice.duration),
+    durationUnsupported: slice.duration.state === 'unsupported',
   }
 }
 

@@ -8,7 +8,7 @@ import { statDay } from '../../../usage/aggregate'
 import { applyEvents } from '../../../usage/apply'
 import type { CanonicalEvent } from '../../../usage/event'
 import { createMemoryEventStore } from '../../../usage/memory-store'
-import { metricValue, type Metric } from '../../../usage/metric'
+import type { Metric } from '../../../usage/metric'
 import { buildUsageReport } from '../../../usage/report'
 import { createCodexAdapter } from './adapter'
 import { parseCodexRollout } from './parse'
@@ -25,9 +25,7 @@ test('installed Codex sessions reconcile once and a rescan adds nothing', () => 
   const parsed = texts.flatMap((text) => [...parseCodexRollout(text, 'codex-sessions').events])
   const events = collapse(parsed)
   assert.equal(events.length, expected.count)
-  const sameNumbers = events.filter((event) => metricValue(event.usage.cacheRead) === 350592 && metricValue(event.usage.output) === 6)
-  assert.equal(sameNumbers.length, 2)
-  assert.notEqual(sameNumbers[0]?.eventKey, sameNumbers[1]?.eventKey)
+  assertEqualUsageStaysDistinct(events)
   for (const event of events) {
     assert.match(event.eventKey, /^[a-f0-9]{64}$/)
     assert.equal(event.sourceId, 'codex-sessions')
@@ -136,6 +134,27 @@ function independentAccount(texts: readonly string[]): { count: number; input: n
     output += usage.output
   }
   return { count: seen.size, input, cached, output }
+}
+
+function assertEqualUsageStaysDistinct(events: readonly CanonicalEvent[]): void {
+  const bySignature = new Map<string, CanonicalEvent[]>()
+  for (const event of events) {
+    const { cacheRead, output, uncachedInput } = event.usage
+    if (cacheRead.state !== 'known' || output.state !== 'known' || uncachedInput.state !== 'known') {
+      continue
+    }
+    const signature = `${String(uncachedInput.value)}:${String(cacheRead.value)}:${String(output.value)}`
+    const bucket = bySignature.get(signature) ?? []
+    bucket.push(event)
+    bySignature.set(signature, bucket)
+  }
+  for (const group of bySignature.values()) {
+    if (group.length < 2) {
+      continue
+    }
+    const keys = new Set(group.map((item) => item.eventKey))
+    assert.equal(keys.size, group.length, '相同用量数值必须保留为独立事件')
+  }
 }
 
 function collapse(events: readonly CanonicalEvent[]): CanonicalEvent[] {

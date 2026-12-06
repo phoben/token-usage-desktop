@@ -1,5 +1,12 @@
 import type { OmittedWorkspace, ReportMetric, ReportUsage, UsageReport } from '@shared/contracts/usage-report'
-import { buildLedgerTree, type LedgerScope, type LedgerTreeKind, type LedgerTreeNode } from '@shared/ledger-tree'
+import {
+  buildDailyLedgerTree,
+  buildLedgerTree,
+  dailyLedgerTreeFirstColumnTitle,
+  type LedgerScope,
+  type LedgerTreeKind,
+  type LedgerTreeNode,
+} from '@shared/ledger-tree'
 import type { LedgerRecord, LedgerView, UsageTotals } from './types'
 import { normalizeToolIconKey } from './tool-icon'
 import { parseScopeFilter, type ScopeFilter } from './scope-filter'
@@ -20,6 +27,15 @@ const padding = {
   project: { workspace: 20, tool: 44, session: 68, model: 92 },
 } as const
 
+const dailyPadding = {
+  all: { group: 20, project: 44, day: 68, tool: 92, model: 116 },
+  group: { project: 20, day: 44, tool: 68, model: 92 },
+  project: { day: 20, tool: 44, model: 68 },
+} as const
+
+type DailyPaddingMode = keyof typeof dailyPadding
+
+
 export function presentReport(report: UsageReport, filterId: string): LedgerView {
   const scope = parseScopeFilter(filterId)
   const records = treeToRecords(buildLedgerTree(report, toLedgerScope(scope)), paddingMode(scope))
@@ -34,6 +50,29 @@ export function presentReport(report: UsageReport, filterId: string): LedgerView
     pendingInScope,
     ledgerTitle: scope.kind === 'project' ? '工作区账本' : '项目账本',
     firstColumnTitle: firstColumnTitle(scope),
+    totalLabel: totalLabel(scope, pendingInScope, report.omittedWorkspaces.length),
+    exclusionNote: exclusionNote(report.omittedWorkspaces),
+    reportMessage: reportMessage(hasRows, pendingInScope),
+    emptyMessage: emptyMessage(hasRows, pendingInScope, scope),
+  }
+}
+
+
+export function presentDailyLedger(report: UsageReport, filterId: string): LedgerView {
+  const scope = parseScopeFilter(filterId)
+  const mode = dailyPaddingMode(scope)
+  const records = treeToDailyRecords(buildDailyLedgerTree(report, toLedgerScope(scope)), mode)
+  const totals = totalsForScope(report, scope)
+  const pendingInScope = scope.kind === 'all' && report.unassignedWorkspaceCount > 0
+  const hasRows = records.length > 0
+  const hasAmount = hasAny(totals)
+
+  return {
+    records,
+    totals: hasAmount ? totals : null,
+    pendingInScope,
+    ledgerTitle: '按日汇总',
+    firstColumnTitle: dailyLedgerTreeFirstColumnTitle(toLedgerScope(scope)),
     totalLabel: totalLabel(scope, pendingInScope, report.omittedWorkspaces.length),
     exclusionNote: exclusionNote(report.omittedWorkspaces),
     reportMessage: reportMessage(hasRows, pendingInScope),
@@ -103,6 +142,57 @@ function treeToRecord(node: LedgerTreeNode, mode: PaddingMode): LedgerRecord {
   }
 }
 
+
+function treeToDailyRecords(nodes: readonly LedgerTreeNode[], mode: DailyPaddingMode): LedgerRecord[] {
+  return nodes.map((node) => treeToDailyRecord(node, mode))
+}
+
+function treeToDailyRecord(node: LedgerTreeNode, mode: DailyPaddingMode): LedgerRecord {
+  const children = node.children?.map((child) => treeToDailyRecord(child, mode))
+  const ownTotals = toTotals(node.usage)
+  const totals =
+    (node.kind === 'group' || node.kind === 'project') && children !== undefined
+      ? (() => {
+          const merged = mergeUsage(children.map((child) => child.totals))
+          return hasAny(merged) ? merged : null
+        })()
+      : ownTotals
+  return {
+    key: node.key,
+    kind: node.kind,
+    name: node.name,
+    detail: node.detail,
+    detailPlacement: node.detailPlacement,
+    toolIcon: node.kind === 'tool' ? normalizeToolIconKey(node.iconKey) : null,
+    paddingLeft: dailyPaddingFor(node.kind, mode),
+    totals,
+    ...(children !== undefined ? { children } : {}),
+  }
+}
+
+function dailyPaddingMode(scope: ScopeFilter): DailyPaddingMode {
+  if (scope.kind === 'all') {
+    return 'all'
+  }
+  if (scope.kind === 'group') {
+    return 'group'
+  }
+  return 'project'
+}
+
+function dailyPaddingFor(kind: LedgerTreeKind, mode: DailyPaddingMode): number {
+  if (mode === 'all') {
+    return dailyPadding.all[kind as keyof (typeof dailyPadding)['all']]
+  }
+  if (mode === 'group') {
+    if (kind === 'group') {
+      return dailyPadding.all.group
+    }
+    return dailyPadding.group[kind as keyof (typeof dailyPadding)['group']]
+  }
+  return dailyPadding.project[kind as keyof (typeof dailyPadding)['project']]
+}
+
 function toLedgerScope(scope: ScopeFilter): LedgerScope {
   if (scope.kind === 'all') {
     return { kind: 'all' }
@@ -124,19 +214,22 @@ function paddingMode(scope: ScopeFilter): PaddingMode {
 }
 
 function paddingFor(kind: LedgerTreeKind, mode: PaddingMode): number {
+  if (kind === 'day') {
+    return 0
+  }
   if (mode === 'all') {
-    return padding.all[kind]
+    return padding.all[kind as keyof (typeof padding)['all']]
   }
   if (mode === 'group') {
     if (kind === 'group') {
       return padding.all.group
     }
-    return padding.group[kind as keyof (typeof padding)['group']]
+    return padding.group[kind as keyof (typeof padding)['group']] ?? 0
   }
   if (kind === 'group' || kind === 'project') {
     return kind === 'group' ? padding.all.group : padding.all.project
   }
-  return padding.project[kind as keyof (typeof padding)['project']]
+  return padding.project[kind as keyof (typeof padding)['project']] ?? 0
 }
 
 function totalsForScope(report: UsageReport, scope: ScopeFilter): UsageTotals {

@@ -16,7 +16,6 @@ import {
 import { trendSliceColor, useLedgerChartTheme } from './chart-theme'
 import { formatToken } from './format'
 import { ChevronIcon, ToolGlyph } from './icons'
-import { SharePercent } from './overview-primitives'
 import type { OverviewTrend, OverviewTrendPoint, OverviewTrendSlice } from './present-overview'
 import { DurationAmount } from './DurationAmount'
 import { TokenAmount } from './TokenAmount'
@@ -63,7 +62,9 @@ type TrendDetailSlice = {
   readonly label: string
   readonly iconKey: string | null
   readonly color: string
-  readonly total: number | null
+  readonly total: number
+  readonly durationMs: number | null
+  readonly durationUnsupported: boolean
 }
 
 const TOP_SERIES = 6
@@ -109,11 +110,12 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
   const [hoverAnchor, setHoverAnchor] = useState<TrendColumnHoverAnchor | null>(null)
   const chart = useMemo(() => buildTrendChart(trend.points, dimension), [dimension, trend.points])
   const rows = chart.rows
-  const rangeRows = useMemo(() => chart.rows.filter((row) => row.inRange), [chart.rows])
   const hoveredRow = hoveredDay === null ? null : (chart.rows.find((row) => row.day === hoveredDay) ?? null)
+  const inRangePoints = useMemo(() => trend.points.filter((point) => point.inRange), [trend.points])
+  const hoveredPoint = hoveredDay === null ? null : (trend.points.find((point) => point.day === hoveredDay) ?? null)
   const detail = useMemo(
-    () => buildTrendDetail(hoveredRow, rangeRows, chart.series),
-    [chart.series, hoveredRow, rangeRows],
+    () => buildTrendDetail(hoveredPoint, inRangePoints, chart.series, dimension),
+    [chart.series, dimension, hoveredPoint, inRangePoints],
   )
   const detailTitle = hoveredRow?.label ?? '范围构成'
   const detailTotal = detail.total
@@ -271,7 +273,13 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
                         {icon !== null ? <ToolGlyph iconKey={icon} size={14} /> : null}
                         <span className="min-w-0 truncate">{slice.label}</span>
                       </span>
-                      <SharePercent value={ratio(slice.total, detailTotal)} emphasize />
+                      <span className="usage-trend-card-metrics">
+                        <span className="usage-trend-card-metric">
+                          <TokenAmount value={slice.total} size="mini" />
+                          <span className="usage-trend-card-metric-suffix">Token</span>
+                        </span>
+                        <DurationAmount value={slice.durationMs} unsupported={slice.durationUnsupported} size="mini" />
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -398,49 +406,77 @@ function buildTrendChart(points: readonly OverviewTrendPoint[], dimension: Trend
 }
 
 function buildTrendDetail(
-  hoveredRow: TrendRow | null,
-  rangeRows: readonly TrendRow[],
+  hoveredPoint: OverviewTrendPoint | null,
+  rangePoints: readonly OverviewTrendPoint[],
   series: readonly TrendSeries[],
+  dimension: TrendDimension,
 ): { readonly slices: readonly TrendDetailSlice[]; readonly total: number | null } {
-  const sourceRows = hoveredRow === null ? rangeRows : [hoveredRow]
-  const slices = series
-    .map((item) => ({
+  const sourcePoints = hoveredPoint === null ? rangePoints : [hoveredPoint]
+  const featuredKeys = new Set(series.filter((item) => item.key !== OTHER_KEY).map((item) => item.key))
+  const hasOther = series.some((item) => item.key === OTHER_KEY)
+  const buckets = new Map<
+    string,
+  { readonly total: number; readonly durations: readonly Pick<OverviewTrendSlice, 'durationMs' | 'durationUnsupported'>[] }
+  >()
+
+  for (const point of sourcePoints) {
+    for (const slice of slicesForDimension(point, dimension)) {
+      if (slice.total === null || slice.total <= 0) {
+        continue
+      }
+      const bucketKey = featuredKeys.has(slice.key) ? slice.key : hasOther ? OTHER_KEY : slice.key
+      if (!series.some((item) => item.key === bucketKey)) {
+        continue
+      }
+      const current = buckets.get(bucketKey) ?? { total: 0, durations: [] }
+      buckets.set(bucketKey, {
+        total: current.total + slice.total,
+        durations: [...current.durations, slice],
+      })
+    }
+  }
+
+  const slices: TrendDetailSlice[] = []
+  for (const item of series) {
+    const bucket = buckets.get(item.key)
+    if (bucket === undefined || bucket.total <= 0) {
+      continue
+    }
+    const duration = combineTrendSliceDurations(bucket.durations)
+    slices.push({
       key: item.key,
       label: item.label,
       iconKey: item.iconKey,
       color: item.color,
-      total: sumSeriesInRows(sourceRows, item.key),
-    }))
-    .filter((item) => item.total !== null && item.total > 0)
-  const total = sumRowTotals(sourceRows)
+      total: bucket.total,
+      durationMs: duration.durationMs,
+      durationUnsupported: duration.durationUnsupported,
+    })
+  }
+
+  const total = slices.length === 0 ? null : slices.reduce((sum, slice) => sum + slice.total, 0)
   return { slices, total }
 }
 
-function sumSeriesInRows(rows: readonly TrendRow[], key: string): number | null {
+function combineTrendSliceDurations(
+  slices: readonly Pick<OverviewTrendSlice, 'durationMs' | 'durationUnsupported'>[],
+): { readonly durationMs: number | null; readonly durationUnsupported: boolean } {
   let sum = 0
-  let seen = false
-  for (const row of rows) {
-    const value = row[key]
-    if (typeof value !== 'number' || value <= 0) {
-      continue
+  let sawKnown = false
+  let unsupported = false
+  for (const slice of slices) {
+    if (slice.durationUnsupported) {
+      unsupported = true
     }
-    sum += value
-    seen = true
-  }
-  return seen ? sum : null
-}
-
-function sumRowTotals(rows: readonly TrendRow[]): number | null {
-  let sum = 0
-  let seen = false
-  for (const row of rows) {
-    if (row.total === null) {
-      continue
+    if (slice.durationMs !== null) {
+      sum += slice.durationMs
+      sawKnown = true
     }
-    sum += row.total
-    seen = true
   }
-  return seen ? sum : null
+  if (unsupported && !sawKnown) {
+    return { durationMs: null, durationUnsupported: true }
+  }
+  return { durationMs: sawKnown ? sum : null, durationUnsupported: false }
 }
 
 function slicesForDimension(point: OverviewTrendPoint, dimension: TrendDimension): readonly OverviewTrendSlice[] {

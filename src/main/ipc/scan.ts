@@ -3,14 +3,25 @@ import type { LedgerStatus } from '../../shared/contracts/ledger-status'
 import { scanChannels } from '../../shared/contracts/scan-activity'
 import { isToolSourceStatusList } from '../../shared/contracts/source-status'
 
-type ScanSource = {
+export type ScanSource = {
   readSources(): Promise<readonly unknown[]>
   readStatus(): LedgerStatus | null
 }
 
+export function createScanChannelHandlers(
+  source: ScanSource,
+): Readonly<Record<string, (payload: unknown) => unknown | Promise<unknown>>> {
+  return {
+    [scanChannels.sources]: () => source.readSources(),
+    [scanChannels.readStatus]: () => source.readStatus(),
+  }
+}
+
 export function registerScanIpc(source: ScanSource): void {
-  ipcMain.handle(scanChannels.sources, (): Promise<readonly unknown[]> => source.readSources())
-  ipcMain.handle(scanChannels.readStatus, (): LedgerStatus | null => source.readStatus())
+  const handlers = createScanChannelHandlers(source)
+  for (const [channel, handler] of Object.entries(handlers)) {
+    ipcMain.handle(channel, (_event, payload: unknown) => handler(payload))
+  }
 }
 
 export function parseSourceStatuses(value: unknown): readonly import('../../shared/contracts/source-status').ToolSourceStatus[] {

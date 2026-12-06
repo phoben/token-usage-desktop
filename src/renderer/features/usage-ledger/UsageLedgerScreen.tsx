@@ -1,8 +1,9 @@
 import { NumberFlowGroup } from '@number-flow/react'
-import { Button } from 'antd'
+import { Button, Segmented } from 'antd'
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
 import { LedgerViewTransition } from './LedgerViewTransition'
-import { DownloadIcon } from './icons'
+import { DownloadIcon, ShareIcon } from './icons'
+import { SharePosterOverlay } from './SharePosterOverlay'
 import { AssignmentDialog } from './AssignmentDialog'
 import { LedgerTable } from './LedgerTable'
 import { OverviewDashboard } from './OverviewDashboard'
@@ -25,6 +26,7 @@ import { WorkspacePathList } from './WorkspacePathList'
 
 export function UsageLedgerScreen(): ReactElement {
   const ledger = useLedgerReport()
+  const [shareOpen, setShareOpen] = useState(false)
   const appUpdate = useAppUpdate()
   const sidebar = useSidebarFrame()
   const dragging = useRef(false)
@@ -129,6 +131,14 @@ export function UsageLedgerScreen(): ReactElement {
                         pending={ledger.reportRefreshing}
                         onDateRange={ledger.setDateRange}
                       />
+                      <Button
+                        type="text"
+                        className="overview-export grid h-9 w-9 shrink-0 place-items-center p-0 text-[var(--muted)] hover:text-[var(--fg)]"
+                        icon={<ShareIcon className="h-[15px] w-[15px]" />}
+                        aria-label="分享当前范围"
+                        title="分享当前范围"
+                        onClick={() => setShareOpen(true)}
+                      />
                       {ledger.isOverview ? null : (
                         <Button
                           type="text"
@@ -167,6 +177,21 @@ export function UsageLedgerScreen(): ReactElement {
                         <>
                           <ScopeTrendCard trend={ledger.scopeTrend} />
                           <div className="mt-6">
+                            {ledger.isMultiDayRange ? (
+                              <Segmented
+                                className="mb-4"
+                                value={ledger.ledgerLayout}
+                                options={[
+                                  { label: '结构明细', value: 'structure' },
+                                  { label: '按日汇总', value: 'daily' },
+                                ]}
+                                onChange={(value) => {
+                                  if (value === 'structure' || value === 'daily') {
+                                    ledger.setLedgerLayout(value)
+                                  }
+                                }}
+                              />
+                            ) : null}
                             <LedgerTable
                               ledger={ledger.ledger}
                               expandedKeys={ledger.expandedKeys}
@@ -232,6 +257,13 @@ export function UsageLedgerScreen(): ReactElement {
         onUpdate={appUpdate.startUpdate}
       />
       <StatusBar status={ledger.ledgerStatus} error={ledger.statusError} />
+      {shareOpen ? (
+        <SharePosterOverlay
+          poster={ledger.sharePoster}
+          fileName={`用量-${ledger.dateStart.format('YYYY-MM-DD')}_${ledger.dateEnd.format('YYYY-MM-DD')}.png`}
+          onClose={() => setShareOpen(false)}
+        />
+      ) : null}
     </div>
     </WindowChrome>
   )

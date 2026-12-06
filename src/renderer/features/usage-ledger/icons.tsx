@@ -44,6 +44,17 @@ export function FilterIcon(props: IconProps): ReactElement {
   )
 }
 
+export function ShareIcon(props: IconProps): ReactElement {
+  return (
+    <StrokeIcon {...props}>
+      <circle cx="6" cy="12" r="2" />
+      <circle cx="17" cy="7" r="2" />
+      <circle cx="17" cy="17" r="2" />
+      <path d="m8 11 7-3M8 13l7 3" />
+    </StrokeIcon>
+  )
+}
+
 export function DownloadIcon(props: IconProps): ReactElement {
   return (
     <StrokeIcon {...props}>

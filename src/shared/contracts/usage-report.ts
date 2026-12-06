@@ -115,6 +115,7 @@ export type ReportDailyTrendSlice = {
   readonly label: string
   readonly iconKey: string | null
   readonly total: ReportMetric
+  readonly duration: ReportMetric
 }
 
 export type ReportDailyTrendPoint = {
@@ -133,6 +134,17 @@ export type ReportDailyTrend = {
   readonly points: readonly ReportDailyTrendPoint[]
 }
 
+export type ReportDailyLedgerEntry = {
+  readonly day: string
+  readonly projectId: string | null
+  readonly projectName: string
+  readonly toolId: string
+  readonly toolName: string
+  readonly iconKey: string | null
+  readonly model: string | null
+  readonly usage: ReportUsage
+}
+
 export type UsageReport = {
   readonly projectsInScope: readonly ReportProjectNode[]
   readonly unassigned: readonly UnassignedItem[]
@@ -149,6 +161,7 @@ export type UsageReport = {
   readonly omittedWorkspaces: readonly OmittedWorkspace[]
   readonly allToday: ReportMetric
   readonly dailyTrend: ReportDailyTrend
+  readonly dailyLedger: readonly ReportDailyLedgerEntry[]
   readonly timeZone: string
 }
 

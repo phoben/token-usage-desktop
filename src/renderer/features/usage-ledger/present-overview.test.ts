@@ -139,6 +139,7 @@ const base: UsageReport = {
     },
   ],
   allToday: { state: 'known', value: 50 },
+  dailyLedger: [],
   dailyTrend: {
     startDay: '2026-12-01',
     endDay: '2026-12-03',
@@ -149,27 +150,27 @@ const base: UsageReport = {
         day: '2026-12-01',
         total: { state: 'known', value: 50 },
         duration: { state: 'known', value: 3_600_000 },
-        tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 50 } }],
-        models: [{ key: 'gpt-5', label: 'gpt-5', iconKey: null, total: { state: 'known', value: 50 } }],
+        tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', duration: { state: 'known', value: 3_600_000 }, total: { state: 'known', value: 50 } }],
+        models: [{ key: 'gpt-5', label: 'gpt-5', iconKey: null, duration: { state: 'unknown' }, total: { state: 'known', value: 50 } }],
       },
       {
         day: '2026-12-02',
         total: { state: 'known', value: 80 },
         duration: { state: 'known', value: 7_200_000 },
-        tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 80 } }],
-        models: [{ key: 'gpt-5', label: 'gpt-5', iconKey: null, total: { state: 'known', value: 80 } }],
+        tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', duration: { state: 'known', value: 7_200_000 }, total: { state: 'known', value: 80 } }],
+        models: [{ key: 'gpt-5', label: 'gpt-5', iconKey: null, duration: { state: 'unknown' }, total: { state: 'known', value: 80 } }],
       },
       {
         day: '2026-12-03',
         total: { state: 'known', value: 300 },
         duration: { state: 'unsupported' },
         tools: [
-          { key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 200 } },
-          { key: 'claude-code', label: 'Claude Code', iconKey: 'claude', total: { state: 'known', value: 100 } },
+          { key: 'codex', label: 'Codex', iconKey: 'codex', duration: { state: 'unknown' }, total: { state: 'known', value: 200 } },
+          { key: 'claude-code', label: 'Claude Code', iconKey: 'claude', duration: { state: 'unknown' }, total: { state: 'known', value: 100 } },
         ],
         models: [
-          { key: 'gpt-5', label: 'gpt-5', iconKey: null, total: { state: 'known', value: 200 } },
-          { key: 'claude-3', label: 'claude-3', iconKey: null, total: { state: 'known', value: 100 } },
+          { key: 'gpt-5', label: 'gpt-5', iconKey: null, duration: { state: 'unknown' }, total: { state: 'known', value: 200 } },
+          { key: 'claude-3', label: 'claude-3', iconKey: null, duration: { state: 'unknown' }, total: { state: 'known', value: 100 } },
         ],
       },
     ],
@@ -209,7 +210,8 @@ test('presentOverview marks an empty in-range day when trend keeps history', () 
     projectsInScope: [],
     toolDistribution: [],
     allToday: { state: 'unknown' },
-    dailyTrend: {
+    dailyLedger: [],
+  dailyTrend: {
       startDay: '2026-11-22',
       endDay: '2026-12-05',
       rangeStartDay: '2026-12-05',
@@ -219,7 +221,7 @@ test('presentOverview marks an empty in-range day when trend keeps history', () 
           day: '2026-12-04',
           total: { state: 'known', value: 120 },
           duration: { state: 'unknown' },
-          tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', total: { state: 'known', value: 120 } }],
+          tools: [{ key: 'codex', label: 'Codex', iconKey: 'codex', duration: { state: 'unknown' }, total: { state: 'known', value: 120 } }],
           models: [],
         },
         {

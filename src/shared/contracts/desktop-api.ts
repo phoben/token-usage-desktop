@@ -22,6 +22,11 @@ export type ExportResult = {
   readonly fileName: string
 }
 
+export type ShareImageRequest = {
+  readonly bytes: Uint8Array
+  readonly fileName: string
+}
+
 export type DesktopApi = {
   window: {
     minimize: () => Promise<void>
@@ -36,6 +41,7 @@ export type DesktopApi = {
     assign: (request: AssignmentRequest) => Promise<void>
     suppress: (request: SuppressUnassignedRequest) => Promise<void>
     export: (request: ReportQuery) => Promise<ExportResult | null>
+    saveImage: (request: ShareImageRequest) => Promise<ExportResult | null>
   }
   scan: {
     onStatus: (listener: (status: LedgerStatus) => void) => () => void

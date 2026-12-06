@@ -341,3 +341,67 @@ function metricValue(metric: Metric): number {
   }
   return metric.value
 }
+
+test('daily trend duration follows each calendar day', () => {
+  const day1: ReportEvent = {
+    ...attributedCodex(),
+    event: { ...attributedCodex().event, occurredAt: '2026-12-01T16:00:00.000Z' },
+    session: { sessionKey: 'session-day-1', startedAt: '2026-12-01T16:00:00.000Z', title: '第一天' },
+  }
+  const day2: ReportEvent = {
+    ...attributedCodex(),
+    event: { ...attributedCodex().event, eventKey: 'codex-response-day-2', occurredAt: '2026-12-02T16:00:00.000Z' },
+    session: { sessionKey: 'session-day-2', startedAt: '2026-12-02T16:00:00.000Z', title: '第二天' },
+  }
+  const range = { ...query, startDay: '2026-12-02', endDay: '2026-12-03' }
+  const report = buildUsageReport([day1, day2], range, tools, {
+    turnDurations: [
+      {
+        toolId: 'codex',
+        sourceId: 'codex-local',
+        turnKey: 'turn-day-1',
+        sessionKey: 'session-day-1',
+        endedAt: '2026-12-01T17:00:00.000Z',
+        model: 'gpt-5',
+        revision: 1,
+        duration: known(60_000),
+      },
+      {
+        toolId: 'codex',
+        sourceId: 'codex-local',
+        turnKey: 'turn-day-2',
+        sessionKey: 'session-day-2',
+        endedAt: '2026-12-02T17:00:00.000Z',
+        model: 'gpt-5',
+        revision: 1,
+        duration: known(120_000),
+      },
+    ],
+  })
+  const first = report.dailyTrend.points.find((point) => point.day === '2026-12-02')
+  const second = report.dailyTrend.points.find((point) => point.day === '2026-12-03')
+  assert.equal(metricValue(first?.duration ?? unknownMetric), 60_000)
+  assert.equal(metricValue(second?.duration ?? unknownMetric), 120_000)
+  assert.equal(metricValue(first?.tools[0]?.duration ?? unknownMetric), 60_000)
+  assert.equal(metricValue(second?.tools[0]?.duration ?? unknownMetric), 120_000)
+})
+
+
+test('daily ledger buckets by project day tool and model across multi-day ranges', () => {
+  const day1 = {
+    ...attributedCodex(),
+    event: { ...attributedCodex().event, occurredAt: '2026-12-02T01:00:00.000Z', model: 'gpt-5' },
+  }
+  const day2 = {
+    ...attributedCodex(),
+    event: { ...attributedCodex().event, eventKey: 'codex-day-3', occurredAt: '2026-12-03T01:00:00.000Z', model: 'gpt-5-mini' },
+  }
+  const range = { ...query, startDay: '2026-12-02', endDay: '2026-12-03' }
+  const single = buildUsageReport([day1], { ...query, startDay: '2026-12-02', endDay: '2026-12-02' }, tools)
+  assert.deepEqual(single.dailyLedger, [])
+  const report = buildUsageReport([day1, day2, unassignedClaude()], range, tools)
+  assert.ok(report.dailyLedger.length >= 3)
+  assert.ok(report.dailyLedger.some((entry) => entry.projectId === 'aoy' && entry.day === '2026-12-02'))
+  assert.ok(report.dailyLedger.some((entry) => entry.projectName === '待归属'))
+})
+

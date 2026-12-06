@@ -1,69 +1,195 @@
 import writeXlsxFile from 'write-excel-file/node'
 import type { ReportMetric } from '../../../shared/contracts/usage-report'
-import { ledgerTreeKindLabel, type WorkbookSnapshot } from './export-snapshot'
+import { formatDurationHhMmSs } from '../../../shared/format-duration-clock'
+import { ledgerTreeKindLabel, type DailySnapshotDetail, type SnapshotDetail, type WorkbookSnapshot } from './export-snapshot'
+
+const HEADER_BG = '#E8EAED'
+const TOKEN_FORMAT = '#,##0'
+const WORKBOOK_FONT = { fontFamily: 'Calibri', fontSize: 11 } as const
+
+const summaryColumns = [{ width: 22 }, { width: 40 }]
+const detailColumns = [
+  { width: 10 },
+  { width: 28 },
+  { width: 22 },
+  { width: 14 },
+  { width: 14 },
+  { width: 14 },
+  { width: 12 },
+  { width: 14 },
+]
+const dailyColumns = [
+  { width: 10 },
+  { width: 12 },
+  { width: 22 },
+  { width: 16 },
+  { width: 18 },
+  { width: 14 },
+  { width: 14 },
+  { width: 14 },
+  { width: 12 },
+  { width: 14 },
+]
+
+type StyledCell = {
+  value: string | number | boolean
+  type?: StringConstructor | NumberConstructor
+  format?: string
+  fontWeight?: 'bold'
+  backgroundColor?: string
+  align?: 'left' | 'center' | 'right'
+}
 
 export async function workbookBytes(snapshot: WorkbookSnapshot): Promise<Buffer> {
-  const summary = snapshot.summary
-  const result = await writeXlsxFile([
+  const sheets = [
     {
       sheet: '汇总',
-      data: [
-        ['开始日期', summary.startDay],
-        ['结束日期', summary.endDay],
-        ['范围', summary.scopeLabel],
-        ['工具', summary.toolId ?? '全部'],
-        ['模型', summary.model ?? '全部'],
-        ['统计时区', summary.timeZone],
-        ['导出时间', summary.exportedAt],
-        ['输入', metricCell(summary.totals.input)],
-        ['输出', metricCell(summary.totals.output)],
-        ['缓存命中', metricCell(summary.totals.cache)],
-        ['耗时', durationCell(summary.totals.duration)],
-        ['总量', metricCell(summary.totals.total)],
-        ['待归属条数', summary.unassignedCount],
-        ['待归属输入', metricCell(summary.unassignedUsage.input)],
-        ['待归属输出', metricCell(summary.unassignedUsage.output)],
-        ['待归属缓存命中', metricCell(summary.unassignedUsage.cache)],
-        ['待归属耗时', durationCell(summary.unassignedUsage.duration)],
-        ['待归属总量', metricCell(summary.unassignedUsage.total)],
-      ],
+      columns: summaryColumns,
+      data: summarySheetData(snapshot),
     },
     {
       sheet: '明细',
-      data: [
-        ['层级', '名称', '补充说明', '输入', '输出', '缓存命中', '耗时', '总量'],
-        ...snapshot.details.map((row) => [
-          ledgerTreeKindLabel(row.kind),
-          row.name,
-          row.detail ?? '',
-          metricCell(row.usage.input),
-          metricCell(row.usage.output),
-          metricCell(row.usage.cache),
-          durationCell(row.usage.duration),
-          metricCell(row.usage.total),
-        ]),
-      ],
+      columns: detailColumns,
+      stickyRowsCount: 1,
+      data: detailSheetData(snapshot.details),
     },
-  ])
+  ]
+  if (snapshot.dailyDetails.length > 0) {
+    sheets.push({
+      sheet: '按日',
+      columns: dailyColumns,
+      stickyRowsCount: 1,
+      data: dailySheetData(snapshot.dailyDetails),
+    })
+  }
+  const result = await writeXlsxFile(sheets, WORKBOOK_FONT)
   return result.toBuffer()
 }
 
-function metricCell(metric: ReportMetric): number | string {
-  if (metric.state === 'known') {
-    return metric.value
-  }
-  if (metric.state === 'unsupported') {
-    return '不适用'
-  }
-  return '未知'
+function summarySheetData(snapshot: WorkbookSnapshot): StyledCell[][] {
+  const summary = snapshot.summary
+  return [
+    summaryRow('开始日期', summary.startDay),
+    summaryRow('结束日期', summary.endDay),
+    summaryRow('范围', summary.scopeLabel),
+    summaryRow('工具', summary.toolId ?? '全部'),
+    summaryRow('模型', summary.model ?? '全部'),
+    summaryRow('统计时区', summary.timeZone),
+    summaryRow('导出时间', summary.exportedAt),
+    summaryRow('输入', metricCell(summary.totals.input)),
+    summaryRow('输出', metricCell(summary.totals.output)),
+    summaryRow('缓存命中', metricCell(summary.totals.cache)),
+    summaryRow('耗时', durationCell(summary.totals.duration)),
+    summaryRow('总量', metricCell(summary.totals.total)),
+    summaryRow('待归属条数', countCell(summary.unassignedCount)),
+    summaryRow('待归属输入', metricCell(summary.unassignedUsage.input)),
+    summaryRow('待归属输出', metricCell(summary.unassignedUsage.output)),
+    summaryRow('待归属缓存命中', metricCell(summary.unassignedUsage.cache)),
+    summaryRow('待归属耗时', durationCell(summary.unassignedUsage.duration)),
+    summaryRow('待归属总量', metricCell(summary.unassignedUsage.total)),
+  ]
 }
 
-function durationCell(metric: ReportMetric): number | string {
+function summaryRow(label: string, value: StyledCell | string): [StyledCell, StyledCell] {
+  return [summaryLabel(label), typeof value === 'string' ? textCell(value) : value]
+}
+
+function detailSheetData(details: readonly SnapshotDetail[]): StyledCell[][] {
+  return [
+    [
+      headerCell('层级'),
+      headerCell('名称'),
+      headerCell('补充说明'),
+      headerCell('输入'),
+      headerCell('输出'),
+      headerCell('缓存命中'),
+      headerCell('耗时'),
+      headerCell('总量'),
+    ],
+    ...details.map((row) => [
+      textCell(ledgerTreeKindLabel(row.kind)),
+      textCell(row.name),
+      textCell(row.detail ?? ''),
+      metricCell(row.usage.input),
+      metricCell(row.usage.output),
+      metricCell(row.usage.cache),
+      durationCell(row.usage.duration),
+      metricCell(row.usage.total),
+    ]),
+  ]
+}
+
+function dailySheetData(details: readonly DailySnapshotDetail[]): StyledCell[][] {
+  return [
+    [
+      headerCell('层级'),
+      headerCell('日期'),
+      headerCell('名称'),
+      headerCell('工具'),
+      headerCell('模型'),
+      headerCell('输入'),
+      headerCell('输出'),
+      headerCell('缓存命中'),
+      headerCell('耗时'),
+      headerCell('总量'),
+    ],
+    ...details.map((row) => [
+      textCell(ledgerTreeKindLabel(row.kind)),
+      textCell(row.day),
+      textCell(row.name),
+      textCell(row.tool),
+      textCell(row.model),
+      metricCell(row.usage.input),
+      metricCell(row.usage.output),
+      metricCell(row.usage.cache),
+      durationCell(row.usage.duration),
+      metricCell(row.usage.total),
+    ]),
+  ]
+}
+
+function headerCell(value: string): StyledCell {
+  return {
+    value,
+    fontWeight: 'bold',
+    backgroundColor: HEADER_BG,
+    align: 'center',
+  }
+}
+
+function summaryLabel(value: string): StyledCell {
+  return {
+    value,
+    fontWeight: 'bold',
+    backgroundColor: HEADER_BG,
+    align: 'left',
+  }
+}
+
+function textCell(value: string): StyledCell {
+  return { value, align: 'left' }
+}
+
+function countCell(value: number): StyledCell {
+  return { value, type: Number, format: TOKEN_FORMAT, align: 'right' }
+}
+
+function metricCell(metric: ReportMetric): StyledCell {
   if (metric.state === 'known') {
-    return metric.value
+    return { value: metric.value, type: Number, format: TOKEN_FORMAT, align: 'right' }
   }
   if (metric.state === 'unsupported') {
-    return '不适用'
+    return { value: '不适用', align: 'right' }
   }
-  return '未知'
+  return { value: '未知', align: 'right' }
+}
+
+function durationCell(metric: ReportMetric): StyledCell {
+  if (metric.state === 'known') {
+    return { value: formatDurationHhMmSs(metric.value), format: '@', align: 'right' }
+  }
+  if (metric.state === 'unsupported') {
+    return { value: '不适用', align: 'right' }
+  }
+  return { value: '未知', align: 'right' }
 }

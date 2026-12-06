@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 import { parseScanMode, type ScanMode } from '../../shared/contracts/scan-interval'
 import { settingsChannels } from '../../shared/contracts/settings-channels'
 
-export function registerSettingsIpc(source: {
+export type SettingsSource = {
   readStartup(): boolean
   setStartup(enabled: boolean): boolean
   readScanMode(): ScanMode
@@ -10,16 +10,27 @@ export function registerSettingsIpc(source: {
   readExcludedDirectories(): readonly string[]
   setExcludedDirectories(directories: readonly string[]): readonly string[]
   chooseExcludedDirectories(): Promise<readonly string[]>
-}): void {
-  ipcMain.handle(settingsChannels.readStartup, (): boolean => source.readStartup())
-  ipcMain.handle(settingsChannels.setStartup, (_event, payload: unknown): boolean => source.setStartup(parseEnabled(payload)))
-  ipcMain.handle(settingsChannels.readScanMode, (): ScanMode => source.readScanMode())
-  ipcMain.handle(settingsChannels.setScanMode, (_event, payload: unknown): ScanMode => source.setScanMode(parseScanMode(payload)))
-  ipcMain.handle(settingsChannels.readExcludedDirectories, (): readonly string[] => source.readExcludedDirectories())
-  ipcMain.handle(settingsChannels.setExcludedDirectories, (_event, payload: unknown): readonly string[] =>
-    source.setExcludedDirectories(parseDirectories(payload)),
-  )
-  ipcMain.handle(settingsChannels.chooseExcludedDirectories, (): Promise<readonly string[]> => source.chooseExcludedDirectories())
+}
+
+export function createSettingsChannelHandlers(
+  source: SettingsSource,
+): Readonly<Record<string, (payload: unknown) => unknown | Promise<unknown>>> {
+  return {
+    [settingsChannels.readStartup]: () => source.readStartup(),
+    [settingsChannels.setStartup]: (payload: unknown) => source.setStartup(parseEnabled(payload)),
+    [settingsChannels.readScanMode]: () => source.readScanMode(),
+    [settingsChannels.setScanMode]: (payload: unknown) => source.setScanMode(parseScanMode(payload)),
+    [settingsChannels.readExcludedDirectories]: () => source.readExcludedDirectories(),
+    [settingsChannels.setExcludedDirectories]: (payload: unknown) => source.setExcludedDirectories(parseDirectories(payload)),
+    [settingsChannels.chooseExcludedDirectories]: () => source.chooseExcludedDirectories(),
+  }
+}
+
+export function registerSettingsIpc(source: SettingsSource): void {
+  const handlers = createSettingsChannelHandlers(source)
+  for (const [channel, handler] of Object.entries(handlers)) {
+    ipcMain.handle(channel, (_event, payload: unknown) => handler(payload))
+  }
 }
 
 function parseDirectories(value: unknown): readonly string[] {

@@ -38,79 +38,104 @@ type ReportSource = {
   place?(event: StoredEvent): ReportPlacement
   /** 正式入口弹出保存对话框。窗口验收改写成临时文件，避免挡住界面。 */
   chooseExportFile?(query: ReportQuery): Promise<string | null>
+  chooseShareImage?(fileName: string): Promise<string | null>
   excludedDirectories?(): readonly string[]
 }
 
-export function registerReportIpc(source: ReportSource): void {
-  ipcMain.handle(reportChannels.query, async (_event, payload: unknown): Promise<UsageReport> => {
-    source.onQuery?.()
-    try {
-      const query = parseReportQuery(payload, source.resolveTimeZone?.() ?? 'Asia/Shanghai')
-      if (source.queryReport !== undefined) {
-        return await source.queryReport(query)
+export function createReportChannelHandlers(
+  source: ReportSource,
+): Readonly<Record<string, (payload: unknown) => unknown | Promise<unknown>>> {
+  const timeZone = () => source.resolveTimeZone?.() ?? 'Asia/Shanghai'
+  return {
+    [reportChannels.query]: async (payload: unknown): Promise<UsageReport> => {
+      source.onQuery?.()
+      try {
+        const query = parseReportQuery(payload, timeZone())
+        if (source.queryReport !== undefined) {
+          return await source.queryReport(query)
+        }
+        return loadUsageReport(requireDatabase(source), requireTools(source), query, {
+          includeUnassignedItems: false,
+          excludedDirectories: source.excludedDirectories?.() ?? [],
+          ...(source.place === undefined ? {} : { place: source.place }),
+        })
+      } finally {
+        source.onQueryDone?.()
       }
-      return loadUsageReport(requireDatabase(source), requireTools(source), query, {
-        includeUnassignedItems: false,
-        excludedDirectories: source.excludedDirectories?.() ?? [],
-        ...(source.place === undefined ? {} : { place: source.place }),
-      })
-    } finally {
-      source.onQueryDone?.()
-    }
-  })
-  ipcMain.handle(reportChannels.unassigned, (_event, payload: unknown): readonly UnassignedItem[] | Promise<readonly UnassignedItem[]> => {
-    const listRequest = parseUnassignedList(payload, source.resolveTimeZone?.() ?? 'Asia/Shanghai')
-    if (source.unassignedReport !== undefined) {
-      return source.unassignedReport(listRequest)
-    }
-    return loadUnassignedItems(
-      requireDatabase(source),
-      requireTools(source),
-      listRequest.query,
-      listRequest.includeHidden,
-      source.excludedDirectories?.() ?? [],
-    )
-  })
-  ipcMain.handle(reportChannels.export, async (_event, payload: unknown): Promise<ExportResult | null> => {
-    const query = parseReportQuery(payload, source.resolveTimeZone?.() ?? 'Asia/Shanghai')
-    const filePath = await source.chooseExportFile?.(query)
-    if (filePath === null || filePath === undefined || filePath.length === 0) {
-      return null
-    }
-    if (!filePath.toLowerCase().endsWith('.xlsx')) {
-      throw new Error('导出文件必须是 xlsx')
-    }
-    const bytes =
-      source.exportBytes !== undefined
-        ? await source.exportBytes(query)
-        : await loadWorkbookBytes(
-            requireDatabase(source),
-            requireTools(source),
-            query,
-            source.excludedDirectories?.() ?? [],
-            new Date().toISOString(),
-          )
-    writeFileSync(filePath, bytes)
-    return { fileName: path.basename(filePath) }
-  })
-  ipcMain.handle(reportChannels.assign, async (_event, payload: unknown): Promise<void> => {
-    const request = parseAssignment(payload)
-    if (source.assignEvents !== undefined) {
-      await source.assignEvents(request)
-      return
-    }
-    applyAssignmentRequest(requireDatabase(source), request)
-    invalidateReportSourceCache()
-  })
-  ipcMain.handle(reportChannels.suppress, async (_event, payload: unknown): Promise<void> => {
-    const request = parseSuppress(payload)
-    if (source.suppressEvents !== undefined) {
-      await source.suppressEvents(request)
-      return
-    }
-    applySuppressRequest(requireDatabase(source), request)
-    invalidateReportSourceCache()
-  })
+    },
+    [reportChannels.unassigned]: (payload: unknown): readonly UnassignedItem[] | Promise<readonly UnassignedItem[]> => {
+      const listRequest = parseUnassignedList(payload, timeZone())
+      if (source.unassignedReport !== undefined) {
+        return source.unassignedReport(listRequest)
+      }
+      return loadUnassignedItems(
+        requireDatabase(source),
+        requireTools(source),
+        listRequest.query,
+        listRequest.includeHidden,
+        source.excludedDirectories?.() ?? [],
+      )
+    },
+    [reportChannels.export]: async (payload: unknown): Promise<ExportResult | null> => {
+      const query = parseReportQuery(payload, timeZone())
+      const filePath = await source.chooseExportFile?.(query)
+      if (filePath === null || filePath === undefined || filePath.length === 0) {
+        return null
+      }
+      if (!filePath.toLowerCase().endsWith('.xlsx')) {
+        throw new Error('导出文件必须是 xlsx')
+      }
+      const bytes =
+        source.exportBytes !== undefined
+          ? await source.exportBytes(query)
+          : await loadWorkbookBytes(
+              requireDatabase(source),
+              requireTools(source),
+              query,
+              source.excludedDirectories?.() ?? [],
+              new Date().toISOString(),
+            )
+      writeFileSync(filePath, bytes)
+      return { fileName: path.basename(filePath) }
+    },
+    [reportChannels.assign]: async (payload: unknown): Promise<void> => {
+      const request = parseAssignment(payload)
+      if (source.assignEvents !== undefined) {
+        await source.assignEvents(request)
+        return
+      }
+      applyAssignmentRequest(requireDatabase(source), request)
+      invalidateReportSourceCache()
+    },
+    [reportChannels.saveImage]: async (payload: unknown): Promise<ExportResult | null> => {
+      const request = parseShareImage(payload)
+      const filePath = await source.chooseShareImage?.(request.fileName)
+      if (filePath === null || filePath === undefined || filePath.length === 0) {
+        return null
+      }
+      if (!filePath.toLowerCase().endsWith('.png')) {
+        throw new Error('分享图片必须是 png')
+      }
+      writeFileSync(filePath, request.bytes)
+      return { fileName: path.basename(filePath) }
+    },
+    [reportChannels.suppress]: async (payload: unknown): Promise<void> => {
+      const request = parseSuppress(payload)
+      if (source.suppressEvents !== undefined) {
+        await source.suppressEvents(request)
+        return
+      }
+      applySuppressRequest(requireDatabase(source), request)
+      invalidateReportSourceCache()
+    },
+  }
+}
+
+export function registerReportIpc(source: ReportSource): void {
+  const handlers = createReportChannelHandlers(source)
+  for (const [channel, handler] of Object.entries(handlers)) {
+    ipcMain.handle(channel, (_event, payload: unknown) => handler(payload))
+  }
 }
 
 function requireDatabase(source: ReportSource): BetterSqlite3.Database {
@@ -237,4 +262,29 @@ function parseAssignment(value: unknown): AssignmentRequest {
     projectId: record.projectId,
     remember: record.remember,
   }
+}
+
+function parseShareImage(value: unknown): { fileName: string; bytes: Uint8Array } {
+  if (typeof value !== 'object' || value === null) {
+    throw new Error('分享图片无效')
+  }
+  const record = value as Record<string, unknown>
+  if (typeof record.fileName !== 'string' || !/^[^\\/:*?"<>|]{1,120}\.png$/i.test(record.fileName)) {
+    throw new Error('分享图片名称无效')
+  }
+  const bytes = toPngBytes(record.bytes)
+  if (bytes.byteLength < 8 || bytes.byteLength > 12_000_000) {
+    throw new Error('分享图片无效')
+  }
+  if (bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) {
+    throw new Error('分享图片无效')
+  }
+  return { fileName: record.fileName, bytes }
+}
+
+function toPngBytes(value: unknown): Uint8Array {
+  if (value instanceof Uint8Array) {
+    return value
+  }
+  throw new Error('分享图片无效')
 }

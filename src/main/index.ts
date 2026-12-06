@@ -6,13 +6,15 @@ import { app, BrowserWindow, dialog, Menu, powerMonitor } from 'electron'
 import { chromeBackground } from '../shared/chrome-color'
 import type { LedgerStatus } from '../shared/contracts/ledger-status'
 import { scanChannels } from '../shared/contracts/scan-activity'
+import { updateChannels } from '../shared/contracts/update-channels'
 import { scanIntervalMs } from '../shared/contracts/scan-interval'
 import './env-setup'
-import { registerGroupIpc } from './ipc/groups'
-import { registerReportIpc } from './ipc/report'
-import { registerScanIpc } from './ipc/scan'
-import { registerSettingsIpc } from './ipc/settings'
-import { registerUpdateIpc } from './ipc/update'
+import { createDevBrowserBridge, type DevBrowserBridge } from './dev-browser-bridge'
+import { createGroupChannelHandlers, registerGroupIpc } from './ipc/groups'
+import { createReportChannelHandlers, registerReportIpc } from './ipc/report'
+import { createScanChannelHandlers, registerScanIpc } from './ipc/scan'
+import { createSettingsChannelHandlers, registerSettingsIpc } from './ipc/settings'
+import { createUpdateChannelHandlers, registerUpdateIpc } from './ipc/update'
 import { registerWindowIpc } from './ipc/window'
 import { createUpdateHost } from './services/update/update-host'
 import { applyStartupChoice, createAppLifecycle, readStartupEnabled, writeStartupEnabled, trayIcon } from './lifecycle'
@@ -31,6 +33,8 @@ let windowsBorderApplied = false
 let quitting = false
 let startCollection: () => void = () => {}
 let lastLedgerStatus: LedgerStatus | null = null
+const devBrowserMode = process.env.TOKEN_USAGE_DEV_BROWSER === '1'
+let devBridge: DevBrowserBridge | null = null
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(appUserModelId)
@@ -190,32 +194,35 @@ void app.whenReady().then(async () => {
   }
   refreshTray()
   registerWindowIpc()
-  registerSettingsIpc({
+  const settingsSource = {
     readStartup: () => readStartupEnabled(userData),
-    setStartup(enabled) {
+    setStartup(enabled: boolean) {
       return applyStartupChoice(enabled, {
-        write: (value) => {
+        write: (value: boolean) => {
           writeStartupEnabled(userData, value)
         },
-        register: (value) => {
+        register: (value: boolean) => {
           app.setLoginItemSettings({ openAtLogin: value })
         },
       })
     },
     readScanMode: () => readScanMode(userData),
-    setScanMode(mode) {
+    setScanMode(mode: import('../shared/contracts/scan-interval').ScanMode) {
       const saved = writeScanMode(userData, mode)
       void host.setIntervalMs(scanIntervalMs(saved))
       lifecycle?.rebuild()
       return saved
     },
     readExcludedDirectories: () => readExcludedDirectories(userData),
-    setExcludedDirectories(directories) {
+    setExcludedDirectories(directories: readonly string[]) {
       const saved = writeExcludedDirectories(userData, directories)
       publishUpdated()
       return saved
     },
     async chooseExcludedDirectories() {
+      if (devBrowserMode) {
+        return []
+      }
       const picked = await dialog.showOpenDialog({
         title: '选择要排除的工作区',
         properties: ['openDirectory', 'multiSelections'],
@@ -225,48 +232,47 @@ void app.whenReady().then(async () => {
       }
       return picked.filePaths
     },
-  })
-  registerScanIpc({
+  }
+  const scanSource = {
     readSources() {
       return host.sourceStatuses(readExcludedDirectories(userData))
     },
     readStatus() {
       return lastLedgerStatus
     },
-  })
-  registerGroupIpc({
-    createGroup(name) {
+  }
+  const groupSource = {
+    createGroup(name: string) {
       return host.createGroup(name)
     },
-    deleteGroup(groupId) {
+    deleteGroup(groupId: string) {
       return host.deleteGroup(groupId)
     },
-    applyLayout(patch) {
+    applyLayout(patch: import('../shared/contracts/project-groups').ProjectGroupLayoutPatch) {
       return host.applyGroupLayout(patch)
     },
-  })
-  updateHost = createUpdateHost()
-  unregisterUpdateIpc = registerUpdateIpc(updateHost)
-  updateHost.scheduleAutomaticChecks()
-
-  registerReportIpc({
+  }
+  const reportSource = {
     resolveTimeZone: readWindowsTimeZone,
-    queryReport(query) {
+    queryReport(query: import('../shared/contracts/usage-report').ReportQuery) {
       return host.query(query, readExcludedDirectories(userData))
     },
-    unassignedReport(request) {
+    unassignedReport(request: import('../shared/contracts/usage-report').UnassignedListRequest) {
       return host.unassigned(request, readExcludedDirectories(userData))
     },
-    exportBytes(query) {
+    exportBytes(query: import('../shared/contracts/usage-report').ReportQuery) {
       return host.exportBytes(query, readExcludedDirectories(userData), new Date().toISOString())
     },
-    assignEvents(request) {
+    assignEvents(request: import('../shared/contracts/desktop-api').AssignmentRequest) {
       return host.assign(request)
     },
-    suppressEvents(request) {
+    suppressEvents(request: import('../shared/contracts/desktop-api').SuppressUnassignedRequest) {
       return host.suppress(request)
     },
-    async chooseExportFile(query) {
+    async chooseExportFile(query: import('../shared/contracts/usage-report').ReportQuery) {
+      if (devBrowserMode) {
+        return path.join(app.getPath('temp'), `用量-${query.startDay}_${query.endDay}.xlsx`)
+      }
       const picked = await dialog.showSaveDialog({
         title: '导出当前范围',
         defaultPath: `用量-${query.startDay}_${query.endDay}.xlsx`,
@@ -277,7 +283,42 @@ void app.whenReady().then(async () => {
       }
       return picked.filePath
     },
+    async chooseShareImage(fileName: string) {
+      const picked = await dialog.showSaveDialog({
+        title: '保存分享海报',
+        defaultPath: fileName,
+        filters: [{ name: 'PNG 图片', extensions: ['png'] }],
+      })
+      if (picked.canceled || picked.filePath.length === 0) {
+        return null
+      }
+      return picked.filePath
+    },
+  }
+
+  registerSettingsIpc(settingsSource)
+  registerScanIpc(scanSource)
+  registerGroupIpc(groupSource)
+  updateHost = createUpdateHost()
+  unregisterUpdateIpc = registerUpdateIpc(updateHost, {
+    broadcastChanged(snapshot) {
+      devBridge?.broadcast(updateChannels.changed, snapshot)
+    },
   })
+  updateHost.scheduleAutomaticChecks()
+  registerReportIpc(reportSource)
+
+  if (devBrowserMode) {
+    devBridge = createDevBrowserBridge({
+      ...createSettingsChannelHandlers(settingsSource),
+      ...createScanChannelHandlers(scanSource),
+      ...createGroupChannelHandlers(groupSource),
+      ...createUpdateChannelHandlers(updateHost),
+      ...createReportChannelHandlers(reportSource),
+    })
+    await devBridge.start()
+  }
+
   powerMonitor.on('resume', () => {
     setImmediate(() => {
       void host.settle()
@@ -286,7 +327,11 @@ void app.whenReady().then(async () => {
   startCollection = () => {
     void host.start()
   }
-  createWindow()
+  if (devBrowserMode) {
+    startCollection()
+  } else {
+    createWindow()
+  }
 })
 
 app.on('will-quit', (event) => {
@@ -301,8 +346,12 @@ app.on('will-quit', (event) => {
   unregisterUpdateIpc = null
   updateHost?.dispose()
   updateHost = null
-  void host.close().finally(() => {
-    app.quit()
+  const bridge = devBridge
+  devBridge = null
+  void (bridge === null ? Promise.resolve() : bridge.stop()).finally(() => {
+    void host.close().finally(() => {
+      app.quit()
+    })
   })
 })
 
@@ -317,6 +366,7 @@ function publishStatus(status: LedgerStatus): void {
       window.webContents.send(scanChannels.status, status)
     }
   }
+  devBridge?.broadcast(scanChannels.status, status)
 }
 
 function publishUpdated(): void {
@@ -325,6 +375,7 @@ function publishUpdated(): void {
       window.webContents.send(scanChannels.updated)
     }
   }
+  devBridge?.broadcast(scanChannels.updated)
   refreshTray()
 }
 

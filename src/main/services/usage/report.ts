@@ -1,6 +1,7 @@
 import { calendarDaySpan, enumerateCalendarDays, shiftCalendarDay } from '../../../shared/calendar-day'
 import { countUnassignedWorkspaces } from '../../../shared/unassigned-workspace'
 import type {
+  ReportDailyLedgerEntry,
   ReportDailyTrend,
   ReportDailyTrendSlice,
   ReportModelNode,
@@ -121,8 +122,116 @@ export function buildUsageReport(
     omittedWorkspaces: omitted,
     allToday: toTokenUsage(aggregate(todayEvents.map((item) => item.event), openAggregate(query.timeZone))).total,
     dailyTrend: dailyTrend(events, query, durationContext, tools, groupMemberIds),
+    dailyLedger: dailyLedger(events, unassignedEvents, query, durationContext, tools, groupMemberIds),
     timeZone: query.timeZone,
   }
+}
+
+function dailyLedger(
+  events: readonly ReportEvent[],
+  unassignedEvents: readonly ReportEvent[],
+  query: ReportQuery,
+  duration: DurationContext,
+  tools: readonly ToolDescriptor[],
+  groupMemberIds?: ReadonlySet<string>,
+): readonly ReportDailyLedgerEntry[] {
+  if (calendarDaySpan(query.startDay, query.endDay) < 2) {
+    return []
+  }
+  const filters = { project: true, tool: true, model: true } as const
+  const pageEvents = select(events, query, filters, groupMemberIds)
+  const includeUnassigned = query.projectId === null
+  const source = includeUnassigned
+    ? [...pageEvents.filter((item) => item.projectId !== null), ...unassignedEvents]
+    : pageEvents.filter((item) => item.projectId !== null)
+  const buckets = new Map<string, ReportEvent[]>()
+  for (const item of source) {
+    const day = dayOf(item, query.timeZone)
+    if (day < query.startDay || day > query.endDay) {
+      continue
+    }
+    const projectKey = item.projectId ?? '__unassigned__'
+    const modelKey = modelTrendKey(item.event.model)
+    const key = `${day}\0${projectKey}\0${item.event.toolId}\0${modelKey}`
+    const bucket = buckets.get(key)
+    if (bucket === undefined) {
+      buckets.set(key, [item])
+    } else {
+      bucket.push(item)
+    }
+  }
+  const entries: ReportDailyLedgerEntry[] = []
+  for (const [key, group] of buckets) {
+    const parts = key.split('\0')
+    const day = parts[0]
+    const projectKey = parts[1]
+    const toolId = parts[2]
+    const modelKey = parts[3]
+    if (day === undefined || projectKey === undefined || toolId === undefined || modelKey === undefined) {
+      continue
+    }
+    const projectId = projectKey === '__unassigned__' ? null : projectKey
+    const first = group[0]
+    const projectName = projectId === null ? '待归属' : (first?.projectName ?? projectId)
+    const tool = describeTool(tools, toolId)
+    const usage = usageFrom(
+      group.map((entry) => entry.event),
+      query.timeZone,
+      duration,
+      filters,
+      (turn) => {
+        if (statDay(turn.endedAt, query.timeZone) !== day) {
+          return false
+        }
+        if (projectId === null) {
+          if (turn.projectId !== null) {
+            return false
+          }
+        } else if (turn.projectId !== projectId) {
+          return false
+        }
+        if (turn.toolId !== toolId) {
+          return false
+        }
+        return modelTrendKey(turn.model) === modelKey
+      },
+    )
+    entries.push({
+      day,
+      projectId,
+      projectName,
+      toolId,
+      toolName: tool.name,
+      iconKey: tool.iconKey,
+      model: modelKey === '__unknown__' ? null : modelKey,
+      usage,
+    })
+  }
+  return entries.sort(compareDailyLedgerEntry)
+}
+
+function compareDailyLedgerEntry(left: ReportDailyLedgerEntry, right: ReportDailyLedgerEntry): number {
+  const byDay = right.day.localeCompare(left.day)
+  if (byDay !== 0) {
+    return byDay
+  }
+  if (left.projectId === null && right.projectId !== null) {
+    return 1
+  }
+  if (left.projectId !== null && right.projectId === null) {
+    return -1
+  }
+  const byProject = left.projectName.localeCompare(right.projectName, 'zh-CN')
+  if (byProject !== 0) {
+    return byProject
+  }
+  const byTool = left.toolName.localeCompare(right.toolName, 'zh-CN')
+  if (byTool !== 0) {
+    return byTool
+  }
+  const leftModel = left.model ?? ''
+  const rightModel = right.model ?? ''
+  return leftModel.localeCompare(rightModel, 'zh-CN')
 }
 
 function dailyTrend(
@@ -143,14 +252,14 @@ function dailyTrend(
       query.timeZone,
       duration,
       filters,
-      () => true,
+      (turn) => statDay(turn.endedAt, query.timeZone) === day,
     )
     return {
       day,
       total: usage.total,
       duration: usage.duration,
-      tools: trendBreakdownSlices(dayEvents, 'tool', tools, query, duration),
-      models: trendBreakdownSlices(dayEvents, 'model', tools, query, duration),
+      tools: trendBreakdownSlices(dayEvents, day, 'tool', tools, query, duration),
+      models: trendBreakdownSlices(dayEvents, day, 'model', tools, query, duration),
     }
   })
   return {
@@ -164,6 +273,7 @@ function dailyTrend(
 
 function trendBreakdownSlices(
   dayEvents: readonly ReportEvent[],
+  day: string,
   dimension: 'tool' | 'model',
   tools: readonly ToolDescriptor[],
   query: ReportQuery,
@@ -181,18 +291,30 @@ function trendBreakdownSlices(
     grouped.set(key, bucket)
   }
   return [...grouped.entries()]
-    .map(([key, group]) => ({
-      key,
-      label: dimension === 'tool' ? describeTool(tools, key).name : modelTrendLabel(key),
-      iconKey: dimension === 'tool' ? describeTool(tools, key).iconKey : null,
-      total: usageFrom(
+    .map(([key, group]) => {
+      const usage = usageFrom(
         group.map((entry) => entry.event),
         query.timeZone,
         duration,
         filters,
-        () => true,
-      ).total,
-    }))
+        (turn) => {
+          if (statDay(turn.endedAt, query.timeZone) !== day) {
+            return false
+          }
+          if (dimension === 'tool') {
+            return turn.toolId === key
+          }
+          return modelTrendKey(turn.model) === key
+        },
+      )
+      return {
+        key,
+        label: dimension === 'tool' ? describeTool(tools, key).name : modelTrendLabel(key),
+        iconKey: dimension === 'tool' ? describeTool(tools, key).iconKey : null,
+        total: usage.total,
+        duration: usage.duration,
+      }
+    })
     .sort((left, right) => compareMetricDesc(left.total, right.total))
 }
 

@@ -44,7 +44,7 @@ export type AssignmentRecord = {
 
 export type DateKey = 'today' | 'yesterday' | 'week' | 'month' | 'calendar-month' | 'custom'
 
-export type LedgerKind = 'group' | 'project' | 'workspace' | 'tool' | 'session' | 'model' | 'note'
+export type LedgerKind = 'group' | 'project' | 'workspace' | 'tool' | 'session' | 'model' | 'day' | 'note'
 
 /** Bundled agent/tool icon id; see `agent-icon-assets.ts` for available keys. */
 export type ToolIconName = string

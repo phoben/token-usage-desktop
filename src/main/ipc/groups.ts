@@ -2,26 +2,37 @@ import { ipcMain } from 'electron'
 import type { ProjectGroupLayoutPatch } from '../../shared/contracts/project-groups'
 import { groupChannels } from '../../shared/contracts/group-channels'
 
-export function registerGroupIpc(source: {
+export type GroupSource = {
   createGroup(name: string): Promise<string>
   deleteGroup(groupId: string): Promise<void>
   applyLayout(patch: ProjectGroupLayoutPatch): Promise<void>
-}): void {
-  ipcMain.handle(groupChannels.create, (_event, payload: unknown): Promise<string> => {
-    if (typeof payload !== 'object' || payload === null || !('name' in payload) || typeof (payload as { name: unknown }).name !== 'string') {
-      return Promise.reject(new Error('分组名称无效'))
-    }
-    return source.createGroup((payload as { name: string }).name)
-  })
-  ipcMain.handle(groupChannels.delete, (_event, payload: unknown): Promise<void> => {
-    if (typeof payload !== 'object' || payload === null || !('groupId' in payload) || typeof (payload as { groupId: unknown }).groupId !== 'string') {
-      return Promise.reject(new Error('分组无效'))
-    }
-    return source.deleteGroup((payload as { groupId: string }).groupId)
-  })
-  ipcMain.handle(groupChannels.applyLayout, (_event, payload: unknown): Promise<void> => {
-    return source.applyLayout(parseLayout(payload))
-  })
+}
+
+export function createGroupChannelHandlers(
+  source: GroupSource,
+): Readonly<Record<string, (payload: unknown) => unknown | Promise<unknown>>> {
+  return {
+    [groupChannels.create]: (payload: unknown): Promise<string> => {
+      if (typeof payload !== 'object' || payload === null || !('name' in payload) || typeof (payload as { name: unknown }).name !== 'string') {
+        return Promise.reject(new Error('分组名称无效'))
+      }
+      return source.createGroup((payload as { name: string }).name)
+    },
+    [groupChannels.delete]: (payload: unknown): Promise<void> => {
+      if (typeof payload !== 'object' || payload === null || !('groupId' in payload) || typeof (payload as { groupId: unknown }).groupId !== 'string') {
+        return Promise.reject(new Error('分组无效'))
+      }
+      return source.deleteGroup((payload as { groupId: string }).groupId)
+    },
+    [groupChannels.applyLayout]: (payload: unknown): Promise<void> => source.applyLayout(parseLayout(payload)),
+  }
+}
+
+export function registerGroupIpc(source: GroupSource): void {
+  const handlers = createGroupChannelHandlers(source)
+  for (const [channel, handler] of Object.entries(handlers)) {
+    ipcMain.handle(channel, (_event, payload: unknown) => handler(payload))
+  }
 }
 
 function parseLayout(value: unknown): ProjectGroupLayoutPatch {

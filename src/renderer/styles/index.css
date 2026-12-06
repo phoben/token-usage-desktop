@@ -1337,6 +1337,29 @@
     line-height: 1.35;
   }
 
+
+  .usage-trend-card-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+  }
+
+  .usage-trend-card-metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .usage-trend-card-metric-suffix {
+    color: var(--meta);
+    font-size: 10px;
+    font-weight: 500;
+  }
+
   .usage-trend-card-body .overview-share-em {
     font-size: 15px;
     font-weight: 600;
@@ -2082,4 +2105,47 @@
   .backfill-card-activity {
     animation: none;
   }
+}
+
+.share-poster-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+}
+
+.share-poster-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgb(12 12 12 / 46%);
+  cursor: pointer;
+}
+
+.share-poster-frame {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  max-height: calc(100vh - 48px);
+  width: min(640px, calc(100vw - 48px));
+  flex-direction: column;
+  gap: 12px;
+}
+
+.share-poster-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.share-poster-scroll {
+  overflow: auto;
+  border-radius: 2px;
+}
+
+.share-poster-sheet svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
