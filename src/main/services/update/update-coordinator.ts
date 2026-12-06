@@ -1,9 +1,6 @@
-import { createWriteStream } from 'node:fs'
 import { mkdir, readFile, rm, unlink } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import path from 'node:path'
-import { pipeline } from 'node:stream/promises'
-import { Readable } from 'node:stream'
 import type {
   UpdateAvailable,
   UpdateCheckSource,
@@ -13,7 +10,7 @@ import type {
   UpdateStatus,
 } from '../../../shared/contracts/update-state'
 import { parseUpdateManifest, type UpdateManifest } from './manifest'
-import { UPDATE_STABLE_MANIFEST_URL, isUpdaterEnabled, readUpdaterPublicKey } from './update-config'
+import { isUpdaterEnabled } from './update-config'
 import { verifyUpdaterSignature } from './verify-signature'
 
 const CHECK_INTERVAL_MS = 30 * 60 * 1000
@@ -136,6 +133,8 @@ export function createUpdateCoordinator(deps: UpdateCoordinatorDeps) {
       } catch {
         await clearPendingFile()
         if (source === 'manual') {
+          available = null
+          cachedManifest = null
           status = 'error'
           error = 'check'
           publish()
@@ -266,47 +265,4 @@ async function readVerifiedInstaller(installerPath: string): Promise<Buffer> {
     }
   }
   throw lastError instanceof Error ? lastError : new Error('无法读取安装包')
-}
-
-export function createDefaultUpdateCoordinator(options: {
-  isPackaged: boolean
-  currentVersion: string
-  tempRoot: string
-  onChanged(snapshot: UpdateSnapshot): void
-  runInstallerAndQuit(installerPath: string): void
-}) {
-  return createUpdateCoordinator({
-    isPackaged: options.isPackaged,
-    currentVersion: options.currentVersion,
-    publicKey: readUpdaterPublicKey(),
-    stableManifestUrl: UPDATE_STABLE_MANIFEST_URL,
-    tempRoot: options.tempRoot,
-    now: () => Date.now(),
-    onChanged: options.onChanged,
-    runInstallerAndQuit: options.runInstallerAndQuit,
-    async fetchText(url: string): Promise<string> {
-      const response = await fetch(url, { redirect: 'error' })
-      if (!response.ok) {
-        throw new Error('update manifest fetch failed')
-      }
-      return response.text()
-    },
-    async fetchBinary(url, destination, onProgress): Promise<void> {
-      const response = await fetch(url, { redirect: 'error' })
-      if (!response.ok || response.body === null) {
-        throw new Error('update download failed')
-      }
-      const contentLengthHeader = response.headers.get('content-length')
-      const contentLength = contentLengthHeader === null ? null : Number(contentLengthHeader)
-      let downloadedBytes = 0
-      const reader = Readable.fromWeb(response.body as never)
-      reader.on('data', (chunk: Buffer) => {
-        downloadedBytes += chunk.length
-        onProgress(downloadedBytes, Number.isFinite(contentLength) ? contentLength : null)
-      })
-      await mkdir(path.dirname(destination), { recursive: true })
-      await pipeline(reader, createWriteStream(destination))
-      onProgress(downloadedBytes, Number.isFinite(contentLength) ? contentLength : null)
-    },
-  })
 }

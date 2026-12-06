@@ -16,6 +16,7 @@ import { createScanChannelHandlers, registerScanIpc } from './ipc/scan'
 import { createSettingsChannelHandlers, registerSettingsIpc } from './ipc/settings'
 import { createUpdateChannelHandlers, registerUpdateIpc } from './ipc/update'
 import { registerWindowIpc } from './ipc/window'
+import { configureUpdateSessionProxy } from './services/update/update-session-proxy'
 import { createUpdateHost } from './services/update/update-host'
 import { applyStartupChoice, createAppLifecycle, readStartupEnabled, writeStartupEnabled, trayIcon } from './lifecycle'
 import { readExcludedDirectories, writeExcludedDirectories } from './excluded-directories'
@@ -299,6 +300,7 @@ void app.whenReady().then(async () => {
   registerSettingsIpc(settingsSource)
   registerScanIpc(scanSource)
   registerGroupIpc(groupSource)
+  await configureUpdateSessionProxy()
   updateHost = createUpdateHost({ runInstallerAndQuit: runInstallerAndQuitForUpdate })
   unregisterUpdateIpc = registerUpdateIpc(updateHost, {
     broadcastChanged(snapshot) {

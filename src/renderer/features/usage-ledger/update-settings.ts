@@ -24,7 +24,7 @@ export function updateHint(snapshot: UpdateSnapshot): string | null {
   if (!snapshot.enabled) {
     return '当前构建未启用在线更新。'
   }
-  if (snapshot.lastManualCheck === 'upToDate') {
+  if (snapshot.lastManualCheck === 'upToDate' && snapshot.available === null) {
     return '已是最新版本。'
   }
   if (snapshot.status === 'error' && snapshot.error === 'check') {

@@ -158,3 +158,17 @@ test('disabled coordinator never checks', async () => {
   assert.equal(snapshot.status, 'disabled')
   assert.equal(changes.length, 0)
 })
+
+test('manual check clears stale availability on network errors', async () => {
+  const harness = createHarness({
+    async fetchText() {
+      throw new Error('offline')
+    },
+  })
+  await harness.coordinator.check('manual')
+  await harness.coordinator.check('manual')
+  const last = harness.changes.at(-1)
+  assert.equal(last?.status, 'error')
+  assert.equal(last?.error, 'check')
+  assert.equal(last?.available, null)
+})

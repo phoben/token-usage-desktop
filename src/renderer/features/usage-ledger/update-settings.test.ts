@@ -29,6 +29,15 @@ test('update settings labels cover manual outcomes and progress', () => {
   assert.equal(updateProgressPercent(50, 100), 50)
   assert.equal(updateProgressPercent(50, null), null)
   assert.equal(updateIsBusy('downloading'), true)
+  assert.match(
+    updateHint({
+      ...baseSnapshot(),
+      lastManualCheck: 'upToDate',
+      status: 'available',
+      available: { version: '1.1.0', date: null, notes: '' },
+    }) ?? '',
+    /发现新版本 1.1.0/,
+  )
   assert.equal(updateIsBusy('idle'), false)
   assert.equal(updateHasAvailable(baseSnapshot()), false)
   assert.equal(
