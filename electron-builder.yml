@@ -20,3 +20,6 @@ win:
 electronLanguages:
   - zh-CN
   - en-US
+nsis:
+  runAfterFinish: true
+

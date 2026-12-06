@@ -299,7 +299,7 @@ void app.whenReady().then(async () => {
   registerSettingsIpc(settingsSource)
   registerScanIpc(scanSource)
   registerGroupIpc(groupSource)
-  updateHost = createUpdateHost()
+  updateHost = createUpdateHost({ runInstallerAndQuit: runInstallerAndQuitForUpdate })
   unregisterUpdateIpc = registerUpdateIpc(updateHost, {
     broadcastChanged(snapshot) {
       devBridge?.broadcast(updateChannels.changed, snapshot)
@@ -333,6 +333,31 @@ void app.whenReady().then(async () => {
     createWindow()
   }
 })
+
+
+
+function runInstallerAndQuitForUpdate(installerPath: string): void {
+  if (process.platform !== 'win32') {
+    throw new Error('更新安装仅支持 Windows')
+  }
+  quitting = true
+  const host = ledgerHost
+  ledgerHost = null
+  const launch = (): void => {
+    const child = spawn(installerPath, ['/S', '--force-run'], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    })
+    child.unref()
+    app.quit()
+  }
+  if (host === null) {
+    launch()
+    return
+  }
+  void host.close().finally(launch)
+}
 
 app.on('will-quit', (event) => {
   if (quitting || ledgerHost === null) {

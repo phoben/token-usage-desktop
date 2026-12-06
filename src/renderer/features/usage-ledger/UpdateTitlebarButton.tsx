@@ -33,7 +33,7 @@ export function UpdateTitlebarButton({ snapshot, visible, onClick }: UpdateTitle
   return (
     <button
       type="button"
-      className={`update-titlebar-btn grid h-11 w-11 place-items-center rounded-md${busy ? ' update-titlebar-btn--busy' : ''}`}
+      className={`update-titlebar-btn titlebar-icon-btn${busy ? ' update-titlebar-btn--busy' : ''}`}
       aria-label={ariaLabel}
       title={ariaLabel}
       disabled={busy}

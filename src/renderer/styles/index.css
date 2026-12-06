@@ -123,6 +123,14 @@
     -webkit-app-region: drag;
   }
 
+  .titlebar-icon-btn {
+    display: grid;
+    height: 2rem;
+    width: 2rem;
+    place-items: center;
+    border-radius: 0.375rem;
+  }
+
   .ledger-no-drag {
     -webkit-app-region: no-drag;
   }
@@ -156,7 +164,7 @@
     position: fixed;
     right: 20px;
     bottom: 41px;
-    z-index: 60;
+    z-index: 1100;
     width: min(360px, calc(100vw - 40px));
     padding: 14px 14px 12px;
     border: 1px solid color-mix(in oklch, #6366f1 26%, var(--border));
@@ -1061,7 +1069,7 @@
 
   .usage-trend-hover-tooltip {
     position: absolute;
-    z-index: 60;
+    z-index: 1100;
     width: max-content;
     max-width: min(240px, calc(100% - 16px));
     min-width: 156px;

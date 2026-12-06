@@ -36,8 +36,7 @@ function createHarness(options?: {
   ) => Promise<void>
 }) {
   const changes: UpdateSnapshot[] = []
-  let spawned = 0
-  let quit = 0
+  let installLaunches = 0
   let text = manifest('1.0.0')
   let tick = 0
   const coordinator = createUpdateCoordinator({
@@ -53,11 +52,8 @@ function createHarness(options?: {
     onChanged(snapshot) {
       changes.push(snapshot)
     },
-    spawnInstaller() {
-      spawned += 1
-    },
-    quitApp() {
-      quit += 1
+    runInstallerAndQuit() {
+      installLaunches += 1
     },
     async fetchText() {
       if (options?.fetchText) {
@@ -77,11 +73,8 @@ function createHarness(options?: {
   return {
     coordinator,
     changes,
-    get spawned() {
-      return spawned
-    },
-    get quit() {
-      return quit
+    get installLaunches() {
+      return installLaunches
     },
     setText(value: string) {
       text = value
@@ -124,8 +117,7 @@ test('install launches after a verified download', async () => {
   await harness.coordinator.install()
   const last = harness.changes.at(-1)
   assert.equal(last?.error, null, `install ended in ${last?.status} ${last?.error}`)
-  assert.equal(harness.spawned, 1)
-  assert.equal(harness.quit, 1)
+  assert.equal(harness.installLaunches, 1)
 })
 
 test('install rejects tampered downloads', async () => {
@@ -137,7 +129,7 @@ test('install rejects tampered downloads', async () => {
   })
   await bad.coordinator.check('manual')
   await bad.coordinator.install()
-  assert.equal(bad.spawned, 0)
+  assert.equal(bad.installLaunches, 0)
   assert.equal(bad.changes.at(-1)?.error, 'rejected')
 })
 
@@ -153,8 +145,7 @@ test('disabled coordinator never checks', async () => {
     onChanged(snapshot) {
       changes.push(snapshot)
     },
-    spawnInstaller() {},
-    quitApp() {},
+    runInstallerAndQuit() {},
     async fetchText() {
       throw new Error('should not fetch')
     },

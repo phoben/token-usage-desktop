@@ -66,7 +66,6 @@ export function useAppUpdate(): {
     if (api === null || !hasAvailable || updateIsBusy(snapshot.status)) {
       return
     }
-    setNoticeOpen(false)
     void api.install()
   }, [api, hasAvailable, snapshot.status])
 

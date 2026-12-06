@@ -1,5 +1,6 @@
 import { createWriteStream } from 'node:fs'
 import { mkdir, readFile, rm, unlink } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
@@ -15,7 +16,7 @@ import { parseUpdateManifest, type UpdateManifest } from './manifest'
 import { UPDATE_STABLE_MANIFEST_URL, isUpdaterEnabled, readUpdaterPublicKey } from './update-config'
 import { verifyUpdaterSignature } from './verify-signature'
 
-const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
+const CHECK_INTERVAL_MS = 30 * 60 * 1000
 
 export type UpdateCoordinatorDeps = {
   readonly isPackaged: boolean
@@ -29,8 +30,7 @@ export type UpdateCoordinatorDeps = {
     destination: string,
     onProgress: (downloadedBytes: number, contentLength: number | null) => void,
   ): Promise<void>
-  spawnInstaller(installerPath: string): void
-  quitApp(): void
+  runInstallerAndQuit(installerPath: string): void
   now(): number
   onChanged(snapshot: UpdateSnapshot): void
 }
@@ -188,7 +188,7 @@ export function createUpdateCoordinator(deps: UpdateCoordinatorDeps) {
           return
         }
         const installerPath = await downloadInstaller(manifest)
-        const artifact = await readFile(installerPath)
+        const artifact = await readVerifiedInstaller(installerPath)
         try {
           verifyUpdaterSignature(deps.publicKey, artifact, manifest.platform.signature)
         } catch {
@@ -202,10 +202,16 @@ export function createUpdateCoordinator(deps: UpdateCoordinatorDeps) {
         pendingInstall = { manifest, installerPath }
         status = 'installing'
         publish()
-        deps.spawnInstaller(installerPath)
+        try {
+          deps.runInstallerAndQuit(installerPath)
+        } catch {
+          status = 'error'
+          error = 'install'
+          publish()
+          return
+        }
         status = 'restarting'
         publish()
-        deps.quitApp()
       } catch {
         status = 'error'
         error = 'download'
@@ -249,13 +255,25 @@ export function createUpdateCoordinator(deps: UpdateCoordinatorDeps) {
   }
 }
 
+async function readVerifiedInstaller(installerPath: string): Promise<Buffer> {
+  let lastError: unknown
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      return await readFile(installerPath)
+    } catch (error) {
+      lastError = error
+      await delay(200)
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('无法读取安装包')
+}
+
 export function createDefaultUpdateCoordinator(options: {
   isPackaged: boolean
   currentVersion: string
   tempRoot: string
   onChanged(snapshot: UpdateSnapshot): void
-  spawnInstaller(installerPath: string): void
-  quitApp(): void
+  runInstallerAndQuit(installerPath: string): void
 }) {
   return createUpdateCoordinator({
     isPackaged: options.isPackaged,
@@ -265,8 +283,7 @@ export function createDefaultUpdateCoordinator(options: {
     tempRoot: options.tempRoot,
     now: () => Date.now(),
     onChanged: options.onChanged,
-    spawnInstaller: options.spawnInstaller,
-    quitApp: options.quitApp,
+    runInstallerAndQuit: options.runInstallerAndQuit,
     async fetchText(url: string): Promise<string> {
       const response = await fetch(url, { redirect: 'error' })
       if (!response.ok) {

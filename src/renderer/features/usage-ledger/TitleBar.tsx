@@ -52,7 +52,7 @@ export function TitleBar({ updateSnapshot, updateButtonVisible, onStartUpdate, o
         <Dropdown menu={themeMenu} trigger={['click']} placement="bottomRight">
           <button
             type="button"
-            className="grid h-11 w-11 place-items-center rounded-md text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
+            className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
             aria-label={`当前${theme.label}，选择主题`}
             aria-haspopup="menu"
             title={`当前${theme.label} · 选择主题`}
@@ -65,7 +65,7 @@ export function TitleBar({ updateSnapshot, updateButtonVisible, onStartUpdate, o
         </Dropdown>
         <button
           type="button"
-          className="mr-1 grid h-11 w-11 place-items-center rounded-md text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
+          className="titlebar-icon-btn mr-1 text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
           aria-label="打开设置窗口"
           title="设置"
           onClick={onOpenSettings}
@@ -126,3 +126,4 @@ function readDesktopApi(): DesktopApi | null {
   }
   return candidate as DesktopApi
 }
+

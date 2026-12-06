@@ -3,7 +3,11 @@ import { app } from 'electron'
 import type { UpdateSnapshot } from '../../../shared/contracts/update-state'
 import { createDefaultUpdateCoordinator } from './update-coordinator'
 
-export function createUpdateHost(): {
+export type UpdateHostOptions = {
+  runInstallerAndQuit?: (installerPath: string) => void
+}
+
+export function createUpdateHost(options: UpdateHostOptions = {}): {
   snapshot(): UpdateSnapshot
   check(source: 'automatic' | 'manual'): Promise<void>
   install(): Promise<void>
@@ -21,20 +25,7 @@ export function createUpdateHost(): {
         listener(snapshot)
       }
     },
-    spawnInstaller(installerPath: string) {
-      if (process.platform !== 'win32') {
-        throw new Error('更新安装仅支持 Windows')
-      }
-      const child = spawn(installerPath, ['/S'], {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-      })
-      child.unref()
-    },
-    quitApp() {
-      app.quit()
-    },
+    runInstallerAndQuit: options.runInstallerAndQuit ?? defaultRunInstallerAndQuit,
   })
 
   return {
@@ -54,4 +45,17 @@ export function createUpdateHost(): {
       listeners.clear()
     },
   }
+}
+
+function defaultRunInstallerAndQuit(installerPath: string): void {
+  if (process.platform !== 'win32') {
+    throw new Error('更新安装仅支持 Windows')
+  }
+  const child = spawn(installerPath, ['/S', '--force-run'], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  })
+  child.unref()
+  app.quit()
 }
