@@ -34,7 +34,7 @@ export function UpdateNoticeCard({ open, snapshot, onDismiss, onUpdate }: Update
         </div>
       </div>
       <UpdateVersionSummary available={snapshot.available} />
-      {hint !== null ? <p className="update-notice-hint">{hint}</p> : null}
+      {hint !== null && snapshot.status !== 'available' ? <p className="update-notice-hint">{hint}</p> : null}
       {snapshot.status === 'downloading' && progress !== null ? (
         <p className="update-notice-hint">下载进度 {progress}%</p>
       ) : null}

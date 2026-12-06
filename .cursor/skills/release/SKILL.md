@@ -21,7 +21,7 @@ description: "发布 Token Usage Desktop 的稳定版。用户说发版、发布
 
 在仓库根目录用 PowerShell。命令不要用 `&&` 连接。
 
-1. 目标版本与 `package.json` 不一致时，只改 `version` 字段。提交信息：`发布 vX.Y.Z。` 只暂存 `package.json`。然后 `git push origin main`。未跟踪文件留在工作区，不要加进这次提交。
+1. 先写入 `release-notes/X.Y.Z.json`：`short` 用于应用内更新提示，`full` 用于 GitHub Release（见 `release-notes/README.md`），并与功能改动一起提交。目标版本与 `package.json` 不一致时，只改 `version` 字段。提交信息：`发布 vX.Y.Z。` 只暂存 `package.json` 与当版 `release-notes/X.Y.Z.json`（若尚未入库）。然后 `git push origin main`。未跟踪文件留在工作区，不要加进这次提交。
 2. 等该 commit 的 `check` workflow 成功。可用 `gh run watch`。
 3. 运行：
 

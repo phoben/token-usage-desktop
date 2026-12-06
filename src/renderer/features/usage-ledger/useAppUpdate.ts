@@ -19,16 +19,12 @@ export function useAppUpdate(): {
   actionLabel: string | null
   hint: string | null
   busy: boolean
-  confirmOpen: boolean
   noticeOpen: boolean
-  closeConfirm: () => void
   dismissNotice: () => void
   runAction: () => void
-  openUpdate: () => void
-  confirmInstall: () => void
+  startUpdate: () => void
 } {
   const [snapshot, setSnapshot] = useState<UpdateSnapshot>(disabledSnapshot)
-  const [confirmOpen, setConfirmOpen] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null)
   const hadAvailableRef = useRef(false)
@@ -66,43 +62,27 @@ export function useAppUpdate(): {
     }
   }, [dismissedVersion, hasAvailable, snapshot.available, snapshot.error, snapshot.status])
 
-  const openUpdate = useCallback(() => {
-    if (!hasAvailable) {
+  const startUpdate = useCallback(() => {
+    if (api === null || !hasAvailable || updateIsBusy(snapshot.status)) {
       return
     }
     setNoticeOpen(false)
-    setConfirmOpen(true)
-  }, [hasAvailable])
+    void api.install()
+  }, [api, hasAvailable, snapshot.status])
 
   const runAction = useCallback(() => {
     if (api === null || !snapshot.enabled) {
       return
     }
     if (snapshot.status === 'available' || (snapshot.status === 'error' && snapshot.available !== null && snapshot.error !== 'check')) {
-      setConfirmOpen(true)
+      startUpdate()
       return
     }
     if (updateIsBusy(snapshot.status)) {
       return
     }
     void api.check('manual')
-  }, [api, snapshot])
-
-  const confirmInstall = useCallback(() => {
-    if (api === null) {
-      return
-    }
-    setConfirmOpen(false)
-    setNoticeOpen(false)
-    void api.install()
-  }, [api])
-
-  const closeConfirm = useCallback(() => {
-    if (updateIsBusy(snapshot.status)) {
-      return
-    }
-    setConfirmOpen(false)
-  }, [snapshot.status])
+  }, [api, snapshot, startUpdate])
 
   const dismissNotice = useCallback(() => {
     if (updateIsBusy(snapshot.status)) {
@@ -120,13 +100,10 @@ export function useAppUpdate(): {
     actionLabel: updateActionLabel(snapshot),
     hint: updateHint(snapshot),
     busy: updateIsBusy(snapshot.status),
-    confirmOpen,
     noticeOpen,
-    closeConfirm,
     dismissNotice,
     runAction,
-    openUpdate,
-    confirmInstall,
+    startUpdate,
   }
 }
 

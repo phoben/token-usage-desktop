@@ -13,7 +13,6 @@ import { ReportRefreshShell } from './ReportRefreshShell'
 import { ScopeTrendCard } from './ScopeTrendCard'
 import { LedgerTableSkeleton, MetricStripSkeleton, OverviewDashboardSkeleton, ScopeTrendSkeleton } from './ReportSkeleton'
 import { SettingsDialog } from './SettingsDialog'
-import { UpdateConfirmDialog } from './UpdateConfirmDialog'
 import { UpdateNoticeCard } from './UpdateNoticeCard'
 import { useAppUpdate } from './useAppUpdate'
 import { sidebarLayout } from './sidebar-layout'
@@ -56,8 +55,9 @@ export function UsageLedgerScreen(): ReactElement {
     <WindowChrome>
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--chrome)] text-[var(--fg)]">
       <TitleBar
-        updateAvailable={appUpdate.hasAvailable}
-        onOpenUpdate={appUpdate.openUpdate}
+        updateSnapshot={appUpdate.snapshot}
+        updateButtonVisible={appUpdate.hasAvailable || appUpdate.busy}
+        onStartUpdate={appUpdate.startUpdate}
         onOpenSettings={ledger.openSettings}
       />
       <NumberFlowGroup>
@@ -222,12 +222,6 @@ export function UsageLedgerScreen(): ReactElement {
             onCreateGroup={ledger.createGroup}
             onDeleteGroup={ledger.deleteGroup}
           />
-          <UpdateConfirmDialog
-            open={appUpdate.confirmOpen}
-            snapshot={appUpdate.snapshot}
-            onClose={appUpdate.closeConfirm}
-            onConfirm={appUpdate.confirmInstall}
-          />
         </main>
       </div>
       </NumberFlowGroup>
@@ -235,7 +229,7 @@ export function UsageLedgerScreen(): ReactElement {
         open={appUpdate.noticeOpen}
         snapshot={appUpdate.snapshot}
         onDismiss={appUpdate.dismissNotice}
-        onUpdate={appUpdate.openUpdate}
+        onUpdate={appUpdate.startUpdate}
       />
       <StatusBar status={ledger.ledgerStatus} error={ledger.statusError} />
     </div>

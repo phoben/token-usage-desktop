@@ -133,20 +133,23 @@
     transition: background 160ms ease;
   }
 
-  .update-titlebar-btn:hover {
+  .update-titlebar-btn:hover:not(:disabled) {
     background: color-mix(in oklch, #6366f1 24%, var(--chrome-hover));
   }
 
-  .update-titlebar-btn::after {
-    content: '';
-    position: absolute;
-    top: 9px;
-    right: 9px;
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #38bdf8, #c026d3);
-    box-shadow: 0 0 0 1px color-mix(in oklch, var(--chrome) 80%, transparent);
+  .update-titlebar-btn--busy {
+    background: color-mix(in oklch, #6366f1 10%, transparent);
+    cursor: default;
+  }
+
+  .update-titlebar-ring--indeterminate {
+    animation: update-titlebar-ring-spin 900ms linear infinite;
+  }
+
+  @keyframes update-titlebar-ring-spin {
+  to {
+      transform: rotate(360deg);
+    }
   }
 
   .update-notice-card {

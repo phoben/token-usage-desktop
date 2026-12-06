@@ -145,7 +145,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "verify-updater-artifact failed with exit code $LASTEXITCODE" }
           $baseUrl = "https://$env:CDN_DOMAIN/token-usage/"
           $manifest = Join-Path $env:RUNNER_TEMP 'latest.json'
-          & node scripts/release-manifest.mjs create --version $version --artifact $artifact.FullName --signature $signature.FullName --base-url $baseUrl --output $manifest
+          $shortNotesFile = Join-Path $env:RUNNER_TEMP 'release-notes-short.txt'
+          & node scripts/release-notes.mjs print --version $version --field short | Set-Content -Encoding utf8NoBOM $shortNotesFile
+          if ($LASTEXITCODE -ne 0) { throw "release notes short text is missing for $version" }
+          & node scripts/release-manifest.mjs create --version $version --artifact $artifact.FullName --signature $signature.FullName --base-url $baseUrl --notes-file $shortNotesFile --output $manifest
           if ($LASTEXITCODE -ne 0) { throw "node failed with exit code $LASTEXITCODE" }
           "MANIFEST=$manifest" | Out-File -Append -FilePath $env:GITHUB_ENV
       - name: Publish version manifest then stable manifest last
@@ -172,16 +175,21 @@ jobs:
           $artifact = Get-Item $env:ARTIFACT
           $signature = Get-Item "$($artifact.FullName).sig"
           $cdnExe = "https://$env:CDN_DOMAIN/token-usage/releases/$version/windows-x86_64/$([uri]::EscapeDataString($artifact.Name))"
-          $notes = @"
-          Windows installer for Token Usage $version.
+          $fullNotesFile = Join-Path $env:RUNNER_TEMP 'release-notes-full.md'
+          & node scripts/release-notes.mjs print --version $version --field full | Set-Content -Encoding utf8NoBOM $fullNotesFile
+          if ($LASTEXITCODE -ne 0) { throw "release notes full text is missing for $version" }
+          @"
 
-          - Manual download mirror of the CDN stable channel; in-app updates still use latest.json on lsupdates.yugasoft.cn only.
-          - CDN: $cdnExe
-          "@
+---
+
+- Manual download mirror of the CDN stable channel; in-app updates still use latest.json on lsupdates.yugasoft.cn only.
+- CDN: $cdnExe
+"@ | Add-Content -Encoding utf8NoBOM $fullNotesFile
           gh release view $tag 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $artifact.FullName $signature.FullName --clobber
+            gh release edit $tag --notes-file $fullNotesFile
           } else {
-            gh release create $tag $artifact.FullName $signature.FullName --title "Token Usage $version" --notes $notes
+            gh release create $tag $artifact.FullName $signature.FullName --title "Token Usage $version" --notes-file $fullNotesFile
           }
           if ($LASTEXITCODE -ne 0) { throw "gh release failed with exit code $LASTEXITCODE" }

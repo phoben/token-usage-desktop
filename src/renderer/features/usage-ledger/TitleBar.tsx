@@ -4,15 +4,18 @@ import type { MenuProps } from 'antd'
 import { Settings, SunMoon } from 'lucide-react'
 import type { DesktopApi } from '@shared/contracts/desktop-api'
 import { useThemeMode } from '../../app/useThemeMode'
-import { appIcon, CloseIcon, MaximizeIcon, MinimizeIcon, UpdateAvailableIcon } from './icons'
+import type { UpdateSnapshot } from '@shared/contracts/update-state'
+import { appIcon, CloseIcon, MaximizeIcon, MinimizeIcon } from './icons'
+import { UpdateTitlebarButton } from './UpdateTitlebarButton'
 
 type TitleBarProps = {
-  updateAvailable: boolean
-  onOpenUpdate: () => void
+  updateSnapshot: UpdateSnapshot
+  updateButtonVisible: boolean
+  onStartUpdate: () => void
   onOpenSettings: () => void
 }
 
-export function TitleBar({ updateAvailable, onOpenUpdate, onOpenSettings }: TitleBarProps): ReactElement {
+export function TitleBar({ updateSnapshot, updateButtonVisible, onStartUpdate, onOpenSettings }: TitleBarProps): ReactElement {
   const { message } = App.useApp()
   const theme = useThemeMode()
   const themeMenu: MenuProps = {
@@ -45,20 +48,7 @@ export function TitleBar({ updateAvailable, onOpenUpdate, onOpenSettings }: Titl
         <span className="hidden border-l border-[var(--chrome-line)] pl-3.5 text-xs text-[var(--chrome-muted)] min-[761px]:inline">Tokens用量 一目了然</span>
       </div>
       <div className="ledger-no-drag flex items-center">
-        {updateAvailable ? (
-          <button
-            type="button"
-            className="update-titlebar-btn grid h-11 w-11 place-items-center rounded-md"
-            aria-label="下载更新"
-            title="有新版本可用"
-            onClick={onOpenUpdate}
-            onDoubleClick={(event) => {
-              event.stopPropagation()
-            }}
-          >
-            <UpdateAvailableIcon className="h-[18px] w-[18px]" />
-          </button>
-        ) : null}
+        <UpdateTitlebarButton snapshot={updateSnapshot} visible={updateButtonVisible} onClick={onStartUpdate} />
         <Dropdown menu={themeMenu} trigger={['click']} placement="bottomRight">
           <button
             type="button"

@@ -18,6 +18,11 @@ if ($LASTEXITCODE -ne 0) {
   throw "package.json version must equal $Version"
 }
 
+& node scripts/release-notes.mjs assert --version $Version 2>$null
+if ($LASTEXITCODE -ne 0) {
+  throw "release-notes/$Version.json is missing or invalid. Add short and full notes before tagging."
+}
+
 $branch = (git rev-parse --abbrev-ref HEAD).Trim()
 if ($branch -ne 'main') {
   throw "Release only from main. Current branch: $branch"
