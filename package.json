@@ -1,6 +1,6 @@
 {
   "name": "token-usage-desktop",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "description": "Windows desktop app for local token usage statistics.",
   "type": "module",
@@ -71,6 +71,7 @@
     ]
   }
 }
+
 
 
 
