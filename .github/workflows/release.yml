@@ -178,13 +178,11 @@ jobs:
           $fullNotesFile = Join-Path $env:RUNNER_TEMP 'release-notes-full.md'
           & node scripts/release-notes.mjs print --version $version --field full | Set-Content -Encoding utf8NoBOM $fullNotesFile
           if ($LASTEXITCODE -ne 0) { throw "release notes full text is missing for $version" }
-          @"
-
----
-
-- Manual download mirror of the CDN stable channel; in-app updates still use latest.json on lsupdates.yugasoft.cn only.
-- CDN: $cdnExe
-"@ | Add-Content -Encoding utf8NoBOM $fullNotesFile
+          $footer = ""
+          $footer += "---`n`n"
+          $footer += "- Manual download mirror of the CDN stable channel; in-app updates still use latest.json on lsupdates.yugasoft.cn only.`n"
+          $footer += "- CDN: $cdnExe`n"
+          Add-Content -Encoding utf8NoBOM -Path $fullNotesFile -Value $footer
           gh release view $tag 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $artifact.FullName $signature.FullName --clobber
