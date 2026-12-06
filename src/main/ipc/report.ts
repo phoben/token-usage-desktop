@@ -2,7 +2,12 @@ import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { ipcMain } from 'electron'
 import type BetterSqlite3 from 'better-sqlite3'
-import type { AssignmentRequest, ExportResult, SuppressUnassignedRequest } from '../../shared/contracts/desktop-api'
+import {
+  MAX_ASSIGNMENT_EVENT_IDS,
+  type AssignmentRequest,
+  type ExportResult,
+  type SuppressUnassignedRequest,
+} from '../../shared/contracts/desktop-api'
 import { reportChannels } from '../../shared/contracts/report-channels'
 import type { ReportQuery, UnassignedItem, UnassignedListRequest, UsageReport } from '../../shared/contracts/usage-report'
 import type { ToolDescriptor } from '../services/ingestion/types'
@@ -189,7 +194,11 @@ function parseSuppress(value: unknown): SuppressUnassignedRequest {
   if (keys.length !== 1 || keys[0] !== 'eventIds') {
     throw new Error('屏蔽请求无效')
   }
-  if (!Array.isArray(record.eventIds) || record.eventIds.length === 0 || record.eventIds.length > 100) {
+  if (
+    !Array.isArray(record.eventIds) ||
+    record.eventIds.length === 0 ||
+    record.eventIds.length > MAX_ASSIGNMENT_EVENT_IDS
+  ) {
     throw new Error('屏蔽记录无效')
   }
   if (!record.eventIds.every((item) => typeof item === 'string' && item.length > 0)) {
@@ -207,7 +216,11 @@ function parseAssignment(value: unknown): AssignmentRequest {
   if (keys.length !== 3 || keys[0] !== 'eventIds' || keys[1] !== 'projectId' || keys[2] !== 'remember') {
     throw new Error('归属请求无效')
   }
-  if (!Array.isArray(record.eventIds) || record.eventIds.length === 0 || record.eventIds.length > 100) {
+  if (
+    !Array.isArray(record.eventIds) ||
+    record.eventIds.length === 0 ||
+    record.eventIds.length > MAX_ASSIGNMENT_EVENT_IDS
+  ) {
     throw new Error('归属记录无效')
   }
   if (!record.eventIds.every((item) => typeof item === 'string' && item.length > 0)) {

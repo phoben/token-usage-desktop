@@ -1,7 +1,12 @@
 import { App } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
-import type { AssignmentRequest, ExportResult, SuppressUnassignedRequest } from '@shared/contracts/desktop-api'
+import {
+  MAX_ASSIGNMENT_EVENT_IDS,
+  type AssignmentRequest,
+  type ExportResult,
+  type SuppressUnassignedRequest,
+} from '@shared/contracts/desktop-api'
 import { calendarDay } from '@shared/calendar-day'
 import { backfillHasPending, type BackfillProgress } from '@shared/contracts/backfill-progress'
 import { deriveLedgerStatus, isLedgerStatus, type LedgerStatus } from '@shared/contracts/ledger-status'
@@ -467,6 +472,10 @@ export function useLedgerReport(): LedgerReport {
       message.warning('请先选择待归属工作区')
       return
     }
+    if (eventIds.length > MAX_ASSIGNMENT_EVENT_IDS) {
+      message.warning(`所选工作区共 ${String(eventIds.length)} 条记录，超过单次可处理上限。请减少选择或分批归属。`)
+      return
+    }
     if (assignmentTarget === null) {
       message.warning('请选择目标项目')
       return
@@ -488,7 +497,6 @@ export function useLedgerReport(): LedgerReport {
     ) {
       setAssignmentOpen(false)
     }
-    message.success('归属已写入')
     const assignment: AssignmentRequest = {
       eventIds: [...eventIds],
       projectId: assignmentTarget,
@@ -496,12 +504,21 @@ export function useLedgerReport(): LedgerReport {
     }
     void assign(assignment).then(
       () => {
+        message.success('归属已写入')
         void reloadAssignmentItems(assignmentShowHidden).catch(() => {
           message.error('待归属明细没有读出')
         })
       },
-      () => {
+      (error: unknown) => {
         setAssignmentItems(snapshot)
+        if (error instanceof Error && error.message.includes('归属记录无效')) {
+          message.error('所选工作区记录过多，请减少选择或分批归属')
+          return
+        }
+        if (error instanceof Error && error.message.includes('目标项目无效')) {
+          message.error('目标项目无效，请重新选择项目后重试')
+          return
+        }
         message.error('归属没有写入账本')
       },
     ).finally(() => {

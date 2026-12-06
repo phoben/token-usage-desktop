@@ -5,6 +5,9 @@ import type { ProjectGroupLayoutPatch } from './project-groups'
 import type { ReportQuery, UnassignedItem, UnassignedListRequest, UsageReport } from './usage-report'
 import type { UpdateCheckSource, UpdateSnapshot } from './update-state'
 
+/** 单次归属 / 屏蔽 IPC 允许携带的事件数上限。待归属按工作区聚合后常超过百条。 */
+export const MAX_ASSIGNMENT_EVENT_IDS = 10_000
+
 export type AssignmentRequest = {
   readonly eventIds: readonly string[]
   readonly projectId: string

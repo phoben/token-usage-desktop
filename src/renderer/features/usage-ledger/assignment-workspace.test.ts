@@ -90,3 +90,13 @@ test('assignment workspace selection expands to event ids', () => {
   const selected = new Set([rows[0]?.id ?? ''])
   assert.deepEqual(eventIdsForWorkspaceSelection(records, selected), ['a', 'b'])
 })
+
+test('one workspace selection can expand beyond the legacy 100-event IPC cap', () => {
+  const records = Array.from({ length: 120 }, (_, index) =>
+    record({ id: `event-${index}`, occurredAt: `2026-12-04T${String(10 + (index % 10)).padStart(2, '0')}:00:00.000Z` }),
+  )
+  const rows = aggregateAssignmentRecords(records)
+  assert.equal(rows.length, 1)
+  const selected = new Set([rows[0]?.id ?? ''])
+  assert.equal(eventIdsForWorkspaceSelection(records, selected).length, 120)
+})
