@@ -35,7 +35,7 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 ## 不可跨越的边界
 
-- 保持 Windows 单应用、离线、免登录。技术栈以 PRD 为准：Electron、better-sqlite3、TypeScript、React 18、TanStack Query、Ant Design、Tailwind CSS、Vite、electron-builder。通用模板中的 Drizzle、Zod、electron-store、其他打包器以及鉴权模块不是已选依赖或功能；引入新依赖、改业务口径或扩大范围前先确认。
+- 保持 Windows 单应用、离线、免登录。技术栈以 PRD 为准：Electron、better-sqlite3、TypeScript、React 19、TanStack Query、Ant Design、Tailwind CSS、Vite、electron-builder。通用模板中的 Drizzle、Zod、electron-store、其他打包器以及鉴权模块不是已选依赖或功能；引入新依赖、改业务口径或扩大范围前先确认。
 - **主进程**拥有日志采集、聚合、SQLite、文件导出及 Windows 生命周期；**preload**只桥接显式接口；**renderer**只负责 UI 和查询状态；**shared**只放跨进程契约与无运行时依赖的纯逻辑。不得向 renderer 暴露原始 `ipcRenderer`、通用文件读写、任意 SQL 或原始日志。默认开启隔离与沙盒、关闭 Node 集成；主进程收到 IPC 后做运行时校验，TypeScript 类型不替代校验。
 - **数据**：来源只读，正文与标题不得进入数据库、应用日志、导出、测试样本或原型。正式数据目录与开发、测试隔离。统计保留发生时间，按 Windows 时区派生统计日；复扫和补算不重计，缺值不当作零，页面与导出共用聚合口径。修改存储结构时做版本化迁移，已发布迁移不原地修改。
 - **实现**：使用 TypeScript 严格模式。数据规则集中在明确的业务模块，不在组件、IPC handler 或 Excel 生成器分别计算。Ant Design 管交互组件和主题，Tailwind 管布局；功能私有代码先留在功能目录。
