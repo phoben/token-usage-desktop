@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">用量采集与报表链路</title>
+  <desc id="desc">本机 AI 工具日志经适配器入账 SQLite，界面与 Excel 共用同一聚合口径。</desc>
+  <rect width="1200" height="360" rx="22" fill="#07080a"/>
+  <text x="56" y="56" fill="#6a6b6c" font-family="ui-monospace, monospace" font-size="15">DATA FLOW</text>
+  <text x="56" y="92" fill="#f9f9f9" font-family="Segoe UI, PingFang SC, sans-serif" font-size="28" font-weight="600">从工具日志到可对账报表</text>
+  <g transform="translate(56 130)">
+    <rect width="220" height="150" rx="14" fill="#101111" stroke="rgba(255,255,255,0.08)"/>
+    <text x="20" y="36" fill="#ff6363" font-size="16" font-family="ui-monospace, monospace">01</text>
+    <text x="20" y="68" fill="#f9f9f9" font-size="22" font-weight="600" font-family="Segoe UI, PingFang SC, sans-serif">本机工具日志</text>
+    <text x="20" y="98" fill="#9c9c9d" font-size="18" font-family="Segoe UI, PingFang SC, sans-serif">Codex / Claude Code / Grok Build</text>
+    <path d="M236 75 H284" stroke="#2946DB" stroke-width="2.5"/>
+    <polygon points="284,75 272,69 272,81" fill="#2946DB"/>
+    <rect x="292" width="220" height="150" rx="14" fill="#101111" stroke="rgba(255,255,255,0.08)"/>
+    <text x="312" y="36" fill="#ff6363" font-size="16" font-family="ui-monospace, monospace">02</text>
+    <text x="312" y="68" fill="#f9f9f9" font-size="22" font-weight="600" font-family="Segoe UI, PingFang SC, sans-serif">工具适配器</text>
+    <text x="312" y="98" fill="#9c9c9d" font-size="18" font-family="Segoe UI, PingFang SC, sans-serif">规范化、去重、仓库归属</text>
+    <path d="M528 75 H576" stroke="#2946DB" stroke-width="2.5"/>
+    <polygon points="576,75 564,69 564,81" fill="#2946DB"/>
+    <rect x="584" width="220" height="150" rx="14" fill="#101111" stroke="rgba(255,255,255,0.08)"/>
+    <text x="604" y="36" fill="#ff6363" font-size="16" font-family="ui-monospace, monospace">03</text>
+    <text x="604" y="68" fill="#f9f9f9" font-size="22" font-weight="600" font-family="Segoe UI, PingFang SC, sans-serif">SQLite 账本</text>
+    <text x="604" y="98" fill="#9c9c9d" font-size="18" font-family="Segoe UI, PingFang SC, sans-serif">统计日、项目、模型、标题</text>
+    <path d="M820 75 H868" stroke="#2946DB" stroke-width="2.5"/>
+    <polygon points="868,75 856,69 856,81" fill="#2946DB"/>
+    <rect x="876" width="212" height="150" rx="14" fill="#101111" stroke="#56BFFF" stroke-width="1.2"/>
+    <text x="896" y="36" fill="#ff6363" font-size="16" font-family="ui-monospace, monospace">04</text>
+    <text x="896" y="68" fill="#f9f9f9" font-size="22" font-weight="600" font-family="Segoe UI, PingFang SC, sans-serif">报表与导出</text>
+    <text x="896" y="98" fill="#9c9c9d" font-size="18" font-family="Segoe UI, PingFang SC, sans-serif">单页筛选与 Excel 快照</text>
+  </g>
+  <rect x="56" y="300" width="1088" height="44" rx="12" fill="#161719" stroke="rgba(255,255,255,0.06)"/>
+  <text x="76" y="328" fill="#9c9c9d" font-size="18" font-family="Segoe UI, PingFang SC, sans-serif">正文与回复不入库 · 断网可查询 · 复扫与补算不重计</text>
+</svg>
