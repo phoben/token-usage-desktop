@@ -2,9 +2,9 @@ export const scanModes = ['live', 'standard', 'delayed'] as const
 
 export type ScanMode = (typeof scanModes)[number]
 
-export const liveScanIntervalMs = 10_000
-export const standardScanIntervalMs = 60_000
-export const delayedScanIntervalMs = 300_000
+export const liveScanIntervalMs: number = 60_000
+export const standardScanIntervalMs: number = 120_000
+export const delayedScanIntervalMs: number = 300_000
 
 export function isScanMode(value: unknown): value is ScanMode {
   return value === 'live' || value === 'standard' || value === 'delayed'

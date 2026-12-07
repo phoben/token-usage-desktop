@@ -15,11 +15,11 @@ const sampleCount = 20
 const sampleIntervalMs = 200
 const visibilityThresholdMs = 60_000
 
-test('the live scan interval stays inside the one-minute visibility threshold', () => {
-  assert.equal(liveScanIntervalMs, 10_000)
-  assert.equal(standardScanIntervalMs, 60_000)
+test('the live scan interval matches the one-minute visibility threshold', () => {
+  assert.equal(liveScanIntervalMs, 60_000)
+  assert.equal(standardScanIntervalMs, 120_000)
   assert.equal(delayedScanIntervalMs, 300_000)
-  assert.equal(liveScanIntervalMs < visibilityThresholdMs, true)
+  assert.equal(liveScanIntervalMs, visibilityThresholdMs)
 })
 
 test('a running ingestion sees new files and appends once', async () => {

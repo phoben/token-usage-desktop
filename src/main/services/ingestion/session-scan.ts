@@ -11,6 +11,7 @@ import { sessionParserVersion } from './parser-version'
 import type { CheckpointStore } from './source-file-store'
 import type { SessionStamp } from '../usage/session-identity'
 import type { CanonicalEvent } from '../usage/event'
+import type { CollectionGate } from './collection-gate'
 import type { EventEvidence, ListedSessionFile, SourceAdapter } from './types'
 
 export function sessionPathHash(filePath: string): string {
@@ -49,6 +50,9 @@ export async function scanSessionFiles(options: {
   readonly onActivity?: (activity: ScanActivity) => void
   readonly onProgress?: () => void
   readonly onCommitted?: () => void
+  readonly onTodayCommitted?: () => void
+  readonly onRoundComplete?: (summary: { readonly wroteHistory: boolean }) => void
+  readonly collectionGate?: CollectionGate
   readonly excludedDirectories?: () => readonly string[]
 }): Promise<void> {
   const now = options.now ?? new Date()
@@ -58,6 +62,8 @@ export async function scanSessionFiles(options: {
   const stopped = options.stopped ?? (() => false)
   const commit = options.commit ?? ((work: () => void) => work())
   let wrote = false
+  let wroteHistory = false
+  let wroteToday = false
   let lastProgressAt = 0
   let lastCommitNoticeAt = 0
   const notifyProgress = (force: boolean): void => {
@@ -129,15 +135,19 @@ export async function scanSessionFiles(options: {
       ) {
         continue
       }
+      const isTodayFile = statDay(new Date(file.mtimeMs).toISOString(), options.timeZone) === today
+      options.collectionGate?.beginFile()
       let parsed: Awaited<ReturnType<NonNullable<SourceAdapter['parseSessionFile']>>>
       try {
         parsed = await parse(file.path)
       } catch {
+        options.collectionGate?.endFile()
         recordParseFailure(options.checkpoints, commit, adapter.descriptor.toolId, pathHash, file, parserVersion)
         continue
       }
       const fresh = stamp(file.path)
       if (fresh === null || fresh.size !== file.size || fresh.mtimeMs !== file.mtimeMs) {
+        options.collectionGate?.endFile()
         continue
       }
       try {
@@ -193,10 +203,18 @@ export async function scanSessionFiles(options: {
           })
         }
       } catch {
+        options.collectionGate?.endFile()
         recordParseFailure(options.checkpoints, commit, adapter.descriptor.toolId, pathHash, file, parserVersion)
         continue
       }
+      options.collectionGate?.endFile()
       wrote = true
+      if (isTodayFile) {
+        wroteToday = true
+        options.onTodayCommitted?.()
+      } else {
+        wroteHistory = true
+      }
       notifyProgress(false)
       notifyCommittedSoon()
       if (stopped()) {
@@ -213,7 +231,10 @@ export async function scanSessionFiles(options: {
   }
   notifyProgress(true)
   if (wrote) {
-    options.onCommitted?.()
+    options.onRoundComplete?.({ wroteHistory })
+    if (!wroteToday) {
+      options.onCommitted?.()
+    }
   }
   finish()
 }

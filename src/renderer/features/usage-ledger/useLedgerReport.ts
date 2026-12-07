@@ -17,6 +17,7 @@ import type {
   ReportMetric,
   ReportProjectReference,
   ReportQuery,
+  ReportSessionNode,
   ReportUsage,
   UnassignedItem,
   UnassignedListRequest,
@@ -145,7 +146,9 @@ export function useLedgerReport(): LedgerReport {
   const [rememberWorkspace, setRememberWorkspace] = useState(false)
   const [assignmentShowHidden, setAssignmentShowHidden] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
-  const [refreshPaused, setRefreshPaused] = useState(false)
+  const [refreshPaused, setRefreshPaused] = useState(true)
+  const [sessionCache, setSessionCache] = useState<ReadonlyMap<string, readonly ReportSessionNode[]>>(new Map())
+  const restoredRef = useRef(false)
   const [backfill, setBackfill] = useState<BackfillProgress | null>(null)
   const [dismissedWaveId, setDismissedWaveId] = useState<string | null>(() => readDismissedWave())
   const [assignmentItems, setAssignmentItems] = useState<readonly AssignmentRecord[]>([])
@@ -196,15 +199,15 @@ export function useLedgerReport(): LedgerReport {
   useEffect(() => {
     let cancelled = false
     async function syncPaused(): Promise<void> {
-      if (shouldRefreshLedger(document.visibilityState)) {
-        if (!cancelled) {
-          setRefreshPaused(false)
-        }
-        return
-      }
-      const shown = await readWindowShown()
+      const active = await readWindowActive()
+      const nextPaused = !shouldRefreshLedger(active === true)
       if (!cancelled) {
-        setRefreshPaused(shown === false)
+        setRefreshPaused((wasPaused) => {
+          if (wasPaused && !nextPaused) {
+            setRefreshTick((value) => value + 1)
+          }
+          return nextPaused
+        })
       }
     }
     function onVisibility(): void {
@@ -217,6 +220,44 @@ export function useLedgerReport(): LedgerReport {
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [])
+
+  useEffect(() => {
+    if (restoredRef.current) {
+      return
+    }
+    restoredRef.current = true
+    void readPersistedWindowState().then((state) => {
+      if (state === null) {
+        return
+      }
+      if (state.projectFilter.length > 0) {
+        setProjectFilter(state.projectFilter)
+      }
+      if (state.startDay.length > 0 && state.endDay.length > 0) {
+        const start = dayjs(state.startDay)
+        const end = dayjs(state.endDay)
+        setDateSelection({ ...describeLiveRange(start, end, today), start, end })
+      }
+      if (state.expandedKeys.length > 0) {
+        setExpandedKeys([...state.expandedKeys])
+      }
+    })
+  }, [today])
+
+  useEffect(() => {
+    function saveState(): void {
+      void persistWindowState({
+        projectFilter,
+        startDay: dateSelection.start.format('YYYY-MM-DD'),
+        endDay: dateSelection.end.format('YYYY-MM-DD'),
+        expandedKeys,
+      })
+    }
+    window.addEventListener('beforeunload', saveState)
+    return () => {
+      window.removeEventListener('beforeunload', saveState)
+    }
+  }, [dateSelection.end, dateSelection.start, expandedKeys, projectFilter])
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -388,12 +429,13 @@ export function useLedgerReport(): LedgerReport {
       setLedgerLayout('structure')
     }
   }, [isMultiDayRange, ledgerLayout])
+  const reportWithSessions = useMemo(() => mergeLoadedSessions(report, sessionCache), [report, sessionCache])
   const presented = useMemo(() => {
     if (isMultiDayRange && ledgerLayout === 'daily') {
-      return presentDailyLedger(report, projectFilter)
+      return presentDailyLedger(reportWithSessions, projectFilter)
     }
-    return presentReport(report, projectFilter)
-  }, [isMultiDayRange, ledgerLayout, projectFilter, report])
+    return presentReport(reportWithSessions, projectFilter)
+  }, [isMultiDayRange, ledgerLayout, projectFilter, reportWithSessions])
   const overview = useMemo(() => presentOverview(report), [report])
   const scopeTrend = useMemo(() => presentTrend(report.dailyTrend), [report.dailyTrend])
   const isOverview = projectFilter === ALL_SCOPE
@@ -441,7 +483,13 @@ export function useLedgerReport(): LedgerReport {
   }
 
   function toggleExpanded(key: string): void {
-    setExpandedKeys((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]))
+    setExpandedKeys((current) => {
+      const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key]
+      if (!current.includes(key) && key.startsWith('tool:')) {
+        void loadSessionsForToolKey(key, reportRequest, sessionCache, setSessionCache)
+      }
+      return next
+    })
     requestAnimationFrame(() => {
       document.querySelector<HTMLButtonElement>(`[data-expand-key="${CSS.escape(key)}"]`)?.focus()
     })
@@ -1135,26 +1183,180 @@ function readReportObject(): object | null {
   return report
 }
 
-function readWindowShown(): Promise<boolean | null> {
-  if (!('api' in window)) {
+function readWindowActive(): Promise<boolean | null> {
+  const controls = readWindowControls()
+  if (controls === null) {
     return Promise.resolve(null)
   }
-  const candidate: unknown = window.api
-  if (typeof candidate !== 'object' || candidate === null || !('window' in candidate)) {
+  const active = controls.isActive ?? controls.isShown
+  if (typeof active !== 'function') {
     return Promise.resolve(null)
   }
-  const controls = (candidate as { window?: unknown }).window
-  if (typeof controls !== 'object' || controls === null || !('isShown' in controls)) {
-    return Promise.resolve(null)
-  }
-  const shown = (controls as { isShown?: unknown }).isShown
-  if (typeof shown !== 'function') {
-    return Promise.resolve(null)
-  }
-  return shown().then(
+  return active().then(
     (value: unknown) => (typeof value === 'boolean' ? value : null),
     () => null,
   )
+}
+
+function readPersistedWindowState(): Promise<{
+  projectFilter: string
+  startDay: string
+  endDay: string
+  expandedKeys: readonly string[]
+} | null> {
+  const controls = readWindowControls()
+  if (controls === null || typeof controls.readState !== 'function') {
+    return Promise.resolve(null)
+  }
+  return controls.readState().then(
+    (value: unknown) => {
+      if (typeof value !== 'object' || value === null) {
+        return null
+      }
+      const record = value as Record<string, unknown>
+      if (
+        typeof record.projectFilter !== 'string' ||
+        typeof record.startDay !== 'string' ||
+        typeof record.endDay !== 'string' ||
+        !Array.isArray(record.expandedKeys)
+      ) {
+        return null
+      }
+      return {
+        projectFilter: record.projectFilter,
+        startDay: record.startDay,
+        endDay: record.endDay,
+        expandedKeys: record.expandedKeys.filter((item): item is string => typeof item === 'string'),
+      }
+    },
+    () => null,
+  )
+}
+
+function persistWindowState(state: {
+  projectFilter: string
+  startDay: string
+  endDay: string
+  expandedKeys: readonly string[]
+}): Promise<void> {
+  const controls = readWindowControls()
+  if (controls === null || typeof controls.saveState !== 'function') {
+    return Promise.resolve()
+  }
+  return controls.saveState(state).then(() => undefined, () => undefined)
+}
+
+function readWindowControls(): {
+  isActive?: () => Promise<unknown>
+  isShown?: () => Promise<unknown>
+  readState?: () => Promise<unknown>
+  saveState?: (state: {
+    projectFilter: string
+    startDay: string
+    endDay: string
+    expandedKeys: readonly string[]
+  }) => Promise<unknown>
+} | null {
+  if (!('api' in window)) {
+    return null
+  }
+  const candidate: unknown = window.api
+  if (typeof candidate !== 'object' || candidate === null || !('window' in candidate)) {
+    return null
+  }
+  const controls = (candidate as { window?: unknown }).window
+  if (typeof controls !== 'object' || controls === null) {
+    return null
+  }
+  return controls as {
+    isActive?: () => Promise<unknown>
+    isShown?: () => Promise<unknown>
+    readState?: () => Promise<unknown>
+    saveState?: (state: {
+      projectFilter: string
+      startDay: string
+      endDay: string
+      expandedKeys: readonly string[]
+    }) => Promise<unknown>
+  }
+}
+
+async function loadSessionsForToolKey(
+  key: string,
+  query: ReportQuery,
+  cache: ReadonlyMap<string, readonly ReportSessionNode[]>,
+  setCache: (value: ReadonlyMap<string, readonly ReportSessionNode[]>) => void,
+): Promise<void> {
+  if (cache.has(key)) {
+    return
+  }
+  const parsed = parseToolExpandKey(key)
+  if (parsed === null) {
+    return
+  }
+  const load = readSessionQuery()
+  if (load === null) {
+    return
+  }
+  const sessions = await load({
+    query,
+    projectId: parsed.projectId,
+    directoryKey: parsed.directoryKey,
+    toolId: parsed.toolId,
+  })
+  setCache(new Map(cache).set(key, sessions))
+}
+
+function parseToolExpandKey(key: string): { projectId: string; directoryKey: string; toolId: string } | null {
+  if (!key.startsWith('tool:')) {
+    return null
+  }
+  const parts = key.split(':')
+  if (parts.length < 4) {
+    return null
+  }
+  const toolId = parts[parts.length - 1]
+  const directoryKey = parts[parts.length - 2]
+  const projectId = parts.slice(1, parts.length - 2).join(':')
+  if (projectId.length === 0 || toolId === undefined || toolId.length === 0 || directoryKey === undefined) {
+    return null
+  }
+  return { projectId, directoryKey, toolId }
+}
+
+function mergeLoadedSessions(
+  report: UsageReport,
+  cache: ReadonlyMap<string, readonly ReportSessionNode[]>,
+): UsageReport {
+  if (cache.size === 0) {
+    return report
+  }
+  return {
+    ...report,
+    projectsInScope: report.projectsInScope.map((project) => ({
+      ...project,
+      workspaces: project.workspaces.map((workspace) => ({
+        ...workspace,
+        tools: workspace.tools.map((tool) => {
+          const key = `tool:${project.projectId}:${workspace.directoryKey}:${tool.toolId}`
+          const sessions = cache.get(key)
+          return sessions === undefined ? tool : { ...tool, sessions }
+        }),
+      })),
+    })),
+  }
+}
+
+function readSessionQuery(): ((request: import('@shared/contracts/usage-report').SessionListRequest) => Promise<readonly ReportSessionNode[]>) | null {
+  const report = readReportObject()
+  if (report === null || !('sessions' in report)) {
+    return null
+  }
+  const load = (report as { sessions?: unknown }).sessions
+  if (typeof load !== 'function') {
+    return null
+  }
+  return (request) => load(request) as Promise<readonly ReportSessionNode[]>
 }
 
 function readSettings(): {

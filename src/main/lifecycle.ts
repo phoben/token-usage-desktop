@@ -44,6 +44,7 @@ export function createAppLifecycle(options: {
   readonly openWindow: () => BrowserWindow
   readonly readScanMode: () => ScanMode
   readonly setScanMode: (mode: ScanMode) => void
+  readonly onWindowClosing?: (window: BrowserWindow) => void
 }): {
   open(): void
   quit(): void
@@ -70,10 +71,15 @@ export function createAppLifecycle(options: {
 
   function open(): void {
     const existing = BrowserWindow.getAllWindows().find((window) => !window.isDestroyed())
-    const window = existing ?? options.openWindow()
-    if (window.isMinimized()) {
-      window.restore()
+    if (existing !== undefined) {
+      if (existing.isMinimized()) {
+        existing.restore()
+      }
+      existing.show()
+      existing.focus()
+      return
     }
+    const window = options.openWindow()
     window.show()
     window.focus()
   }
@@ -86,7 +92,7 @@ export function createAppLifecycle(options: {
     lastToggleAt = now
     const existing = BrowserWindow.getAllWindows().find((window) => !window.isDestroyed())
     if (existing !== undefined && nextWindowVisibility(existing.isVisible(), existing.isMinimized()) === 'hide') {
-      existing.hide()
+      existing.close()
       return
     }
     open()
@@ -107,7 +113,8 @@ export function createAppLifecycle(options: {
     window.on('close', (event) => {
       if (!quitting) {
         event.preventDefault()
-        window.hide()
+        options.onWindowClosing?.(window)
+        window.destroy()
       }
     })
   }

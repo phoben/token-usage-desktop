@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { shouldRefreshLedger } from './refresh-visibility'
 
-test('a hidden window does not refresh the ledger and a visible window does', () => {
-  assert.equal(shouldRefreshLedger('hidden'), false)
-  assert.equal(shouldRefreshLedger('visible'), true)
+test('only a user-visible window refreshes the ledger', () => {
+  assert.equal(shouldRefreshLedger(false), false)
+  assert.equal(shouldRefreshLedger(true), true)
 })

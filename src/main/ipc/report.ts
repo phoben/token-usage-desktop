@@ -9,10 +9,17 @@ import {
   type SuppressUnassignedRequest,
 } from '../../shared/contracts/desktop-api'
 import { reportChannels } from '../../shared/contracts/report-channels'
-import type { ReportQuery, UnassignedItem, UnassignedListRequest, UsageReport } from '../../shared/contracts/usage-report'
+import type {
+  ReportQuery,
+  ReportSessionNode,
+  SessionListRequest,
+  UnassignedItem,
+  UnassignedListRequest,
+  UsageReport,
+} from '../../shared/contracts/usage-report'
 import type { ToolDescriptor } from '../services/ingestion/types'
 import type { StoredEvent } from '../services/usage/event'
-import { loadUnassignedItems, loadUsageReport, loadWorkbookBytes } from '../services/usage/load-report'
+import { loadToolSessions, loadUnassignedItems, loadUsageReport, loadWorkbookBytes } from '../services/usage/load-report'
 import { applyAssignmentRequest, applySuppressRequest } from '../services/usage/report-actions'
 import { invalidateReportSourceCache } from '../services/usage/report-source-cache'
 
@@ -28,6 +35,7 @@ type ReportSource = {
   onQueryDone?(): void
   /** 正式入口把查询交给账本线程。窗口验收仍直接读本进程里的测试库。 */
   queryReport?(query: ReportQuery): Promise<UsageReport>
+  sessionsReport?(request: SessionListRequest): Promise<readonly ReportSessionNode[]>
   unassignedReport?(request: UnassignedListRequest): Promise<readonly UnassignedItem[]>
   exportBytes?(query: ReportQuery): Promise<Uint8Array>
   assignEvents?(request: AssignmentRequest): Promise<void>
@@ -62,6 +70,18 @@ export function createReportChannelHandlers(
       } finally {
         source.onQueryDone?.()
       }
+    },
+    [reportChannels.sessions]: async (payload: unknown): Promise<readonly ReportSessionNode[]> => {
+      const request = parseSessionList(payload, timeZone())
+      if (source.sessionsReport !== undefined) {
+        return await source.sessionsReport(request)
+      }
+      return loadToolSessions(
+        requireDatabase(source),
+        requireTools(source),
+        request,
+        source.excludedDirectories?.() ?? [],
+      )
     },
     [reportChannels.unassigned]: (payload: unknown): readonly UnassignedItem[] | Promise<readonly UnassignedItem[]> => {
       const listRequest = parseUnassignedList(payload, timeZone())
@@ -150,6 +170,32 @@ function requireTools(source: ReportSource): readonly ToolDescriptor[] {
     throw new Error('工具清单还没有准备好')
   }
   return source.tools()
+}
+
+function parseSessionList(value: unknown, timeZone: string): SessionListRequest {
+  if (typeof value !== 'object' || value === null) {
+    throw new Error('会话查询无效')
+  }
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record).sort()
+  if (keys.length !== 4 || keys[0] !== 'directoryKey' || keys[1] !== 'projectId' || keys[2] !== 'query' || keys[3] !== 'toolId') {
+    throw new Error('会话查询无效')
+  }
+  if (typeof record.projectId !== 'string' || record.projectId.length === 0) {
+    throw new Error('会话查询无效')
+  }
+  if (typeof record.directoryKey !== 'string') {
+    throw new Error('会话查询无效')
+  }
+  if (typeof record.toolId !== 'string' || record.toolId.length === 0) {
+    throw new Error('会话查询无效')
+  }
+  return {
+    projectId: record.projectId,
+    directoryKey: record.directoryKey,
+    toolId: record.toolId,
+    query: parseReportQuery(record.query, timeZone),
+  }
 }
 
 function parseUnassignedList(value: unknown, timeZone: string): UnassignedListRequest {

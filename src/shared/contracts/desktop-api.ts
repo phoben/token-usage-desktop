@@ -2,7 +2,7 @@ import type { LedgerStatus } from './ledger-status'
 import type { ToolSourceStatus } from './source-status'
 import type { ScanMode } from './scan-interval'
 import type { ProjectGroupLayoutPatch } from './project-groups'
-import type { ReportQuery, UnassignedItem, UnassignedListRequest, UsageReport } from './usage-report'
+import type { ReportQuery, ReportSessionNode, SessionListRequest, UnassignedItem, UnassignedListRequest, UsageReport } from './usage-report'
 import type { UpdateCheckSource, UpdateSnapshot } from './update-state'
 
 /** 单次归属 / 屏蔽 IPC 允许携带的事件数上限。待归属按工作区聚合后常超过百条。 */
@@ -33,10 +33,25 @@ export type DesktopApi = {
     toggleMaximize: () => Promise<void>
     close: () => Promise<void>
     isShown: () => Promise<boolean>
+    isActive: () => Promise<boolean>
+    readState: () => Promise<{
+      readonly bounds: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+      readonly projectFilter: string
+      readonly startDay: string
+      readonly endDay: string
+      readonly expandedKeys: readonly string[]
+    } | null>
+    saveState: (state: {
+      readonly projectFilter: string
+      readonly startDay: string
+      readonly endDay: string
+      readonly expandedKeys: readonly string[]
+    }) => Promise<void>
     setBackground: (theme: 'light' | 'dark') => Promise<void>
   }
   report: {
     query: (request: ReportQuery) => Promise<UsageReport>
+    sessions: (request: SessionListRequest) => Promise<readonly ReportSessionNode[]>
     unassigned: (request: UnassignedListRequest) => Promise<readonly UnassignedItem[]>
     assign: (request: AssignmentRequest) => Promise<void>
     suppress: (request: SuppressUnassignedRequest) => Promise<void>

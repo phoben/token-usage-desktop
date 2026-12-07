@@ -5,6 +5,7 @@ import type { TurnDurationStore } from '../usage/apply-turn-duration'
 import type { CanonicalEvent } from '../usage/event'
 import { scanSessionFiles } from './session-scan'
 import { createMemoryCheckpointStore, type CheckpointStore } from './source-file-store'
+import type { CollectionGate } from './collection-gate'
 import type { SessionStamp } from '../usage/session-identity'
 import type { Discovery, EventEvidence, SourceAdapter } from './types'
 
@@ -34,6 +35,7 @@ export function createRegistry(adapters: readonly SourceAdapter[]): readonly Sou
 export type IngestionRun = {
   stop(): void
   setIntervalMs(intervalMs: number): void
+  syncCollection(): void
   whenIdle(): Promise<void>
 }
 
@@ -50,6 +52,9 @@ export type IngestionOptions = {
   readonly onActivity?: (activity: ScanActivity) => void
   readonly onProgress?: () => void
   readonly onCommitted?: () => void
+  readonly onTodayCommitted?: () => void
+  readonly onRoundComplete?: (summary: { readonly wroteHistory: boolean }) => void
+  readonly collectionGate?: CollectionGate
   readonly excludedDirectories?: () => readonly string[]
 }
 
@@ -70,12 +75,32 @@ function startFileIngestion(
   options?: IngestionOptions,
 ): IngestionRun {
   const checkpoints = options?.checkpoints ?? createMemoryCheckpointStore()
+  const collectionGate = options?.collectionGate
   let stopped = false
   let running = true
   let queued = false
   let intervalMs = options?.intervalMs ?? standardScanIntervalMs
   let resolveIdle: (() => void) | null = null
   let idleWait = Promise.resolve()
+  let timer: ReturnType<typeof setInterval> | null = null
+
+  function collectionStopped(): boolean {
+    return collectionGate?.stopped() ?? stopped
+  }
+
+  function syncCollectionTimer(): void {
+    if (timer !== null) {
+      clearInterval(timer)
+      timer = null
+    }
+    if (stopped) {
+      return
+    }
+    if (collectionGate !== undefined && !collectionGate.active()) {
+      return
+    }
+    timer = setInterval(kick, intervalMs)
+  }
 
   function beginWait(): void {
     idleWait = new Promise<void>((resolve) => {
@@ -92,7 +117,10 @@ function startFileIngestion(
         checkpoints,
         timeZone: options?.timeZone ?? 'Asia/Shanghai',
         ...(options?.parserVersion === undefined ? {} : { parserVersion: options.parserVersion }),
-        stopped: () => stopped,
+        stopped: collectionStopped,
+        ...(collectionGate === undefined ? {} : { collectionGate }),
+        ...(options?.onTodayCommitted === undefined ? {} : { onTodayCommitted: options.onTodayCommitted }),
+        ...(options?.onRoundComplete === undefined ? {} : { onRoundComplete: options.onRoundComplete }),
         ...(options?.attribute === undefined ? {} : { attribute: options.attribute }),
         ...(options?.rememberSession === undefined ? {} : { rememberSession: options.rememberSession }),
         ...(options?.commit === undefined ? {} : { commit: options.commit }),
@@ -129,20 +157,25 @@ function startFileIngestion(
   }
 
   beginWait()
+  syncCollectionTimer()
   setImmediate(() => {
-    void pass()
+    if (!collectionStopped()) {
+      void pass()
+    }
   })
-  let timer = setInterval(kick, intervalMs)
   return {
     stop() {
       stopped = true
-      clearInterval(timer)
+      syncCollectionTimer()
     },
     setIntervalMs(next: number) {
       intervalMs = next
-      clearInterval(timer)
-      if (!stopped) {
-        timer = setInterval(kick, intervalMs)
+      syncCollectionTimer()
+    },
+    syncCollection() {
+      syncCollectionTimer()
+      if (!collectionStopped()) {
+        kick()
       }
     },
     whenIdle() {
@@ -217,22 +250,30 @@ function startBatchIngestion(
   }
 
   scan(true)
-  let timer = setInterval(() => {
+  let timer: ReturnType<typeof setInterval> | null = setInterval(() => {
     scan(false)
   }, intervalMs)
   return {
     stop() {
       stopped = true
-      clearInterval(timer)
+      if (timer !== null) {
+        clearInterval(timer)
+        timer = null
+      }
     },
     setIntervalMs(next: number) {
       intervalMs = next
-      clearInterval(timer)
+      if (timer !== null) {
+        clearInterval(timer)
+      }
       if (!stopped) {
         timer = setInterval(() => {
           scan(false)
         }, intervalMs)
       }
+    },
+    syncCollection() {
+      // 批量采集没有文件级 gate，保持空操作。
     },
     whenIdle() {
       return Promise.resolve()

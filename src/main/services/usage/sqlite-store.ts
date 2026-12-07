@@ -1,5 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3'
 import type { EventStore } from './apply'
+import { statDay } from './aggregate'
 import { eventIdentity, type StoredEvent } from './event'
 import { metricValue, type Metric } from './metric'
 
@@ -22,6 +23,12 @@ type UsageRow = {
   output_value: number | null
 }
 
+const usageColumns = `tool_id, source_id, event_key, occurred_at, model, revision,
+              uncached_input_state, uncached_input_value,
+              cache_read_state, cache_read_value,
+              cache_write_state, cache_write_value,
+              output_state, output_value`
+
 export function readEventTimes(db: SqliteDatabase): { id: string; occurredAt: string }[] {
   const rows = db.prepare('SELECT tool_id, source_id, event_key, occurred_at FROM usage_events').all()
   return rows.map((row) => {
@@ -38,11 +45,7 @@ export function readEventTimes(db: SqliteDatabase): { id: string; occurredAt: st
 export function readStoredEvents(db: SqliteDatabase): StoredEvent[] {
   const rows = db
     .prepare(
-      `SELECT tool_id, source_id, event_key, occurred_at, model, revision,
-              uncached_input_state, uncached_input_value,
-              cache_read_state, cache_read_value,
-              cache_write_state, cache_write_value,
-              output_state, output_value
+      `SELECT ${usageColumns}
        FROM usage_events
        ORDER BY occurred_at, tool_id, source_id, event_key`,
     )
@@ -50,28 +53,40 @@ export function readStoredEvents(db: SqliteDatabase): StoredEvent[] {
   return rows.map((row) => toEvent(row))
 }
 
-export function createSqliteEventStore(db: SqliteDatabase): EventStore {
+export function readStoredEventsForDays(db: SqliteDatabase, days: readonly string[]): StoredEvent[] {
+  if (days.length === 0) {
+    return []
+  }
+  const placeholders = days.map(() => '?').join(', ')
+  const rows = db
+    .prepare(
+      `SELECT ${usageColumns}
+       FROM usage_events
+       WHERE stat_day IN (${placeholders})
+       ORDER BY occurred_at, tool_id, source_id, event_key`,
+    )
+    .all(...days)
+  return rows.map((row) => toEvent(row))
+}
+
+export function createSqliteEventStore(db: SqliteDatabase, timeZone: string): EventStore {
   const read = db.prepare(
-    `SELECT tool_id, source_id, event_key, occurred_at, model, revision,
-            uncached_input_state, uncached_input_value,
-            cache_read_state, cache_read_value,
-            cache_write_state, cache_write_value,
-            output_state, output_value
+    `SELECT ${usageColumns}
      FROM usage_events
      WHERE tool_id = ? AND source_id = ? AND event_key = ?`,
   )
   const insert = db.prepare(
     `INSERT INTO usage_events (
-       tool_id, source_id, event_key, occurred_at, model, revision,
+       tool_id, source_id, event_key, occurred_at, stat_day, model, revision,
        uncached_input_state, uncached_input_value,
        cache_read_state, cache_read_value,
        cache_write_state, cache_write_value,
        output_state, output_value
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const update = db.prepare(
     `UPDATE usage_events
-     SET occurred_at = ?, model = ?, revision = ?,
+     SET occurred_at = ?, stat_day = ?, model = ?, revision = ?,
          uncached_input_state = ?, uncached_input_value = ?,
          cache_read_state = ?, cache_read_value = ?,
          cache_write_state = ?, cache_write_value = ?,
@@ -85,11 +100,11 @@ export function createSqliteEventStore(db: SqliteDatabase): EventStore {
       return row === undefined ? undefined : toEvent(row)
     },
     insert(event) {
-      const values = bind(event)
+      const values = bind(event, timeZone)
       insert.run(...values)
     },
     replace(event) {
-      const values = bind(event)
+      const values = bind(event, timeZone)
       update.run(
         values[3],
         values[4],
@@ -102,6 +117,7 @@ export function createSqliteEventStore(db: SqliteDatabase): EventStore {
         values[11],
         values[12],
         values[13],
+        values[14],
         values[0],
         values[1],
         values[2],
@@ -110,12 +126,13 @@ export function createSqliteEventStore(db: SqliteDatabase): EventStore {
   }
 }
 
-function bind(event: StoredEvent): readonly (string | number | null)[] {
+function bind(event: StoredEvent, timeZone: string): readonly (string | number | null)[] {
   return [
     event.toolId,
     event.sourceId,
     event.eventKey,
     event.occurredAt,
+    statDay(event.occurredAt, timeZone),
     event.model,
     event.revision,
     event.usage.uncachedInput.state,

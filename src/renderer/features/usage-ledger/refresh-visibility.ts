@@ -1,3 +1,3 @@
-export function shouldRefreshLedger(visibility: 'visible' | 'hidden' | 'prerender'): boolean {
-  return visibility !== 'hidden'
+export function shouldRefreshLedger(userVisible: boolean): boolean {
+  return userVisible
 }

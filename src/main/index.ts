@@ -23,6 +23,8 @@ import { readExcludedDirectories, writeExcludedDirectories } from './excluded-di
 import { readScanMode, writeScanMode } from './scan-mode'
 import { createLedgerHost, type LedgerHost } from './services/ledger/ledger-host'
 import { readWindowsTimeZone } from './services/usage/windows-time-zone'
+import { readWindowState, writeWindowState, captureWindowBounds } from './window-state'
+import { createWindowVisibilityTracker } from './window-visibility'
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url))
 const appUserModelId = 'local.token-usage.desktop'
@@ -90,11 +92,13 @@ function windowIconPath(): string | undefined {
   return existsSync(iconPath) ? iconPath : undefined
 }
 
-function createWindow(): void {
+function createWindow(host: LedgerHost): BrowserWindow {
   const iconPath = windowIconPath()
+  const saved = readWindowState(app.getPath('userData'))
   const window = new BrowserWindow({
-    width: 1480,
-    height: 860,
+    width: saved?.bounds.width ?? 1480,
+    height: saved?.bounds.height ?? 860,
+    ...(saved === null ? {} : { x: saved.bounds.x, y: saved.bounds.y }),
     minWidth: 960,
     minHeight: 650,
     show: false,
@@ -114,21 +118,24 @@ function createWindow(): void {
   })
 
   lifecycle?.bind(window)
+  bindWindowVisibility(window, host)
   window.once('ready-to-show', () => {
     window.show()
     concealWindowsBorder(window)
     setImmediate(() => {
       startCollection()
+      syncCollectionVisibility(host, visibilityTracker.isUserVisible())
     })
   })
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL
   if (devServerUrl !== undefined && devServerUrl.length > 0) {
     void window.loadURL(devServerUrl)
-    return
+    return window
   }
 
   void window.loadFile(path.join(mainDir, '../renderer/index.html'))
+  return window
 }
 
 void app.whenReady().then(async () => {
@@ -158,13 +165,17 @@ void app.whenReady().then(async () => {
       void host.stop()
     },
     openWindow() {
-      createWindow()
-      const windows = BrowserWindow.getAllWindows()
-      const window = windows[windows.length - 1]
-      if (window === undefined) {
-        throw new Error('没有可打开的窗口')
-      }
-      return window
+      return createWindow(host)
+    },
+    onWindowClosing(window) {
+      const saved = readWindowState(userData)
+      writeWindowState(userData, {
+        bounds: captureWindowBounds(window),
+        projectFilter: saved?.projectFilter ?? 'all',
+        startDay: saved?.startDay ?? '',
+        endDay: saved?.endDay ?? '',
+        expandedKeys: saved?.expandedKeys ?? [],
+      })
     },
     readScanMode: () => readScanMode(userData),
     setScanMode(mode) {
@@ -258,6 +269,9 @@ void app.whenReady().then(async () => {
     queryReport(query: import('../shared/contracts/usage-report').ReportQuery) {
       return host.query(query, readExcludedDirectories(userData))
     },
+    sessionsReport(request: import('../shared/contracts/usage-report').SessionListRequest) {
+      return host.sessions(request, readExcludedDirectories(userData))
+    },
     unassignedReport(request: import('../shared/contracts/usage-report').UnassignedListRequest) {
       return host.unassigned(request, readExcludedDirectories(userData))
     },
@@ -332,7 +346,7 @@ void app.whenReady().then(async () => {
   if (devBrowserMode) {
     startCollection()
   } else {
-    createWindow()
+    createWindow(host)
   }
 })
 
@@ -398,14 +412,45 @@ function publishStatus(status: LedgerStatus): void {
 
 function publishUpdated(): void {
   for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) {
+    if (!window.isDestroyed() && window.isVisible() && !window.isMinimized()) {
       window.webContents.send(scanChannels.updated)
     }
   }
   devBridge?.broadcast(scanChannels.updated)
-  refreshTray()
+  if (visibilityTracker.isUserVisible()) {
+    refreshTray()
+  }
 }
 
 let trayRefreshRunning = false
 let trayRefreshAgain = false
 let refreshTray = (): void => undefined
+const visibilityTracker = createWindowVisibilityTracker()
+
+function syncCollectionVisibility(host: LedgerHost, visible: boolean): void {
+  void host.setCollectionActive(visible)
+  void host.setUiVisible(visible)
+  if (visible) {
+    publishUpdated()
+    refreshTray()
+  }
+}
+
+function bindWindowVisibility(window: BrowserWindow, host: LedgerHost): void {
+  visibilityTracker.bind(window)
+  const update = (): void => {
+    syncCollectionVisibility(host, visibilityTracker.isUserVisible())
+  }
+  window.on('show', update)
+  window.on('hide', update)
+  window.on('minimize', update)
+  window.on('restore', update)
+  window.on('closed', () => {
+    void host.setCollectionActive(false)
+    void host.setUiVisible(false)
+  })
+  visibilityTracker.onBecameVisible(() => {
+    syncCollectionVisibility(host, true)
+  })
+  update()
+}

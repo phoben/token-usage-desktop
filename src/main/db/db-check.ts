@@ -152,7 +152,7 @@ function assertRejectsUnsorted(filePath: string): void {
 function assertUsageReplay(filePath: string): void {
   const db = new Database(filePath)
   migrate(db, bundledMigrations)
-  const store = createSqliteEventStore(db)
+  const store = createSqliteEventStore(db, 'Asia/Shanghai')
   const first = applyEvents(store, [codexEvent])
   const second = applyEvents(store, [codexEvent])
   assert.equal(first.inserted, 1)
@@ -190,7 +190,7 @@ function assertUsageReplay(filePath: string): void {
 function assertAssignmentPersists(filePath: string): void {
   const db = new Database(filePath)
   migrate(db, bundledMigrations)
-  applyEvents(createSqliteEventStore(db), [codexEvent, claudeFinal])
+  applyEvents(createSqliteEventStore(db, 'Asia/Shanghai'), [codexEvent, claudeFinal])
   ensureProject(db, 'sample-project', '样本项目')
   replaceDirectories(db, 'sample-project', [
     { directoryKey: 'dir-main', label: '主目录' },
