@@ -22,10 +22,11 @@ export type OmittedWorkspace = { readonly label: string; readonly excludedBy: st
 Title bar, and only these two imports:
 
 ```ts
-import { Settings, SunMoon } from 'lucide-react'
+import { Contrast, Settings } from 'lucide-react'
+import { GitHubIcon } from './icons'
 ```
 
-Both icons use `className="h-[18px] w-[18px]"` and `strokeWidth={1.75}`.
+The theme and settings Lucide icons use `className="h-[18px] w-[18px]"` and `strokeWidth={1.75}`. The GitHub button uses `GitHubIcon` from `icons.tsx` at the same size.
 
 ## 3. Contracts
 
@@ -57,7 +58,7 @@ Hovering a sidebar project shows `sidebarTipLines`: `仓库名称`, `作者`, th
 
 `describeReportHeader('all', ...)` returns `workspacePaths: []`. For one project, absolute `workspaceLabels` become path items. A label is absolute when it contains `/` or `\`, or starts with a drive letter. `excluded` is true when the label is in `excludedWorkspaceLabels`. Non-absolute labels, remote URL, owner, author, and branch stay in the subtitle. `WorkspacePathList` is collapsed by default and returns `null` when there are no paths. Its count line includes `已排除 N 个` when any item is excluded.
 
-The theme button always shows `SunMoon`. Click opens a dropdown with `浅色`, `深色`, and `自动`. `aria-label` and `title` name the current mode and that the user can choose a theme. The settings button `aria-label` is `打开设置窗口`.
+The theme button always shows `Contrast`. Click opens a dropdown with `浅色`, `深色`, and `自动`. `aria-label` and `title` name the current mode and that the user can choose a theme. The GitHub button uses `GitHubIcon` and opens `PROJECT_REPOSITORY_URL` through `window.openRepository`. `aria-label` is `在浏览器中打开 GitHub 开源仓库`, `title` is `GitHub 开源仓库`. The settings button `aria-label` is `打开设置窗口`.
 
 ## 4. Validation & Error Matrix
 
@@ -68,7 +69,7 @@ The theme button always shows `SunMoon`. Click opens a dropdown with `浅色`, `
 | Duration state `known` and value `0` | `0 毫秒` |
 | `omittedWorkspaces.length === 0` | No exclusion suffix and `exclusionNote === null` |
 | Project filter is `all` | No workspace path card |
-| `lucide-react` import other than `Settings` and `SunMoon` | Do not add it for this screen |
+| `lucide-react` import other than `Settings` and `Contrast` | Do not add it for this screen |
 
 ## 5. Good / Base / Bad Cases
 
@@ -95,7 +96,8 @@ import * as icons from 'lucide-react'
 #### Correct
 
 ```tsx
-import { Settings, SunMoon } from 'lucide-react'
-<SunMoon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+import { Contrast, Settings } from 'lucide-react'
+import { GitHubIcon } from './icons'
+<Contrast className="h-[18px] w-[18px]" strokeWidth={1.75} />
 <DurationAmount value={totals.durationMs} unsupported={totals.durationUnsupported === true} />
 ```

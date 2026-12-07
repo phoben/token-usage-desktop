@@ -28,6 +28,7 @@ export function useAppUpdate(): {
   const [noticeOpen, setNoticeOpen] = useState(false)
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null)
   const hadAvailableRef = useRef(false)
+  const installPendingRef = useRef(false)
   const api = readUpdateApi()
 
   useEffect(() => {
@@ -63,10 +64,13 @@ export function useAppUpdate(): {
   }, [dismissedVersion, hasAvailable, snapshot.available, snapshot.error, snapshot.status])
 
   const startUpdate = useCallback(() => {
-    if (api === null || !hasAvailable || updateIsBusy(snapshot.status)) {
+    if (api === null || !hasAvailable || updateIsBusy(snapshot.status) || installPendingRef.current) {
       return
     }
-    void api.install()
+    installPendingRef.current = true
+    void api.install().finally(() => {
+      installPendingRef.current = false
+    })
   }, [api, hasAvailable, snapshot.status])
 
   const runAction = useCallback(() => {

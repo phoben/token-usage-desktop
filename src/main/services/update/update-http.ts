@@ -1,5 +1,5 @@
 import { createWriteStream } from 'node:fs'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
@@ -32,5 +32,12 @@ export async function fetchUpdateBinary(
   })
   await mkdir(path.dirname(destination), { recursive: true })
   await pipeline(reader, createWriteStream(destination))
+  const written = (await stat(destination)).size
+  if (downloadedBytes !== written) {
+    downloadedBytes = written
+  }
+  if (Number.isFinite(contentLength) && written !== contentLength) {
+    throw new Error('update download incomplete')
+  }
   onProgress(downloadedBytes, Number.isFinite(contentLength) ? contentLength : null)
 }

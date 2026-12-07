@@ -27,6 +27,7 @@ const api: DesktopApi = {
       expandedKeys: readonly string[]
     }) => ipcRenderer.invoke(windowChannels.saveState, state),
     setBackground: (theme: 'light' | 'dark') => ipcRenderer.invoke(windowChannels.background, theme),
+    openRepository: () => ipcRenderer.invoke(windowChannels.openRepository),
   },
   report: {
     query: (request: ReportQuery) => ipcRenderer.invoke(reportChannels.query, request),

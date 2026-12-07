@@ -1,5 +1,6 @@
-import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { contentThemeColor } from '../../shared/chrome-color'
+import { PROJECT_REPOSITORY_URL } from '../../shared/contracts/project-links'
 import { windowChannels } from '../../shared/contracts/window-channels'
 import { captureWindowBounds, readWindowState, writeWindowState, type PersistedWindowState } from '../window-state'
 
@@ -107,6 +108,11 @@ export function registerWindowIpc(saveUiState?: (state: Omit<PersistedWindowStat
       throw new Error('窗口底色无效')
     }
     senderWindow(event)?.setBackgroundColor(color)
+  })
+
+  ipcMain.handle(windowChannels.openRepository, async (_event, ...args: unknown[]) => {
+    assertNoPayload(args)
+    await shell.openExternal(PROJECT_REPOSITORY_URL)
   })
 }
 

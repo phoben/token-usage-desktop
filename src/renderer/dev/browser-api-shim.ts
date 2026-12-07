@@ -12,6 +12,7 @@ import type { ToolSourceStatus } from '@shared/contracts/source-status'
 import { isUpdateSnapshot, updateChannels } from '@shared/contracts/update-channels'
 import type { UpdateCheckSource, UpdateSnapshot } from '@shared/contracts/update-state'
 import type { AssignmentRequest, SuppressUnassignedRequest } from '@shared/contracts/desktop-api'
+import { PROJECT_REPOSITORY_URL } from '@shared/contracts/project-links'
 
 const bridgePort =
   typeof import.meta.env.VITE_DEV_BROWSER_BRIDGE_PORT === 'string' && import.meta.env.VITE_DEV_BROWSER_BRIDGE_PORT.length > 0
@@ -97,6 +98,10 @@ const api: DesktopApi = {
     readState: () => Promise.resolve(null),
     saveState: () => Promise.resolve(),
     setBackground: () => Promise.resolve(),
+    openRepository: () => {
+      window.open(PROJECT_REPOSITORY_URL, '_blank', 'noopener,noreferrer')
+      return Promise.resolve()
+    },
   },
   report: {
     query: (request: ReportQuery) => invoke(reportChannels.query, request),

@@ -1,11 +1,12 @@
 import type { ReactElement } from 'react'
 import { App, Dropdown } from 'antd'
 import type { MenuProps } from 'antd'
-import { Settings, SunMoon } from 'lucide-react'
+import { Contrast, Settings } from 'lucide-react'
 import type { DesktopApi } from '@shared/contracts/desktop-api'
+import { PROJECT_REPOSITORY_URL } from '@shared/contracts/project-links'
 import { useThemeMode } from '../../app/useThemeMode'
 import type { UpdateSnapshot } from '@shared/contracts/update-state'
-import { appIcon, CloseIcon, MaximizeIcon, MinimizeIcon } from './icons'
+import { appIcon, CloseIcon, GitHubIcon, MaximizeIcon, MinimizeIcon } from './icons'
 import { UpdateTitlebarButton } from './UpdateTitlebarButton'
 
 type TitleBarProps = {
@@ -49,6 +50,20 @@ export function TitleBar({ updateSnapshot, updateButtonVisible, onStartUpdate, o
       </div>
       <div className="ledger-no-drag flex items-center">
         <UpdateTitlebarButton snapshot={updateSnapshot} visible={updateButtonVisible} onClick={onStartUpdate} />
+        <button
+          type="button"
+          className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
+          aria-label="在浏览器中打开 GitHub 开源仓库"
+          title="GitHub 开源仓库"
+          onClick={() => {
+            void openProjectRepository(message)
+          }}
+          onDoubleClick={(event) => {
+            event.stopPropagation()
+          }}
+        >
+          <GitHubIcon className="h-[18px] w-[18px]" />
+        </button>
         <Dropdown menu={themeMenu} trigger={['click']} placement="bottomRight">
           <button
             type="button"
@@ -60,7 +75,7 @@ export function TitleBar({ updateSnapshot, updateButtonVisible, onStartUpdate, o
               event.stopPropagation()
             }}
           >
-            <SunMoon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            <Contrast className="h-[18px] w-[18px]" strokeWidth={1.75} />
           </button>
         </Dropdown>
         <button
@@ -104,6 +119,19 @@ function WindowButton({ label, onClick, children }: { label: string; onClick: ()
       {children}
     </button>
   )
+}
+
+async function openProjectRepository(message: ReturnType<typeof App.useApp>['message']): Promise<void> {
+  const api = readDesktopApi()
+  if (api === null) {
+    window.open(PROJECT_REPOSITORY_URL, '_blank', 'noopener,noreferrer')
+    return
+  }
+  try {
+    await api.window.openRepository()
+  } catch {
+    message.error('链接没有打开')
+  }
 }
 
 async function runWindow(action: 'minimize' | 'toggleMaximize' | 'close', message: ReturnType<typeof App.useApp>['message']): Promise<void> {

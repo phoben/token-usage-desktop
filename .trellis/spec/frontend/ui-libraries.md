@@ -66,7 +66,7 @@ CSS entry, imported once from `src/renderer/main.tsx`:
 | Page layout, spacing, overflow, responsive width | Tailwind utilities | Classes on the screen shell, toolbar, and sidebar |
 | Theme tokens for Ant Design | `createLedgerTheme` | `theme.defaultAlgorithm` or `theme.darkAlgorithm`, plus component tokens for Button, Table, Modal, Select |
 | Content colors outside Ant Design | CSS variables in `styles/index.css` | `var(--fg)`, `var(--surface)`, `var(--line)`, and the chrome variables |
-| Icons drawn by this app | `features/usage-ledger/icons.tsx`, `agent-icon-assets.ts`, `src/renderer/assets/agent-icons/`, selected SVG | UI stroke icons in `icons.tsx`; tool/agent marks via `ToolGlyph` + Orca PNG bundle (see backend `tool-source-adapter.md` §10). Title-bar theme and settings use `SunMoon` and `Settings` from `lucide-react`. `@ant-design/icons` is not a dependency. |
+| Icons drawn by this app | `features/usage-ledger/icons.tsx`, `agent-icon-assets.ts`, `src/renderer/assets/agent-icons/`, selected SVG | UI stroke icons in `icons.tsx`; tool/agent marks via `ToolGlyph` + Orca PNG bundle (see backend `tool-source-adapter.md` §10). Title-bar theme and settings use `Contrast` and `Settings` from `lucide-react`. The GitHub link uses `GitHubIcon` from `icons.tsx`. `@ant-design/icons` is not a dependency. |
 | Dates | `dayjs` | `date-range.ts` and `ReportToolbar.tsx` import `dayjs` directly. It is not listed in `package.json`; it currently resolves because `antd` depends on it. |
 
 `StyleProvider` `layer` emits Ant Design styles into `@layer antd`.
