@@ -48,6 +48,7 @@ export type DesktopApi = {
       readonly expandedKeys: readonly string[]
     }) => Promise<void>
     setBackground: (theme: 'light' | 'dark') => Promise<void>
+    openRepository: () => Promise<void>
   }
   report: {
     query: (request: ReportQuery) => Promise<UsageReport>
