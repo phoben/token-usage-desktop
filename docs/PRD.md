@@ -117,7 +117,7 @@
 
 **架构（Architecture Overview）**：本地来源 → 工具适配器注册表与独立适配器 → 规范化、校验、去重与归属 → Electron 主进程中的 SQLite → 共享报表查询 → 通过类型安全 IPC 呈现界面，或生成 Excel 快照。首读今日优先；回填及较重的解析分批执行，不能阻塞前台查询或窗口交互。
 
-- **Frontend**：React 18、TypeScript、TanStack Query、Tailwind CSS；全局交互组件采用 Ant Design，具体版本在 React 18 与 Electron 打包样例通过后锁定。
+- **Frontend**：React 19、TypeScript、TanStack Query、Tailwind CSS；全局交互组件采用 Ant Design，具体版本在 React 19 与 Electron 打包样例通过后锁定。
 - **Backend**：Electron 主进程、TypeScript、better-sqlite3。数据库由主进程侧管理；呈现层不接触数据库文件、源日志或原生模块。
 - **IPC / Build**：Type-safe `contextBridge`；Vite、electron-builder。验证 Windows 安装包中的 better-sqlite3 能按 Electron ABI 加载，断网启动可正常查询和导出。
 
@@ -158,7 +158,7 @@
 3. **交样本和预期账本**：至少提供一组带版本信息的脱敏真实样本及可提交的合成回归例，附人工算出的各项用量、日与项目、预期去重条数及覆盖状态。按来源支持的能力覆盖首次回填、增量、复扫、断点重启、重复或流式修订、未知版本、无权限、缺字段；文件型再验轮换和半条记录补齐。Codex 额外覆盖新旧重复、累计重置及 fork 继承；Claude Code 额外覆盖同次请求的部分/最终值、缓存读与写。
 4. **过发布验收**：契约测试与真实装机样本对账通过，端到端验证两款旧工具回归、新工具的图标和筛选、聚合与 Excel 一致性；验收离线显示与图标回退，不泄露正文、标题或凭据。适用实时能力时按第 1 节指标独立验收；未支持实时的来源不得显示为实时，接入范围另行明确。
 
-**界面选型**：推荐 [Ant Design](https://github.com/ant-design/ant-design)。单页账本可用 Table 展开行/固定表头、日期范围选择、Select、Tag、Progress、Modal 覆盖项目与工具明细、筛选、来源状态、设置和待归属管理；左侧项目列表及可调宽侧栏需按本节交互口径实现。采用 [React 18 兼容的 Ant Design 版本线](https://ant.design/docs/react/migration-v6/)，以 ConfigProvider 和设计 Token 统一组件外观，Tailwind 管布局、间距和对齐，按[官方样式层指引](https://ant.design/docs/react/compatible-style/)验证 Preflight 与组件样式不互相覆盖。当前 HTML 原型只用于确认界面与交互，使用样例数据；正式界面应优先复用项目已引入的 Ant Design 组件，不把原型实现当作正式依赖。
+**界面选型**：推荐 [Ant Design](https://github.com/ant-design/ant-design)。单页账本可用 Table 展开行/固定表头、日期范围选择、Select、Tag、Progress、Modal 覆盖项目与工具明细、筛选、来源状态、设置和待归属管理；左侧项目列表及可调宽侧栏需按本节交互口径实现。采用 [React 19 兼容的 Ant Design 版本线](https://ant.design/docs/react/migration-v6/)，以 ConfigProvider 和设计 Token 统一组件外观，Tailwind 管布局、间距和对齐，按[官方样式层指引](https://ant.design/docs/react/compatible-style/)验证 Preflight 与组件样式不互相覆盖。当前 HTML 原型只用于确认界面与交互，使用样例数据；正式界面应优先复用项目已引入的 Ant Design 组件，不把原型实现当作正式依赖。
 
 **安全与隐私（Security & Privacy）**
 

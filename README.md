@@ -19,7 +19,7 @@
 ## 界面一览
 
 <p align="center">
-  <img src="./assets/readme/showcase-main.png" width="100%" alt="单页用量账本：左侧项目列表、四项指标、可展开的层级账本与待归属提醒（界面截图为演示数据）">
+  <img src="./assets/readme/showcase-main.png" width="100%" alt="用量概览：左侧按分组列出项目，右侧是 Token 指标、用量趋势、今日脉搏，左下角有待归属提醒（界面截图为演示数据）">
 </p>
 
 <p align="center">
@@ -29,11 +29,11 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="./assets/readme/showcase-narrow.png" width="100%" alt="窄窗口下左侧收成首字图标栏，仍可筛选与导出">
+      <img src="./assets/readme/showcase-narrow.png" width="100%" alt="窄窗口下左侧收成首字图标栏，指标与趋势图改为单列排布">
       <sub>窄窗口：侧栏收成图标栏，关键操作仍可达</sub>
     </td>
     <td width="50%">
-      <img src="./assets/readme/showcase-attribution.png" width="100%" alt="待归属用量可分配到正确项目，整体用量不变">
+      <img src="./assets/readme/showcase-attribution.png" width="100%" alt="管理待归属用量：按工作区列出尚未归属的记录，选中后可归入目标项目，整体用量不变">
       <sub>待归属：把缺失项目身份的用量归到正确仓库</sub>
     </td>
   </tr>
