@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="140" viewBox="0 0 1200 140" role="img" aria-labelledby="title desc">
+  <title id="title">工作原理</title>
+  <desc id="desc">从本机工具日志到报表与导出的采集链路。</desc>
+  <rect width="1200" height="140" rx="20" fill="#101111"/>
+  <rect x="48" y="48" width="6" height="44" rx="3" fill="#2946DB"/>
+  <text x="68" y="82" fill="#f9f9f9" font-family="Segoe UI, PingFang SC, sans-serif" font-size="42" font-weight="700">工作原理</text>
+  <text x="68" y="112" fill="#9c9c9d" font-family="Segoe UI, PingFang SC, sans-serif" font-size="20">只读采集、归一入账、同一口径查询与导出</text>
+  <rect x="860" y="44" width="292" height="52" rx="12" fill="#161719" stroke="rgba(255,255,255,0.08)"/>
+  <text x="888" y="78" fill="#6a6b6c" font-family="ui-monospace, monospace" font-size="16">ADAPTER - SQLITE - REPORT</text>
+</svg>
