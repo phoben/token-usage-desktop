@@ -1,5 +1,6 @@
 export const reportChannels = {
   query: 'report:query',
+  sessions: 'report:sessions',
   unassigned: 'report:unassigned',
   assign: 'report:assign',
   suppress: 'report:suppress',

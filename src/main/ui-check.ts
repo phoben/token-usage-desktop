@@ -267,7 +267,7 @@ void app.whenReady().then(async () => {
   let exitCode = 1
   let queries = 0
   try {
-    applyEvents(createSqliteEventStore(ledger), [
+    applyEvents(createSqliteEventStore(ledger, 'Asia/Shanghai'), [
       { ...codexEvent, occurredAt },
       { ...claudeFinal, occurredAt },
     ])

@@ -1,4 +1,5 @@
 import type BetterSqlite3 from 'better-sqlite3'
+import type { ReportQuery } from '../../../shared/contracts/usage-report'
 import type { ProjectCatalogEntry } from './assignment-store'
 import {
   preferredDirectoryLabel,
@@ -10,8 +11,9 @@ import {
 } from './assignment-store'
 import { eventIdentity, type StoredEvent } from './event'
 import type { ReportEvent } from './report'
-import { readStoredEvents } from './sqlite-store'
-import { readStoredTurnDurations } from './turn-duration-store'
+import { reportDaysForQuery } from './report-days'
+import { readStoredEvents, readStoredEventsForDays } from './sqlite-store'
+import { readStoredTurnDurations, readStoredTurnDurationsForDays } from './turn-duration-store'
 import type { StoredTurnDuration } from './turn-duration'
 
 type SqliteDatabase = BetterSqlite3.Database
@@ -28,56 +30,55 @@ export type ReportSourceBundle = {
   readonly projectCatalog: ReadonlyMap<string, ProjectCatalogEntry>
 }
 
-let cachedBundle: ReportSourceBundle | null = null
-
 export function invalidateReportSourceCache(): void {
-  cachedBundle = null
+  // 模块级对象缓存已移除；保留调用方接口以便写入路径继续失效报表读取。
 }
 
 export function readReportSourceBundle(
   database: SqliteDatabase,
-  place?: (event: StoredEvent) => ReportPlacement,
+  placeOrQuery?: ((event: StoredEvent) => ReportPlacement) | ReportQuery,
+  maybeQuery?: ReportQuery,
 ): ReportSourceBundle {
-  if (place === undefined && cachedBundle !== null) {
-    return cachedBundle
-  }
-  const bundle = buildReportSourceBundle(database, place)
-  if (place === undefined) {
-    cachedBundle = bundle
-  }
-  return bundle
+  const place = typeof placeOrQuery === 'function' ? placeOrQuery : undefined
+  const query = typeof placeOrQuery === 'object' && placeOrQuery !== null && 'startDay' in placeOrQuery ? placeOrQuery : maybeQuery
+  return buildReportSourceBundle(database, place, query)
 }
 
 function buildReportSourceBundle(
   database: SqliteDatabase,
   place?: (event: StoredEvent) => ReportPlacement,
+  query?: ReportQuery,
 ): ReportSourceBundle {
   const placements = readPlacements(database)
   const workspaces = readEventWorkspaces(database)
   const sessions = readEventSessions(database)
-  const events = readStoredEvents(database).map((event) => {
+  const stored =
+    query === undefined ? readStoredEvents(database) : readStoredEventsForDays(database, reportDaysForQuery(query))
+  const turnDurations =
+    query === undefined ? readStoredTurnDurations(database) : readStoredTurnDurationsForDays(database, reportDaysForQuery(query))
+  const events = stored.map((event) => {
     const identity = eventIdentity(event)
-    const stored = placements.get(identity)
+    const storedPlacement = placements.get(identity)
     const workspace = workspaces.get(identity) ?? null
     const session = sessions.get(identity) ?? null
     const placed = place?.(event) ?? {
-      projectId: stored?.projectId ?? null,
-      projectName: stored?.projectName ?? null,
+      projectId: storedPlacement?.projectId ?? null,
+      projectName: storedPlacement?.projectName ?? null,
     }
-    const label = preferredDirectoryLabel(workspace?.label ?? null, stored?.directory?.label ?? null)
-    const directoryKey = workspace?.directoryKey ?? stored?.directory?.directoryKey ?? null
+    const label = preferredDirectoryLabel(workspace?.label ?? null, storedPlacement?.directory?.label ?? null)
+    const directoryKey = workspace?.directoryKey ?? storedPlacement?.directory?.directoryKey ?? null
     return {
       event,
       projectId: placed.projectId,
       projectName: placed.projectName,
       directory: directoryKey === null || label === null ? null : { directoryKey, label },
-      directories: stored?.directories ?? [],
+      directories: storedPlacement?.directories ?? [],
       session,
     }
   })
   return {
     events,
-    turnDurations: readStoredTurnDurations(database),
+    turnDurations,
     suppressedUnassignedIds: readSuppressedUnassigned(database),
     projectCatalog: readProjectCatalog(database),
   }

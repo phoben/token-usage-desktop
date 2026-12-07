@@ -179,7 +179,7 @@ export function SettingsDialog({
         <div className="border-t border-[var(--line)] px-[19px] py-4">
           <strong className="mb-1 block text-[13px]">扫描间隔</strong>
           <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">
-            实时 10 秒，标准 60 秒，延迟 300 秒。默认标准。窗口在托盘里仍按此间隔采集，回到窗口后再查询。
+            实时 60 秒，标准 120 秒，延迟 300 秒。默认标准。只在窗口可见且未最小化时按所选间隔刷新；最小化或只在托盘时不刷新，回到窗口后再刷新一次。
           </p>
           <Radio.Group
             className="mt-3"

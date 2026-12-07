@@ -51,6 +51,7 @@ export function buildUsageReport(
     readonly projectCatalog?: ReadonlyMap<string, ProjectCatalogEntry>
     readonly turnDurations?: readonly StoredTurnDuration[]
     readonly groupMemberIds?: ReadonlySet<string>
+    readonly includeSessions?: boolean
   },
 ): UsageReport {
   assertReportQuery(query)
@@ -83,7 +84,7 @@ export function buildUsageReport(
   const modelEvents = select(events, query, { project: true, tool: true, model: false }, groupMemberIds)
   const todayEvents = events.filter((item) => dayOf(item, query.timeZone) === query.today)
   return {
-    projectsInScope: projectNodes(attributed, tools, query.timeZone, durationContext),
+    projectsInScope: projectNodes(attributed, tools, query.timeZone, durationContext, options?.includeSessions !== false),
     unassigned:
       options?.includeUnassignedItems === false
         ? []
@@ -106,7 +107,7 @@ export function buildUsageReport(
     ),
     unassignedEventCount: unassignedEvents.length,
     unassignedWorkspaceCount: countUnassignedWorkspaces(unassignedEvents.map(workspaceCountParts)),
-    toolDistribution: toolNodes(distributionEvents, tools, query.timeZone, durationContext),
+    toolDistribution: toolNodes(distributionEvents, tools, query.timeZone, durationContext, options?.includeSessions !== false),
     tools: toolOptions(optionEvents, tools),
     models: modelOptions(modelEvents),
     projectReferences: projectReferences(
@@ -420,6 +421,7 @@ function projectNodes(
   tools: readonly ToolDescriptor[],
   timeZone: string,
   duration: DurationContext,
+  includeSessions: boolean,
 ): ReportProjectNode[] {
   const projects = new Map<string, ReportEvent[]>()
   for (const item of events) {
@@ -443,8 +445,8 @@ function projectNodes(
           { project: true, tool: true, model: true },
           (turn) => turn.projectId === projectId,
         ),
-        tools: toolNodes(group, tools, timeZone, duration),
-        workspaces: workspaceNodes(group, tools, timeZone, duration),
+        tools: toolNodes(group, tools, timeZone, duration, includeSessions),
+        workspaces: workspaceNodes(group, tools, timeZone, duration, includeSessions),
         directories: directoriesOf(group),
       }
     })
@@ -456,6 +458,7 @@ function workspaceNodes(
   tools: readonly ToolDescriptor[],
   timeZone: string,
   duration: DurationContext,
+  includeSessions: boolean,
 ): ReportWorkspaceNode[] {
   const groups = new Map<string, ReportEvent[]>()
   for (const item of events) {
@@ -478,7 +481,7 @@ function workspaceNodes(
           { project: true, tool: true, model: true },
           (turn) => (turn.directoryKey ?? 'unknown') === resolvedKey,
         ),
-        tools: toolNodes(group, tools, timeZone, duration),
+        tools: toolNodes(group, tools, timeZone, duration, includeSessions),
       }
     })
     .sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
@@ -523,6 +526,7 @@ function toolNodes(
   tools: readonly ToolDescriptor[],
   timeZone: string,
   duration: DurationContext,
+  includeSessions: boolean,
 ): ReportToolNode[] {
   const grouped = new Map<string, ReportEvent[]>()
   for (const item of events) {
@@ -533,6 +537,7 @@ function toolNodes(
   return [...grouped.entries()]
     .map(([toolId, group]) => {
       const info = describeTool(tools, toolId)
+      const sessions = includeSessions ? buildSessionNodes(group, timeZone, duration, toolId) : []
       return {
         toolId,
         toolName: info.name,
@@ -544,10 +549,50 @@ function toolNodes(
           { project: true, tool: true, model: true },
           (turn) => turn.toolId === toolId,
         ),
-        sessions: sessionNodes(group, timeZone, duration, toolId),
+        sessionCount: countSessionKeys(group),
+        sessions,
       }
     })
     .sort((left, right) => left.toolName.localeCompare(right.toolName, 'zh-CN'))
+}
+
+export function buildSessionNodes(
+  events: readonly ReportEvent[],
+  timeZone: string,
+  duration: DurationContext,
+  toolId: string,
+): ReportSessionNode[] {
+  return sessionNodes(events, timeZone, duration, toolId)
+}
+
+export function buildToolSessionContext(
+  sourceEvents: readonly ReportEvent[],
+  query: ReportQuery,
+  tools: readonly ToolDescriptor[],
+  options?: {
+    readonly excludedDirectories?: readonly string[]
+    readonly turnDurations?: readonly StoredTurnDuration[]
+    readonly groupMemberIds?: ReadonlySet<string>
+  },
+): DurationContext {
+  const placedTurns = placeTurnDurations(
+    sourceEvents.filter((item) => !isExcludedWorkspace(item.directory?.label ?? null, options?.excludedDirectories)),
+    options?.turnDurations ?? [],
+  )
+  return {
+    turns: placedTurns,
+    tools,
+    query,
+    ...(options?.excludedDirectories === undefined ? {} : { excludedDirectories: options.excludedDirectories }),
+  }
+}
+
+function countSessionKeys(events: readonly ReportEvent[]): number {
+  const keys = new Set<string>()
+  for (const item of events) {
+    keys.add(item.session?.sessionKey ?? '')
+  }
+  return keys.size
 }
 
 function sessionNodes(

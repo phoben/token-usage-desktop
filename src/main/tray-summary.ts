@@ -25,8 +25,8 @@ export const emptyTraySummary: TraySummary = {
 export const trayClickGapMs = 500
 
 export const trayScanMenu: readonly { readonly mode: ScanMode; readonly label: string }[] = [
-  { mode: 'live', label: '实时 · 10 秒' },
-  { mode: 'standard', label: '标准 · 60 秒' },
+  { mode: 'live', label: '实时 · 60 秒' },
+  { mode: 'standard', label: '标准 · 120 秒' },
   { mode: 'delayed', label: '延迟 · 300 秒' },
 ]
 

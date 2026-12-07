@@ -28,6 +28,14 @@ export type LedgerRequest =
   | { readonly id: number; readonly type: 'group-delete'; readonly groupId: string }
   | { readonly id: number; readonly type: 'group-layout'; readonly patch: ProjectGroupLayoutPatch }
   | { readonly id: number; readonly type: 'interval'; readonly intervalMs: number }
+  | { readonly id: number; readonly type: 'collection-active'; readonly active: boolean }
+  | { readonly id: number; readonly type: 'ui-visible'; readonly visible: boolean }
+  | {
+      readonly id: number
+      readonly type: 'sessions'
+      readonly request: import('../../../shared/contracts/usage-report').SessionListRequest
+      readonly excludedDirectories: readonly string[]
+    }
   | { readonly id: number; readonly type: 'summary' }
   | { readonly id: number; readonly type: 'sources'; readonly excludedDirectories: readonly string[] }
   | { readonly id: number; readonly type: 'start' }
@@ -43,6 +51,7 @@ export type LedgerNotice =
   | { readonly type: 'status'; readonly status: LedgerStatus }
   | { readonly type: 'updated' }
   | { readonly type: 'backfill'; readonly progress: BackfillProgress }
+  | { readonly type: 'round-idle' }
 
 export function isLedgerNotice(value: unknown): value is LedgerNotice {
   if (typeof value !== 'object' || value === null || !('type' in value)) {
@@ -56,6 +65,9 @@ export function isLedgerNotice(value: unknown): value is LedgerNotice {
     return isLedgerStatus((record as { status?: unknown }).status)
   }
   if (record.type === 'updated') {
+    return true
+  }
+  if (record.type === 'round-idle') {
     return true
   }
   return record.type === 'backfill' && isBackfillProgress(record.progress)

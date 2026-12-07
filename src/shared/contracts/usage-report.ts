@@ -43,7 +43,15 @@ export type ReportToolNode = {
   readonly toolName: string
   readonly iconKey: string | null
   readonly usage: ReportUsage
+  readonly sessionCount: number
   readonly sessions: readonly ReportSessionNode[]
+}
+
+export type SessionListRequest = {
+  readonly query: ReportQuery
+  readonly projectId: string
+  readonly directoryKey: string
+  readonly toolId: string
 }
 
 export type ReportDirectory = {

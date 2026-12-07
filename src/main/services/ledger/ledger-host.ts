@@ -4,7 +4,14 @@ import { fileURLToPath } from 'node:url'
 import type { AssignmentRequest, SuppressUnassignedRequest } from '../../../shared/contracts/desktop-api'
 import type { LedgerStatus } from '../../../shared/contracts/ledger-status'
 import type { ProjectGroupLayoutPatch } from '../../../shared/contracts/project-groups'
-import type { ReportQuery, UnassignedItem, UnassignedListRequest, UsageReport } from '../../../shared/contracts/usage-report'
+import type {
+  ReportQuery,
+  ReportSessionNode,
+  SessionListRequest,
+  UnassignedItem,
+  UnassignedListRequest,
+  UsageReport,
+} from '../../../shared/contracts/usage-report'
 import { isToolSourceStatusList, type ToolSourceStatus } from '../../../shared/contracts/source-status'
 import { readTraySummary, type TraySummary } from '../../tray-summary'
 import { isLedgerNotice, type LedgerNotice, type LedgerRequest, type LedgerResponse } from './protocol'
@@ -14,6 +21,7 @@ type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never
 export type LedgerHost = {
   open(userData: string): Promise<void>
   query(query: ReportQuery, excludedDirectories: readonly string[]): Promise<UsageReport>
+  sessions(request: SessionListRequest, excludedDirectories: readonly string[]): Promise<readonly ReportSessionNode[]>
   unassigned(request: UnassignedListRequest, excludedDirectories: readonly string[]): Promise<readonly UnassignedItem[]>
   exportBytes(query: ReportQuery, excludedDirectories: readonly string[], exportedAt: string): Promise<Uint8Array>
   assign(request: AssignmentRequest): Promise<void>
@@ -22,11 +30,14 @@ export type LedgerHost = {
   deleteGroup(groupId: string): Promise<void>
   applyGroupLayout(patch: ProjectGroupLayoutPatch): Promise<void>
   setIntervalMs(intervalMs: number): Promise<void>
+  setCollectionActive(active: boolean): Promise<void>
+  setUiVisible(visible: boolean): Promise<void>
   summary(): Promise<TraySummary>
   sourceStatuses(excludedDirectories: readonly string[]): Promise<readonly ToolSourceStatus[]>
   start(): Promise<void>
   settle(): Promise<void>
   stop(): Promise<void>
+  rebuildParser(): Promise<void>
   close(): Promise<void>
 }
 
@@ -41,18 +52,18 @@ export function createLedgerHost(listeners: {
 }): LedgerHost {
   const directory = path.dirname(fileURLToPath(import.meta.url))
   const ledger = new Worker(path.join(directory, 'ledger-worker.js'))
-  const parser = new Worker(path.join(directory, 'parse-worker.js'))
-  const channel = new MessageChannel()
-  ledger.postMessage({ type: 'parse-port', port: channel.port1 }, [channel.port1])
-  parser.postMessage({ type: 'parse-port', port: channel.port2 }, [channel.port2])
+  let parser = spawnParser(directory)
 
   const waiters = new Map<number, Waiter>()
   let nextId = 0
   let failed: Error | null = null
+  let rebuildingParser = false
 
   ledger.on('message', (message: LedgerResponse | LedgerNotice) => {
     if (isLedgerNotice(message)) {
-      deliverNotice(message, listeners)
+      deliverNotice(message, listeners, () => {
+        void rebuildParser()
+      })
       return
     }
     const waiter = waiters.get(message.id)
@@ -94,12 +105,41 @@ export function createLedgerHost(listeners: {
     })
   }
 
+  function connectParsePort(): void {
+    const channel = new MessageChannel()
+    ledger.postMessage({ type: 'parse-port', port: channel.port1 }, [channel.port1])
+    parser.postMessage({ type: 'parse-port', port: channel.port2 }, [channel.port2])
+  }
+
+  connectParsePort()
+
+  async function rebuildParser(): Promise<void> {
+    if (rebuildingParser) {
+      return
+    }
+    rebuildingParser = true
+    try {
+      await terminate(parser)
+      parser = spawnParser(directory)
+      connectParsePort()
+    } finally {
+      rebuildingParser = false
+    }
+  }
+
   return {
     open(userData) {
       return call({ type: 'open', userData }).then(() => undefined)
     },
     async query(query, excludedDirectories) {
       return asReport(await call({ type: 'query', query, excludedDirectories }))
+    },
+    async sessions(request, excludedDirectories) {
+      const value = await call({ type: 'sessions', request, excludedDirectories })
+      if (!Array.isArray(value)) {
+        throw new Error('会话明细没有读出')
+      }
+      return value as readonly ReportSessionNode[]
     },
     async unassigned(request, excludedDirectories) {
       const value = await call({ type: 'unassigned', request, excludedDirectories })
@@ -137,6 +177,12 @@ export function createLedgerHost(listeners: {
     setIntervalMs(intervalMs) {
       return call({ type: 'interval', intervalMs }).then(() => undefined)
     },
+    setCollectionActive(active) {
+      return call({ type: 'collection-active', active }).then(() => undefined)
+    },
+    setUiVisible(visible) {
+      return call({ type: 'ui-visible', visible }).then(() => undefined)
+    },
     async summary() {
       return readTraySummary(await call({ type: 'summary' }))
     },
@@ -156,6 +202,7 @@ export function createLedgerHost(listeners: {
     stop() {
       return call({ type: 'stop' }).then(() => undefined)
     },
+    rebuildParser,
     async close() {
       await call({ type: 'stop' }).catch(() => undefined)
       await terminate(parser)
@@ -164,15 +211,24 @@ export function createLedgerHost(listeners: {
   }
 }
 
+function spawnParser(directory: string): Worker {
+  return new Worker(path.join(directory, 'parse-worker.js'))
+}
+
 function deliverNotice(
   message: LedgerNotice,
   listeners: {
     onStatus: (status: LedgerStatus) => void
     onUpdated: () => void
   },
+  onRoundIdle: () => void,
 ): void {
   if (message.type === 'status') {
     listeners.onStatus(message.status)
+    return
+  }
+  if (message.type === 'round-idle') {
+    onRoundIdle()
     return
   }
   listeners.onUpdated()

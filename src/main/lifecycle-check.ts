@@ -5,6 +5,7 @@ import './lifecycle-check-env'
 import { lifecycleCodexHome } from './lifecycle-check-env'
 import { applyStartupChoice, createAppLifecycle, readStartupEnabled, trayIcon } from './lifecycle'
 import { emptyTraySummary, trayMenuLabels } from './tray-summary'
+import { createCollectionGate } from './services/ingestion/collection-gate'
 import { startIngestion } from './services/ingestion/ingest'
 import { createCodexAdapter } from './services/ingestion/sources/codex/adapter'
 import { createMemoryEventStore } from './services/usage/memory-store'
@@ -44,7 +45,11 @@ function delay(ms: number): Promise<void> {
 void app.whenReady().then(async () => {
   let exitCode = 1
   const store = createMemoryEventStore()
-  const running = startIngestion([createCodexAdapter(lifecycleCodexHome)], store, { intervalMs: 200 })
+  const gate = createCollectionGate()
+  const running = startIngestion([createCodexAdapter(lifecycleCodexHome)], store, {
+    intervalMs: 200,
+    collectionGate: gate,
+  })
   let quitAttempts = 0
   app.on('before-quit', (event) => {
     quitAttempts += 1
@@ -73,6 +78,7 @@ void app.whenReady().then(async () => {
     assert(startupCalls.join(',') === 'true,false', `开机启动替身调用不是开然后关：${startupCalls.join(',')}`)
     assert(startupFile === '0', '关闭开机启动后标志不是关')
     const window = new BrowserWindow({ show: true, width: 480, height: 320 })
+    let latestWindow = window
     const lifecycle = createAppLifecycle({
       icon: trayIcon(undefined),
       startupEnabled: false,
@@ -83,7 +89,9 @@ void app.whenReady().then(async () => {
         running.stop()
       },
       openWindow() {
-        return window
+        latestWindow = new BrowserWindow({ show: true, width: 480, height: 320 })
+        lifecycle.bind(latestWindow)
+        return latestWindow
       },
       readScanMode: () => 'standard',
       setScanMode() {
@@ -93,19 +101,21 @@ void app.whenReady().then(async () => {
     lifecycle.bind(window)
     const expectedMenu = trayMenuLabels(emptyTraySummary).join(',')
     assert(lifecycle.labels().join(',') === expectedMenu, `托盘菜单不是${expectedMenu}：${lifecycle.labels().join(',')}`)
+    const beforeClose = store.events().length
+    gate.pause()
+    running.syncCollection()
     window.close()
-    assert(window.isDestroyed() === false, '关窗销毁了窗口')
-    assert(window.isVisible() === false, '关窗没有藏进托盘')
+    assert(window.isDestroyed() === true, '关窗没有销毁窗口')
     writeFileSync(path.join(sessions, 'while-hidden.jsonl'), usageLine('while-hidden'), 'utf8')
-    const appeared = await waitForCount(store, 1)
-    assert(appeared, '关窗后没有继续采集')
+    const appeared = await waitForCount(store, beforeClose + 1)
+    assert(appeared === false, '关窗后仍在采集')
     lifecycle.open()
-    assert(window.isVisible() === true, '托盘打开没有回到窗口')
+    assert(BrowserWindow.getAllWindows().some((item) => !item.isDestroyed() && item.isVisible()), '托盘打开没有回到窗口')
     lifecycle.quit()
     assert(quitAttempts === 1, '退出没有请求结束进程')
     writeFileSync(path.join(sessions, 'after-quit.jsonl'), usageLine('after-quit'), 'utf8')
     await delay(500)
-    assert(store.events().length === 1, '完全退出后仍在采集')
+    assert(store.events().length === beforeClose, '完全退出后仍在采集')
     console.log('lifecycle check ok')
     exitCode = 0
   } catch (error) {
