@@ -21,7 +21,7 @@
 ## Screenshots
 
 <p align="center">
-  <img src="./assets/readme/showcase-main.png" width="100%" alt="Single-page ledger with project sidebar, four metrics, expandable hierarchy, and unassigned reminder (demo data)">
+  <img src="./assets/readme/showcase-main.png" width="100%" alt="Usage overview: grouped project sidebar, token metrics, usage trend, today's pulse, and an unassigned-usage reminder (demo data)">
 </p>
 
 <p align="center">
@@ -31,11 +31,11 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="./assets/readme/showcase-narrow.png" width="100%" alt="Narrow window with collapsed sidebar icon rail">
+      <img src="./assets/readme/showcase-narrow.png" width="100%" alt="Narrow window: sidebar collapses to an icon rail and metrics stack into fewer columns">
       <sub>Narrow layout: sidebar collapses to initials</sub>
     </td>
     <td width="50%">
-      <img src="./assets/readme/showcase-attribution.png" width="100%" alt="Assign unattributed usage to the correct project">
+      <img src="./assets/readme/showcase-attribution.png" width="100%" alt="Manage unassigned usage: list unattributed workspaces and assign them to a project without changing totals">
       <sub>Unassigned: fix missing project identity without changing totals</sub>
     </td>
   </tr>
