@@ -1,0 +1,56 @@
+{
+  "id": "1e84be62-2579-4a31-94da-75f0b1ee8429",
+  "ok": true,
+  "result": {
+    "snapshot": {
+      "id": "a55d06c1-c6eb-4ae2-932f-c51b85fcbfa6",
+      "app": {
+        "name": "Token Usage",
+        "bundleId": "Token Usage",
+        "pid": 10396
+      },
+      "window": {
+        "title": "用量账本",
+        "id": 262280222,
+        "index": null,
+        "x": 1377,
+        "y": 224,
+        "width": 2242,
+        "height": 1303,
+        "isMinimized": null,
+        "isOffscreen": null,
+        "screenIndex": null
+      },
+      "coordinateSpace": "window",
+      "treeText": "App=Token Usage (pid 10396)\nWindow: \"用量账本\", App: Token Usage.\n\n0 window 用量账本\n\t1 区域 用量账本\n\t\t2 区域\n\t\t\t3 区域\n\t\t\t\t4 区域\n\t\t\t\t\t5 区域\n\t\t\t\t\t\t6 区域\n\t\t\t\t\t\t\t7 区域\n\t\t\t\t\t\t\t8 区域",
+      "elementCount": 9,
+      "focusedElementId": null,
+      "disabledElementIndexes": [],
+      "truncation": {
+        "truncated": false,
+        "maxNodes": 1200,
+        "maxDepth": 64,
+        "maxDepthReached": false
+      }
+    },
+    "screenshot": {
+      "format": "png",
+      "width": 2242,
+      "height": 1303,
+      "scale": 1,
+      "path": "C:\\Users\\NINGMEI\\AppData\\Local\\Temp\\orca-computer-use\\1e84be62-2579-4a31-94da-75f0b1ee8429-screenshot.png",
+      "dataOmitted": true,
+      "expiresAt": "2026-12-06T09:21:31.825Z"
+    },
+    "screenshotStatus": {
+      "state": "captured",
+      "metadata": {
+        "engine": "unknown",
+        "windowId": 262280222
+      }
+    }
+  },
+  "_meta": {
+    "runtimeId": "2802f8be-2c38-4115-9859-c7532cc7d3eb"
+  }
+}

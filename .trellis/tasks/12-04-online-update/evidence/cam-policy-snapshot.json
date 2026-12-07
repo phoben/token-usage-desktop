@@ -1,0 +1,10 @@
+{
+    "statement": [
+        {
+            "action": [
+                "name/cos:HeadObject",
+                "name/cos:GetObject",
+                "name/cos:PutObject"
+            ],
+            "effect": "allow",
+            "resource": [

@@ -13,3 +13,45 @@ dist/
 *.db-shm
 .DS_Store
 Thumbs.db
+
+# 本地验收 / 开发 userData（勿入库）
+.acceptance-user-data/
+
+# 各 AI 工具的技能副本；以 .agents/skills 与 .cursor/skills 为准
+.claude/
+.codebuddy/
+.grok/
+
+# 本机抓取、探测产物
+.orca-icon-fetch/
+probe-out.txt
+
+# Python 缓存
+scripts/__pycache__/
+*.pyc
+
+# 一次性云控制台自动化脚本（本地运维，非产品代码）
+scripts/ego-*.mjs
+scripts/setup-github-production-cos-secrets.ps1
+scripts/_patch-share-test.py
+
+# 本地验收 / 开发 userData（勿入库）
+.acceptance-user-data/
+
+# 各 AI 工具的技能副本；以 .agents/skills 与 .cursor/skills 为准
+.claude/
+.codebuddy/
+.grok/
+
+# 本机抓取、探测产物
+.orca-icon-fetch/
+probe-out.txt
+
+# Python 缓存
+scripts/__pycache__/
+*.pyc
+
+# 一次性云控制台自动化脚本（本地运维，非产品代码）
+scripts/ego-*.mjs
+scripts/setup-github-production-cos-secrets.ps1
+scripts/_patch-share-test.py

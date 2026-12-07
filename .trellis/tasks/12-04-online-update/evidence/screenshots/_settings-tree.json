@@ -1,0 +1,37 @@
+{
+  "id": "local",
+  "ok": false,
+  "error": {
+    "code": "invalid_argument",
+    "message": "Unknown flag --full-tree for command: computer get-app-state",
+    "data": {
+      "validFlags": [
+        "app",
+        "element-index",
+        "environment",
+        "help",
+        "json",
+        "max-elements",
+        "no-screenshot",
+        "pairing-code",
+        "query",
+        "restore-window",
+        "screenshot-format",
+        "screenshot-max-edge",
+        "screenshot-scale",
+        "session",
+        "window-id",
+        "window-index",
+        "worktree"
+      ],
+      "suggestions": [],
+      "nextSteps": [
+        "Valid flags: --app, --element-index, --environment, --help, --json, --max-elements, --no-screenshot, --pairing-code, --query, --restore-window, --screenshot-format, --screenshot-max-edge, --screenshot-scale, --session, --window-id, --window-index, --worktree"
+      ]
+    }
+  },
+  "_meta": {
+    "runtimeId": null
+  }
+}
+
