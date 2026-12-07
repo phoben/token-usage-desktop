@@ -130,6 +130,7 @@ function tool(total: ReportUsage) {
     toolName: 'Codex',
     iconKey: 'codex',
     usage: total,
+    sessionCount: 1,
     sessions: [
       {
         sessionKey: 'sample-session',

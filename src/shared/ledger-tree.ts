@@ -407,12 +407,16 @@ function toolNode(projectId: string, directoryKey: string, tool: ReportToolNode)
     key: `tool:${projectId}:${directoryKey}:${tool.toolId}`,
     kind: 'tool',
     name: tool.toolName,
-    detail: `${String(tool.sessions.length)} 个会话`,
+    detail: `${String(sessionCount(tool))} 个会话`,
     detailPlacement: 'inline',
     iconKey: tool.iconKey,
     usage: tool.usage,
     children: tool.sessions.map((session) => sessionNode(projectId, directoryKey, tool.toolId, session)),
   }
+}
+
+function sessionCount(tool: ReportToolNode): number {
+  return tool.sessions.length > 0 ? tool.sessions.length : tool.sessionCount
 }
 
 function sessionNode(

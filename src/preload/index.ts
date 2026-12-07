@@ -6,7 +6,7 @@ import type { AssignmentRequest, DesktopApi, ExportResult, ShareImageRequest, Su
 import { groupChannels } from '../shared/contracts/group-channels'
 import { reportChannels } from '../shared/contracts/report-channels'
 import type { ProjectGroupLayoutPatch } from '../shared/contracts/project-groups'
-import type { ReportQuery, UnassignedItem, UnassignedListRequest } from '../shared/contracts/usage-report'
+import type { ReportQuery, SessionListRequest, UnassignedItem, UnassignedListRequest } from '../shared/contracts/usage-report'
 import { settingsChannels } from '../shared/contracts/settings-channels'
 import { isUpdateSnapshot, updateChannels } from '../shared/contracts/update-channels'
 import type { UpdateCheckSource, UpdateSnapshot } from '../shared/contracts/update-state'
@@ -18,10 +18,20 @@ const api: DesktopApi = {
     toggleMaximize: () => ipcRenderer.invoke(windowChannels.toggleMaximize),
     close: () => ipcRenderer.invoke(windowChannels.close),
     isShown: () => ipcRenderer.invoke(windowChannels.shown),
+    isActive: () => ipcRenderer.invoke(windowChannels.active),
+    readState: () => ipcRenderer.invoke(windowChannels.readState),
+    saveState: (state: {
+      projectFilter: string
+      startDay: string
+      endDay: string
+      expandedKeys: readonly string[]
+    }) => ipcRenderer.invoke(windowChannels.saveState, state),
     setBackground: (theme: 'light' | 'dark') => ipcRenderer.invoke(windowChannels.background, theme),
+    openRepository: () => ipcRenderer.invoke(windowChannels.openRepository),
   },
   report: {
     query: (request: ReportQuery) => ipcRenderer.invoke(reportChannels.query, request),
+    sessions: (request: SessionListRequest) => ipcRenderer.invoke(reportChannels.sessions, request),
     unassigned: (request: UnassignedListRequest): Promise<readonly UnassignedItem[]> =>
       ipcRenderer.invoke(reportChannels.unassigned, request),
     assign: (request: AssignmentRequest) => ipcRenderer.invoke(reportChannels.assign, request),

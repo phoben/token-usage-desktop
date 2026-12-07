@@ -6,21 +6,21 @@ import type { BackfillProgress } from '../../../shared/contracts/backfill-progre
 import type { ScanActivity } from '../../../shared/contracts/scan-activity'
 import { scanIntervalMs } from '../../../shared/contracts/scan-interval'
 import type { ProjectGroupLayoutPatch } from '../../../shared/contracts/project-groups'
-import type { ReportQuery, UnassignedItem, UsageReport } from '../../../shared/contracts/usage-report'
+import type { ReportQuery, SessionListRequest, UnassignedItem, UsageReport } from '../../../shared/contracts/usage-report'
 import { readExcludedDirectories } from '../../excluded-directories'
 import { readScanMode } from '../../scan-mode'
 import { writeEventSessions } from '../usage/assignment-store'
 import { checkpointFromText, checkpointText, settleCalendar } from '../usage/day-boundary'
 import { applyAttribution } from '../usage/apply-attribution'
 import { applyProjectGroupLayout, createProjectGroup, deleteProjectGroup } from '../usage/group-store'
-import { loadUnassignedItems, loadUsageReport, loadWorkbookBytes } from '../usage/load-report'
-import { invalidateReportSourceCache } from '../usage/report-source-cache'
+import { loadToolSessions, loadUnassignedItems, loadUsageReport, loadWorkbookBytes } from '../usage/load-report'
 import { applyAssignmentRequest, applySuppressRequest } from '../usage/report-actions'
 import { createSqliteEventStore, readEventTimes } from '../usage/sqlite-store'
 import { createSqliteTurnDurationStore } from '../usage/turn-duration-store'
-import { statDay } from '../usage/aggregate'
 import { readWindowsTimeZone } from '../usage/windows-time-zone'
-import { traySummary, type TraySummary } from '../../tray-summary'
+import { sqlTraySummary } from '../usage/sql-tray-summary'
+import type { TraySummary } from '../../tray-summary'
+import { createCollectionGate } from '../ingestion/collection-gate'
 import { startIngestion, type IngestionRun } from '../ingestion/ingest'
 import { productionAdapters } from '../ingestion/production-registry'
 import { backfillEventSessions, sessionLayerMarker } from '../ingestion/session-backfill'
@@ -33,8 +33,11 @@ import type { ToolSourceStatus } from '../../../shared/contracts/source-status'
 
 type SqliteDatabase = BetterSqlite3.Database
 
+const historyRefreshMs = 5_000
+
 export type LedgerRuntime = {
   query(query: ReportQuery, excludedDirectories: readonly string[]): UsageReport
+  sessions(request: SessionListRequest, excludedDirectories: readonly string[]): readonly import('../../../shared/contracts/usage-report').ReportSessionNode[]
   unassigned(query: ReportQuery, includeHidden: boolean, excludedDirectories: readonly string[]): readonly UnassignedItem[]
   exportBytes(query: ReportQuery, excludedDirectories: readonly string[], exportedAt: string): Promise<Uint8Array>
   assign(request: AssignmentRequest): void
@@ -43,6 +46,8 @@ export type LedgerRuntime = {
   deleteGroup(groupId: string): void
   applyGroupLayout(patch: ProjectGroupLayoutPatch): void
   setIntervalMs(intervalMs: number): void
+  setCollectionActive(active: boolean): void
+  setUiVisible(visible: boolean): void
   summary(): TraySummary
   sourceStatuses(excludedDirectories: readonly string[]): readonly ToolSourceStatus[]
   start(): void
@@ -57,17 +62,60 @@ export function startLedgerRuntime(options: {
   readonly notifyActivity: (activity: ScanActivity) => void
   readonly notifyBackfill: (progress: BackfillProgress) => void
   readonly notifyUpdated: () => void
+  readonly notifyRoundIdle?: () => void
 }): LedgerRuntime {
   const database = options.database
   const tools = productionAdapters.map((adapter) => adapter.descriptor)
+  const collectionGate = createCollectionGate()
   let intervalMs = scanIntervalMs(readScanMode(options.userData))
   let ingestion: IngestionRun | null = null
   let started = false
   let closed = false
+  let uiVisible = true
+  let historyRefreshTimer: ReturnType<typeof setTimeout> | null = null
+  let backfillVisible = false
 
   function markLedgerDataChanged(): void {
-    invalidateReportSourceCache()
+    if (!uiVisible) {
+      return
+    }
     options.notifyUpdated()
+  }
+
+  function clearHistoryRefresh(): void {
+    if (historyRefreshTimer !== null) {
+      clearTimeout(historyRefreshTimer)
+      historyRefreshTimer = null
+    }
+    backfillVisible = false
+  }
+
+  function scheduleHistoryRefresh(): void {
+    if (!uiVisible || historyRefreshTimer !== null) {
+      return
+    }
+    backfillVisible = true
+    historyRefreshTimer = setTimeout(() => {
+      historyRefreshTimer = null
+      if (uiVisible && backfillVisible) {
+        markLedgerDataChanged()
+        scheduleHistoryRefresh()
+      }
+    }, historyRefreshMs)
+  }
+
+  function onRoundComplete(summary: { readonly wroteHistory: boolean }): void {
+    if (summary.wroteHistory) {
+      scheduleHistoryRefresh()
+    } else {
+      clearHistoryRefresh()
+    }
+    if (uiVisible) {
+      markLedgerDataChanged()
+    }
+    void ingestion?.whenIdle().then(() => {
+      options.notifyRoundIdle?.()
+    })
   }
 
   function settle(): void {
@@ -91,8 +139,12 @@ export function startLedgerRuntime(options: {
     query(query, excludedDirectories) {
       return loadUsageReport(database, tools, query, {
         includeUnassignedItems: false,
+        includeSessions: false,
         excludedDirectories,
       })
+    },
+    sessions(request, excludedDirectories) {
+      return loadToolSessions(database, tools, request, excludedDirectories)
     },
     unassigned(query, includeHidden, excludedDirectories) {
       return loadUnassignedItems(database, tools, query, includeHidden, excludedDirectories)
@@ -126,6 +178,20 @@ export function startLedgerRuntime(options: {
       intervalMs = next
       ingestion?.setIntervalMs(next)
     },
+    setCollectionActive(active) {
+      if (active) {
+        collectionGate.resume()
+      } else {
+        collectionGate.pause()
+      }
+      ingestion?.syncCollection()
+    },
+    setUiVisible(visible) {
+      uiVisible = visible
+      if (!visible) {
+        clearHistoryRefresh()
+      }
+    },
     sourceStatuses(excludedDirectories) {
       if (closed) {
         throw new Error('本地账本已经关闭')
@@ -138,19 +204,7 @@ export function startLedgerRuntime(options: {
       if (closed) {
         throw new Error('本地账本已经关闭')
       }
-      const timeZone = readWindowsTimeZone()
-      const today = statDay(new Date().toISOString(), timeZone)
-      const report = loadUsageReport(
-        database,
-        tools,
-        { projectId: null, groupId: null, toolId: null, model: null, startDay: today, endDay: today, today, timeZone },
-        { includeUnassignedItems: false, excludedDirectories: readExcludedDirectories(options.userData) },
-      )
-      return traySummary({
-        total: report.totals.total,
-        duration: report.totals.duration,
-        projects: report.projectReferences.map((project) => ({ name: project.name, today: project.today })),
-      })
+      return sqlTraySummary(database, tools, readWindowsTimeZone(), readExcludedDirectories(options.userData))
     },
     start() {
       if (started) {
@@ -188,11 +242,12 @@ export function startLedgerRuntime(options: {
           markLedgerDataChanged()
         }
       })
-      ingestion = startIngestion(adapters, createSqliteEventStore(database), {
+      ingestion = startIngestion(adapters, createSqliteEventStore(database, timeZone), {
         intervalMs,
-        timeZone: readWindowsTimeZone(),
+        timeZone,
         checkpoints,
-        durationStore: createSqliteTurnDurationStore(database),
+        collectionGate,
+        durationStore: createSqliteTurnDurationStore(database, timeZone),
         commit(work) {
           database.transaction(work)()
         },
@@ -212,12 +267,14 @@ export function startLedgerRuntime(options: {
             excludedDirectories: readExcludedDirectories(options.userData),
           }).then(options.notifyBackfill)
         },
-        onCommitted: markLedgerDataChanged,
+        onTodayCommitted: markLedgerDataChanged,
+        onRoundComplete,
         excludedDirectories: () => readExcludedDirectories(options.userData),
       })
     },
     settle,
     stop() {
+      clearHistoryRefresh()
       ingestion?.stop()
       ingestion = null
       if (!closed) {

@@ -71,6 +71,7 @@ function assertBaselineOnce(filePath: string): void {
   const reportIndexesAt = readAppliedAt(first, '0010_report_indexes')
   const projectGroupsAt = readAppliedAt(first, '0011_project_groups')
   const sourceFileFailuresAt = readAppliedAt(first, '0012_source_file_failures')
+  const statDayAt = readAppliedAt(first, '0013_stat_day')
   first.close()
 
   const second = new Database(filePath)
@@ -87,10 +88,13 @@ function assertBaselineOnce(filePath: string): void {
   assert.equal(readAppliedAt(second, '0010_report_indexes'), reportIndexesAt)
   assert.equal(readAppliedAt(second, '0011_project_groups'), projectGroupsAt)
   assert.equal(readAppliedAt(second, '0012_source_file_failures'), sourceFileFailuresAt)
-  assert.equal(countRows(second, 'schema_migrations'), 12)
+  assert.equal(readAppliedAt(second, '0013_stat_day'), statDayAt)
+  assert.equal(countRows(second, 'schema_migrations'), 13)
   assert.equal(countRows(second, 'project_groups'), 1)
   assert.equal(indexCount(second, 'usage_events_occurred_at'), 1)
   assert.equal(indexCount(second, 'turn_durations_ended_at'), 1)
+  assert.equal(indexCount(second, 'idx_usage_events_stat_day'), 1)
+  assert.equal(indexCount(second, 'idx_turn_durations_ended_stat_day'), 1)
   const columns = second.prepare('PRAGMA table_info(source_files)').all() as { name: string }[]
   assert.deepEqual(
     columns.map((column) => column.name).sort(),
@@ -109,7 +113,7 @@ function assertBaselineOnce(filePath: string): void {
   const turnColumns = second.prepare('PRAGMA table_info(turn_durations)').all() as { name: string }[]
   assert.deepEqual(
     turnColumns.map((column) => column.name).sort(),
-    ['duration_ms', 'duration_state', 'ended_at', 'model', 'revision', 'session_key', 'source_id', 'tool_id', 'turn_key'],
+    ['duration_ms', 'duration_state', 'ended_at', 'ended_stat_day', 'model', 'revision', 'session_key', 'source_id', 'tool_id', 'turn_key'],
   )
   second.close()
 }
@@ -117,18 +121,18 @@ function assertBaselineOnce(filePath: string): void {
 function assertProbeOnce(filePath: string): void {
   const migrations = [
     ...bundledMigrations,
-    { version: '0013_probe', sql: probeSql },
+    { version: '0014_probe', sql: probeSql },
   ]
   const first = new Database(filePath)
   migrate(first, migrations)
-  const appliedAt = readAppliedAt(first, '0013_probe')
+  const appliedAt = readAppliedAt(first, '0014_probe')
   first.close()
 
   const second = new Database(filePath)
   migrate(second, migrations)
   assert.equal(countRows(second, 'probe'), 1)
-  assert.equal(countRows(second, 'schema_migrations'), 13)
-  assert.equal(readAppliedAt(second, '0013_probe'), appliedAt)
+  assert.equal(countRows(second, 'schema_migrations'), 14)
+  assert.equal(readAppliedAt(second, '0014_probe'), appliedAt)
   second.close()
 }
 
@@ -152,7 +156,7 @@ function assertRejectsUnsorted(filePath: string): void {
 function assertUsageReplay(filePath: string): void {
   const db = new Database(filePath)
   migrate(db, bundledMigrations)
-  const store = createSqliteEventStore(db)
+  const store = createSqliteEventStore(db, 'Asia/Shanghai')
   const first = applyEvents(store, [codexEvent])
   const second = applyEvents(store, [codexEvent])
   assert.equal(first.inserted, 1)
@@ -190,7 +194,7 @@ function assertUsageReplay(filePath: string): void {
 function assertAssignmentPersists(filePath: string): void {
   const db = new Database(filePath)
   migrate(db, bundledMigrations)
-  applyEvents(createSqliteEventStore(db), [codexEvent, claudeFinal])
+  applyEvents(createSqliteEventStore(db, 'Asia/Shanghai'), [codexEvent, claudeFinal])
   ensureProject(db, 'sample-project', '样本项目')
   replaceDirectories(db, 'sample-project', [
     { directoryKey: 'dir-main', label: '主目录' },

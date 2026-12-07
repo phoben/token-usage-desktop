@@ -10,6 +10,7 @@ import turnDurations from './migrations/0009_turn_durations.sql?raw'
 import reportIndexes from './migrations/0010_report_indexes.sql?raw'
 import projectGroups from './migrations/0011_project_groups.sql?raw'
 import sourceFileFailures from './migrations/0012_source_file_failures.sql?raw'
+import statDay from './migrations/0013_stat_day.sql?raw'
 
 export const bundledMigrations = [
   { version: '0001_baseline', sql: baseline },
@@ -24,4 +25,5 @@ export const bundledMigrations = [
   { version: '0010_report_indexes', sql: reportIndexes },
   { version: '0011_project_groups', sql: projectGroups },
   { version: '0012_source_file_failures', sql: sourceFileFailures },
+  { version: '0013_stat_day', sql: statDay },
 ] as const

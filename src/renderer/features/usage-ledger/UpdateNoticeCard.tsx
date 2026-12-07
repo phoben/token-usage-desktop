@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { Button } from 'antd'
+import { Button, Progress } from 'antd'
 import type { UpdateSnapshot } from '@shared/contracts/update-state'
 import { CloseIcon, UpdateAvailableIcon } from './icons'
 import { updateHint, updateIsBusy, updateProgressPercent } from './update-settings'
@@ -34,9 +34,19 @@ export function UpdateNoticeCard({ open, snapshot, onDismiss, onUpdate }: Update
         </div>
       </div>
       <UpdateVersionSummary available={snapshot.available} />
-      {hint !== null && snapshot.status !== 'available' ? <p className="update-notice-hint">{hint}</p> : null}
-      {snapshot.status === 'downloading' && progress !== null ? (
-        <p className="update-notice-hint">下载进度 {progress}%</p>
+      {snapshot.status === 'downloading' ? (
+        <div className="update-notice-progress">
+          <p className="update-notice-hint">正在下载更新…</p>
+          <Progress
+            percent={progress ?? 0}
+            size="small"
+            status="active"
+            showInfo={progress !== null}
+            aria-label={progress === null ? '正在下载更新' : `正在下载更新 ${progress}%`}
+          />
+        </div>
+      ) : hint !== null && snapshot.status !== 'available' ? (
+        <p className="update-notice-hint">{hint}</p>
       ) : null}
       <div className="update-notice-actions">
         <Button size="small" onClick={onDismiss} disabled={busy}>

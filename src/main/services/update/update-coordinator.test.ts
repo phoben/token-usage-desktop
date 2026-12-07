@@ -120,6 +120,20 @@ test('install launches after a verified download', async () => {
   assert.equal(harness.installLaunches, 1)
 })
 
+test('install reports incomplete downloads as download errors', async () => {
+  const short = createHarness({
+    async fetchBinary(_url, destination, onProgress) {
+      const contentLength = 1024
+      onProgress(512, contentLength)
+      await import('node:fs/promises').then((fs) => fs.writeFile(destination, Buffer.alloc(512)))
+    },
+  })
+  await short.coordinator.check('manual')
+  await short.coordinator.install()
+  assert.equal(short.installLaunches, 0)
+  assert.equal(short.changes.at(-1)?.error, 'download')
+})
+
 test('install rejects tampered downloads', async () => {
   const bad = createHarness({
     async fetchBinary(_url, destination, onProgress) {

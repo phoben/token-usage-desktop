@@ -1,5 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3'
 import type { TurnDurationStore } from './apply-turn-duration'
+import { statDay } from './aggregate'
 import type { StoredTurnDuration } from './turn-duration'
 import { known, unsupportedMetric, unknownMetric, type Metric } from './metric'
 
@@ -17,10 +18,13 @@ type DurationRow = {
   revision: number | null
 }
 
+const durationColumns =
+  'tool_id, source_id, turn_key, session_key, ended_at, model, duration_state, duration_ms, revision'
+
 export function readStoredTurnDurations(db: SqliteDatabase): StoredTurnDuration[] {
   const rows = db
     .prepare(
-      `SELECT tool_id, source_id, turn_key, session_key, ended_at, model, duration_state, duration_ms, revision
+      `SELECT ${durationColumns}
        FROM turn_durations
        ORDER BY ended_at, tool_id, source_id, turn_key`,
     )
@@ -28,7 +32,23 @@ export function readStoredTurnDurations(db: SqliteDatabase): StoredTurnDuration[
   return rows.map((row) => toRecord(row))
 }
 
-export function createSqliteTurnDurationStore(db: SqliteDatabase): TurnDurationStore {
+export function readStoredTurnDurationsForDays(db: SqliteDatabase, days: readonly string[]): StoredTurnDuration[] {
+  if (days.length === 0) {
+    return []
+  }
+  const placeholders = days.map(() => '?').join(', ')
+  const rows = db
+    .prepare(
+      `SELECT ${durationColumns}
+       FROM turn_durations
+       WHERE ended_stat_day IN (${placeholders})
+       ORDER BY ended_at, tool_id, source_id, turn_key`,
+    )
+    .all(...days)
+  return rows.map((row) => toRecord(row))
+}
+
+export function createSqliteTurnDurationStore(db: SqliteDatabase, timeZone: string): TurnDurationStore {
   const read = db.prepare(
     `SELECT tool_id, source_id, turn_key, session_key, ended_at, model, duration_state, duration_ms, revision
      FROM turn_durations
@@ -36,12 +56,12 @@ export function createSqliteTurnDurationStore(db: SqliteDatabase): TurnDurationS
   )
   const insert = db.prepare(
     `INSERT INTO turn_durations (
-       tool_id, source_id, turn_key, session_key, ended_at, model, duration_state, duration_ms, revision
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       tool_id, source_id, turn_key, session_key, ended_at, ended_stat_day, model, duration_state, duration_ms, revision
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const update = db.prepare(
     `UPDATE turn_durations
-     SET session_key = ?, ended_at = ?, model = ?, duration_state = ?, duration_ms = ?, revision = ?
+     SET session_key = ?, ended_at = ?, ended_stat_day = ?, model = ?, duration_state = ?, duration_ms = ?, revision = ?
      WHERE tool_id = ? AND source_id = ? AND turn_key = ?`,
   )
   return {
@@ -50,14 +70,26 @@ export function createSqliteTurnDurationStore(db: SqliteDatabase): TurnDurationS
       return row === undefined ? undefined : toRecord(row)
     },
     insert(record) {
-      const values = bind(record)
-      insert.run(values.toolId, values.sourceId, values.turnKey, values.sessionKey, values.endedAt, values.model, values.durationState, values.durationMs, values.revision)
+      const values = bind(record, timeZone)
+      insert.run(
+        values.toolId,
+        values.sourceId,
+        values.turnKey,
+        values.sessionKey,
+        values.endedAt,
+        values.endedStatDay,
+        values.model,
+        values.durationState,
+        values.durationMs,
+        values.revision,
+      )
     },
     replace(record) {
-      const values = bind(record)
+      const values = bind(record, timeZone)
       update.run(
         values.sessionKey,
         values.endedAt,
+        values.endedStatDay,
         values.model,
         values.durationState,
         values.durationMs,
@@ -70,12 +102,16 @@ export function createSqliteTurnDurationStore(db: SqliteDatabase): TurnDurationS
   }
 }
 
-function bind(record: StoredTurnDuration): {
+function bind(
+  record: StoredTurnDuration,
+  timeZone: string,
+): {
   toolId: string
   sourceId: string
   turnKey: string
   sessionKey: string
   endedAt: string
+  endedStatDay: string
   model: string | null
   durationState: string
   durationMs: number | null
@@ -87,6 +123,7 @@ function bind(record: StoredTurnDuration): {
     turnKey: record.turnKey,
     sessionKey: record.sessionKey,
     endedAt: record.endedAt,
+    endedStatDay: statDay(record.endedAt, timeZone),
     model: record.model,
     durationState: record.duration.state,
     durationMs: record.duration.state === 'known' ? record.duration.value : null,

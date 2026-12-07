@@ -1,0 +1,21 @@
+{
+  "skills": {
+    "beautify-github-readme": {
+      "commit": "ef7d9daf876d7abe70857e5ca26ca8b111550845",
+      "computedHash": "8a99d0383a579f6f6ef3866776f6db51119be08a85feb3f21f7f29f791f69e2f",
+      "installMode": "copy",
+      "skillPath": "skills/beautify-github-readme/SKILL.md",
+      "source": "oil-oil/beautify-github-readme",
+      "sourceType": "github"
+    },
+    "grok-designer": {
+      "commit": "43c00efe735e740fa4b30379d86c090401889b43",
+      "computedHash": "b4cbb7ff0e7a7a8543c0c60bb19272be5b731d8d4838a0ed2d54fc79957c46f3",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "oil-oil/grok-designer",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

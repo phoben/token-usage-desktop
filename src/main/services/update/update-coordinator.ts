@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, unlink } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, unlink } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import path from 'node:path'
 import type {
@@ -187,7 +187,26 @@ export function createUpdateCoordinator(deps: UpdateCoordinatorDeps) {
           return
         }
         const installerPath = await downloadInstaller(manifest)
-        const artifact = await readVerifiedInstaller(installerPath)
+        const expectedSize = progress.contentLength
+        let artifact: Buffer
+        try {
+          artifact = await readVerifiedInstaller(installerPath, expectedSize)
+        } catch {
+          await unlink(installerPath).catch(() => undefined)
+          pendingInstall = null
+          status = 'error'
+          error = 'download'
+          publish()
+          return
+        }
+        if (expectedSize !== null && artifact.length !== expectedSize) {
+          await unlink(installerPath).catch(() => undefined)
+          pendingInstall = null
+          status = 'error'
+          error = 'download'
+          publish()
+          return
+        }
         try {
           verifyUpdaterSignature(deps.publicKey, artifact, manifest.platform.signature)
         } catch {
@@ -254,11 +273,22 @@ export function createUpdateCoordinator(deps: UpdateCoordinatorDeps) {
   }
 }
 
-async function readVerifiedInstaller(installerPath: string): Promise<Buffer> {
+async function readVerifiedInstaller(installerPath: string, expectedSize: number | null): Promise<Buffer> {
   let lastError: unknown
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  const attempts = expectedSize !== null && expectedSize > 50_000_000 ? 30 : 12
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      return await readFile(installerPath)
+      const info = await stat(installerPath)
+      if (expectedSize !== null && info.size !== expectedSize) {
+        await delay(250)
+        continue
+      }
+      const artifact = await readFile(installerPath)
+      if (expectedSize !== null && artifact.length !== expectedSize) {
+        await delay(250)
+        continue
+      }
+      return artifact
     } catch (error) {
       lastError = error
       await delay(200)

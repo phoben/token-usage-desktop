@@ -226,6 +226,15 @@
     color: var(--muted);
   }
 
+  .update-notice-progress {
+    margin-top: 10px;
+  }
+
+  .update-notice-progress .update-notice-hint {
+    margin-top: 0;
+    margin-bottom: 6px;
+  }
+
   .update-notice-actions {
     display: flex;
     justify-content: flex-end;

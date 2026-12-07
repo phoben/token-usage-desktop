@@ -76,7 +76,7 @@ void app.whenReady().then(async () => {
   const ledger = openLedgerDatabase()
   let exitCode = 1
   writeScanMode(app.getPath('userData'), 'live')
-  const running = startIngestion(productionAdapters, createSqliteEventStore(ledger), { intervalMs: liveScanIntervalMs })
+  const running = startIngestion(productionAdapters, createSqliteEventStore(ledger, 'Asia/Shanghai'), { intervalMs: liveScanIntervalMs })
   try {
     registerStandInSettings([])
     registerWindowIpc()

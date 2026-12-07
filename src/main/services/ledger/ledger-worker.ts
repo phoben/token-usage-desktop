@@ -2,6 +2,8 @@ import { parentPort, type MessagePort } from 'node:worker_threads'
 import { openLedgerFile } from '../../db/connection'
 import { resolveDatabasePath } from '../../db/database-path'
 import { copyKnownDirectoryLabels } from '../usage/assignment-store'
+import { backfillStatDays } from '../usage/stat-day-backfill'
+import { readWindowsTimeZone } from '../usage/windows-time-zone'
 import type { ParsedSessionFile } from '../ingestion/types'
 import { startLedgerRuntime, type LedgerRuntime } from './ledger-runtime'
 import { createLedgerStatusTracker, type LedgerStatusTracker } from './ledger-status-tracker'
@@ -78,6 +80,7 @@ async function handle(message: LedgerRequest): Promise<void> {
     if (message.type === 'open') {
       const database = openLedgerFile(resolveDatabasePath({ userData: message.userData }))
       copyKnownDirectoryLabels(database)
+      backfillStatDays(database, readWindowsTimeZone())
       statusTracker = createLedgerStatusTracker((status) => {
         const notice: LedgerNotice = { type: 'status', status }
         parent?.postMessage(notice)
@@ -94,6 +97,10 @@ async function handle(message: LedgerRequest): Promise<void> {
         },
         notifyUpdated() {
           const notice: LedgerNotice = { type: 'updated' }
+          parent?.postMessage(notice)
+        },
+        notifyRoundIdle() {
+          const notice: LedgerNotice = { type: 'round-idle' }
           parent?.postMessage(notice)
         },
       })
@@ -114,6 +121,7 @@ async function handle(message: LedgerRequest): Promise<void> {
 function readsLedger(message: LedgerRequest): boolean {
   return (
     message.type === 'query' ||
+    message.type === 'sessions' ||
     message.type === 'unassigned' ||
     message.type === 'export' ||
     message.type === 'summary' ||
@@ -136,6 +144,9 @@ async function dispatchWithStatus(current: LedgerRuntime, message: LedgerRequest
 async function dispatch(current: LedgerRuntime, message: LedgerRequest): Promise<unknown> {
   if (message.type === 'query') {
     return current.query(message.query, message.excludedDirectories)
+  }
+  if (message.type === 'sessions') {
+    return current.sessions(message.request, message.excludedDirectories)
   }
   if (message.type === 'unassigned') {
     return current.unassigned(message.request.query, message.request.includeHidden, message.excludedDirectories)
@@ -164,6 +175,14 @@ async function dispatch(current: LedgerRuntime, message: LedgerRequest): Promise
   }
   if (message.type === 'interval') {
     current.setIntervalMs(message.intervalMs)
+    return undefined
+  }
+  if (message.type === 'collection-active') {
+    current.setCollectionActive(message.active)
+    return undefined
+  }
+  if (message.type === 'ui-visible') {
+    current.setUiVisible(message.visible)
     return undefined
   }
   if (message.type === 'summary') {
