@@ -49,6 +49,42 @@ AI 协作者请同时阅读仓库根目录 [AGENTS.md](AGENTS.md) 与 `.trellis/
 
 首版 MVP 范围内已登记的生产工具以 `PRODUCTION_TOOL_ALLOWLIST` 为准；未准入的实现可以留在仓库中，但不得进入正式安装包的采集注册表。
 
+## 贡献流程
+
+本仓库 **`main` 受保护**：禁止直推，合并须通过 Pull Request，且 CI（`check`）必须通过。
+
+### Fork 协作（推荐外部贡献者）
+
+1. 在 GitHub 上 **Fork** 本仓库。
+2. Clone 你的 Fork，并添加上游远程：
+
+   ```powershell
+   git remote add upstream https://github.com/phoben/token-usage-desktop.git
+   ```
+
+3. 从最新 `main` 创建分支：
+
+   ```powershell
+   git fetch upstream
+   git checkout -b feature/your-topic upstream/main
+   ```
+
+4. 本地开发并通过检查（见上文「提交前建议运行」）。
+5. 推送到 **你的 Fork**，在 GitHub 向 `phoben/token-usage-desktop` 的 `main` 提 **Pull Request**。
+6. 填写 PR 模板；首次向本仓库贡献时，CI 可能需要维护者批准 workflow 运行。
+
+### 仓库协作者
+
+长期协作者可由维护者在 **Settings → Collaborators** 邀请（建议 **Write** 角色）。即使拥有写权限，仍应走分支 + PR，不要直推 `main`。
+
+### 合并方式
+
+维护者使用 **Squash merge** 合并 PR；合并后请删除功能分支。
+
+### 发版
+
+仅维护者通过推送 `vX.Y.Z` tag 触发 Release workflow；协作者 PR **不得**包含版本号 bump 或发版相关 Secrets 改动，除非事先约定。
+
 ## Issue 与 PR
 
 - Bug：说明 Windows 版本、是否安装版或 `pnpm dev`、复现步骤与期望行为；勿粘贴日志中的会话正文或路径中的敏感信息。
