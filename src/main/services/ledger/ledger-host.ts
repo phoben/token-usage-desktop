@@ -35,6 +35,7 @@ export type LedgerHost = {
   summary(): Promise<TraySummary>
   sourceStatuses(excludedDirectories: readonly string[]): Promise<readonly ToolSourceStatus[]>
   start(): Promise<void>
+  refreshNow(): Promise<void>
   settle(): Promise<void>
   stop(): Promise<void>
   rebuildParser(): Promise<void>
@@ -195,6 +196,9 @@ export function createLedgerHost(listeners: {
     },
     start() {
       return call({ type: 'start' }).then(() => undefined)
+    },
+    refreshNow() {
+      return call({ type: 'refresh' }).then(() => undefined)
     },
     settle() {
       return call({ type: 'settle' }).then(() => undefined)

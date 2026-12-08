@@ -39,6 +39,7 @@ export type LedgerRequest =
   | { readonly id: number; readonly type: 'summary' }
   | { readonly id: number; readonly type: 'sources'; readonly excludedDirectories: readonly string[] }
   | { readonly id: number; readonly type: 'start' }
+  | { readonly id: number; readonly type: 'refresh' }
   | { readonly id: number; readonly type: 'settle' }
   | { readonly id: number; readonly type: 'stop' }
 

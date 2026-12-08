@@ -172,9 +172,12 @@ export function presentOverview(report: UsageReport): OverviewView {
 
 export function presentTrend(daily: ReportDailyTrend): OverviewTrend {
   const extended = daily.startDay !== daily.rangeStartDay || daily.endDay !== daily.rangeEndDay
+  const includeYear =
+    daily.startDay.slice(0, 4) !== daily.endDay.slice(0, 4) ||
+    daily.rangeStartDay.slice(0, 4) !== daily.rangeEndDay.slice(0, 4)
   const points = daily.points.map((point) => ({
     day: point.day,
-    label: formatTrendLabel(point.day),
+    label: formatTrendLabel(point.day, includeYear),
     total: metricNumber(point.total),
     durationMs: metricNumber(point.duration),
     durationUnsupported: point.duration.state === 'unsupported',
@@ -191,8 +194,8 @@ export function presentTrend(daily: ReportDailyTrend): OverviewTrend {
   const caption = extended
     ? `近 ${String(points.length)} 天 · 高亮当前筛选`
     : points.length <= 1
-      ? formatTrendLabel(daily.rangeStartDay)
-      : `${formatTrendLabel(daily.rangeStartDay)} — ${formatTrendLabel(daily.rangeEndDay)}`
+      ? formatTrendLabel(daily.rangeStartDay, includeYear)
+      : `${formatTrendLabel(daily.rangeStartDay, includeYear)} — ${formatTrendLabel(daily.rangeEndDay, includeYear)}`
   return {
     caption,
     extended,
@@ -214,12 +217,13 @@ function mapTrendSlice(slice: ReportDailyTrendSlice): OverviewTrendSlice {
   }
 }
 
-function formatTrendLabel(day: string): string {
+function formatTrendLabel(day: string, includeYear = false): string {
   const parts = day.split('-')
   if (parts.length !== 3) {
     return day
   }
-  return `${String(Number(parts[1]))}月${String(Number(parts[2]))}日`
+  const monthDay = `${String(Number(parts[1]))}月${String(Number(parts[2]))}日`
+  return includeYear ? `${parts[0]}年${monthDay}` : monthDay
 }
 
 function segment(

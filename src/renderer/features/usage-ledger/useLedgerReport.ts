@@ -93,6 +93,7 @@ export type LedgerReport = {
   backfillBanner: BackfillBannerModel | null
   reportInitialLoad: boolean
   reportRefreshing: boolean
+  refreshBusy: boolean
   dismissBackfill: () => void
   setProjectFilter: (projectId: string) => void
   setDateRange: (start: Dayjs, end: Dayjs) => void
@@ -106,6 +107,7 @@ export type LedgerReport = {
   setAssignmentShowHidden: (show: boolean) => void
   hideSelectedAssignments: () => void
   confirmAssignment: () => void
+  refreshNow: () => void
   openSettings: () => void
   closeSettings: () => void
   toggleStartup: () => void
@@ -147,6 +149,7 @@ export function useLedgerReport(): LedgerReport {
   const [assignmentShowHidden, setAssignmentShowHidden] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
   const [refreshPaused, setRefreshPaused] = useState(true)
+  const [refreshBusy, setRefreshBusy] = useState(false)
   const [sessionCache, setSessionCache] = useState<ReadonlyMap<string, readonly ReportSessionNode[]>>(new Map())
   const restoredRef = useRef(false)
   const [backfill, setBackfill] = useState<BackfillProgress | null>(null)
@@ -234,8 +237,13 @@ export function useLedgerReport(): LedgerReport {
         setProjectFilter(state.projectFilter)
       }
       if (state.startDay.length > 0 && state.endDay.length > 0) {
-        const start = dayjs(state.startDay)
-        const end = dayjs(state.endDay)
+        const rawStart = dayjs(state.startDay)
+        const rawEnd = dayjs(state.endDay)
+        if (!rawStart.isValid() || !rawEnd.isValid()) {
+          return
+        }
+        const start = rawStart.isAfter(rawEnd, 'day') ? rawEnd : rawStart
+        const end = rawStart.isAfter(rawEnd, 'day') ? rawStart : rawEnd
         setDateSelection({ ...describeLiveRange(start, end, today), start, end })
       }
       if (state.expandedKeys.length > 0) {
@@ -478,8 +486,12 @@ export function useLedgerReport(): LedgerReport {
   const backfillBanner = useMemo(() => presentBackfillBanner(backfill, dismissedWaveId), [backfill, dismissedWaveId])
 
   function setDateRange(start: Dayjs, end: Dayjs): void {
-    const described = describeLiveRange(start, end, today)
-    setDateSelection({ ...described, start: start.startOf('day'), end: end.startOf('day') })
+    const orderedStart = start.isAfter(end, 'day') ? end : start
+    const orderedEnd = start.isAfter(end, 'day') ? start : end
+    const nextStart = orderedStart.startOf('day')
+    const nextEnd = orderedEnd.startOf('day')
+    const described = describeLiveRange(nextStart, nextEnd, today)
+    setDateSelection({ ...described, start: nextStart, end: nextEnd })
   }
 
   function toggleExpanded(key: string): void {
@@ -754,6 +766,7 @@ export function useLedgerReport(): LedgerReport {
     backfillBanner,
     reportInitialLoad,
     reportRefreshing,
+    refreshBusy,
     dismissBackfill: () => {
       if (backfill === null) {
         return
@@ -864,6 +877,28 @@ export function useLedgerReport(): LedgerReport {
     },
     closeSettings: () => {
       setSettingsOpen(false)
+    },
+    refreshNow: () => {
+      if (refreshBusy) {
+        return
+      }
+      setRefreshBusy(true)
+      setRefreshTick((value) => value + 1)
+      void reloadSourceStatuses()
+      const scan = readScanEvents()
+      const refresh = scan?.refreshNow?.() ?? Promise.resolve()
+      void refresh
+        .then(
+          () => {
+            message.success('已开始刷新')
+          },
+          () => {
+            message.warning('界面已刷新；后台采集没有启动')
+          },
+        )
+        .finally(() => {
+          setRefreshBusy(false)
+        })
     },
     toggleStartup,
     chooseScanMode,
@@ -1105,6 +1140,7 @@ function readScanEvents(): {
   onUpdated: (listener: () => void) => () => void
   readStatus?: () => Promise<unknown>
   readSources?: () => Promise<unknown>
+  refreshNow?: () => Promise<void>
 } | null {
   if (!('api' in window)) {
     return null
@@ -1121,6 +1157,7 @@ function readScanEvents(): {
   const onUpdated = (scan as { onUpdated?: unknown }).onUpdated
   const readSources = (scan as { readSources?: unknown }).readSources
   const readStatus = (scan as { readStatus?: unknown }).readStatus
+  const refreshNow = (scan as { refreshNow?: unknown }).refreshNow
   if (typeof onStatus !== 'function' || typeof onUpdated !== 'function') {
     return null
   }
@@ -1129,6 +1166,7 @@ function readScanEvents(): {
     onUpdated: (listener) => onUpdated(listener) as () => void,
     ...(typeof readStatus === 'function' ? { readStatus: () => readStatus() as Promise<unknown> } : {}),
     ...(typeof readSources === 'function' ? { readSources: () => readSources() as Promise<unknown> } : {}),
+    ...(typeof refreshNow === 'function' ? { refreshNow: () => refreshNow() as Promise<void> } : {}),
   }
 }
 

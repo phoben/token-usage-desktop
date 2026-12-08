@@ -6,6 +6,7 @@ import { isToolSourceStatusList } from '../../shared/contracts/source-status'
 export type ScanSource = {
   readSources(): Promise<readonly unknown[]>
   readStatus(): LedgerStatus | null
+  refreshNow(): Promise<void>
 }
 
 export function createScanChannelHandlers(
@@ -14,6 +15,7 @@ export function createScanChannelHandlers(
   return {
     [scanChannels.sources]: () => source.readSources(),
     [scanChannels.readStatus]: () => source.readStatus(),
+    [scanChannels.refresh]: () => source.refreshNow(),
   }
 }
 

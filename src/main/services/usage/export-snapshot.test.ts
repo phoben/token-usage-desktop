@@ -8,7 +8,7 @@ import type { ToolDescriptor } from '../ingestion/types'
 import { flattenLedgerTree, buildLedgerTree, ledgerScopeFromQuery } from '../../../shared/ledger-tree'
 import { known, unknownMetric } from './metric'
 import { createHash } from 'node:crypto'
-import { buildWorkbookSnapshot, snapshotBytes } from './export-snapshot'
+import { buildExportFileName, buildWorkbookSnapshot, snapshotBytes } from './export-snapshot'
 import { readXlsxSheets, sheetValue } from './read-xlsx-cells'
 import { workbookBytes } from './write-workbook'
 import { codexEvent } from './examples'
@@ -41,12 +41,16 @@ test('the snapshot matches the ledger tree for the filtered report and an old fi
   assert.equal(metricValue(snapshot.summary.totals.total), metricValue(open.totals.total))
   assert.equal(snapshot.summary.unassignedCount, 1)
   assert.equal(metricValue(snapshot.summary.unassignedUsage.total), metricValue(open.unassignedUsage.total))
-  assert.equal(snapshot.details.length, ledgerRows.length)
+  const expectedDetailRows = ledgerRows.filter((row) => row.kind !== 'group')
+  assert.equal(snapshot.details.length, expectedDetailRows.length)
   assert.deepEqual(
     snapshot.details.map((row) => `${row.kind}:${row.name}`),
-    ledgerRows.map((row) => `${row.kind}:${row.name}`),
+    expectedDetailRows.map((row) => `${row.kind}:${row.name}`),
   )
+  assert.equal(snapshot.details.some((row) => row.kind === 'group'), false)
   assert.equal(snapshot.details.some((row) => row.name === '待归属'), false)
+  assert.equal(snapshot.summary.title, '全部')
+  assert.equal(snapshot.summary.detailColumnTitle, '仓库 / 工作区 / 工具 / 会话 / 模型')
 
   const filteredQuery = { ...query, model: 'gpt-5' }
   const filtered = buildUsageReport([codex, claude], filteredQuery, tools)
@@ -74,8 +78,12 @@ test('the snapshot matches the ledger tree for the filtered report and an old fi
   assert.equal(sheetValue(sheets, '汇总', '总量'), metricValue(open.totals.total))
   assert.deepEqual(
     sheets.find((item) => item.name === '明细')?.rows.slice(1).map((row) => `${row[0]}/${row[1]}`),
-  ledgerRows.map((row) => `${row.kind === 'group' ? '分组' : row.kind === 'project' ? '仓库' : row.kind === 'workspace' ? '工作区' : row.kind === 'tool' ? '工具' : row.kind === 'session' ? '会话' : '模型'}/${row.name}`),
+    expectedDetailRows.map(
+      (row) =>
+        `${row.kind === 'project' ? '仓库' : row.kind === 'workspace' ? '工作区' : row.kind === 'tool' ? '工具' : row.kind === 'session' ? '会话' : '模型'}/${row.name}`,
+    ),
   )
+  assert.equal(sheets.find((item) => item.name === '汇总')?.rows[0]?.[0], '全部')
   const workbookFile = path.join(directory, 'range.xlsx')
   writeFileSync(workbookFile, workbook)
   const workbookHash = createHash('sha256').update(workbook).digest('hex')
@@ -169,6 +177,12 @@ function metricValue(metric: { state: string; value?: number }): number {
   return metric.value ?? 0
 }
 
+test('export file name uses scope label and date range', () => {
+  assert.equal(buildExportFileName('全部', '2026-12-08', '2026-12-08'), '全部-2026-12-08.xlsx')
+  assert.equal(buildExportFileName('内部', '2026-12-01', '2026-12-08'), '内部-2026-12-01_2026-12-08.xlsx')
+  assert.equal(buildExportFileName('phoben/aoy-erp', '2026-12-03', '2026-12-03'), 'phoben-aoy-erp-2026-12-03.xlsx')
+})
+
 test('multi-day export includes a daily sheet', async () => {
   const codex = projectEvent('codex-response-1', 'aoy', '样本项目')
   const nextDay = {
@@ -180,7 +194,16 @@ test('multi-day export includes a daily sheet', async () => {
   assert.ok(report.dailyLedger.length > 0)
   const snapshot = buildWorkbookSnapshot(report, multiQuery, '2026-12-04T08:00:00.000Z')
   assert.ok(snapshot.dailyDetails.length > 0)
+  assert.equal(snapshot.summary.dailyColumnTitle, '仓库 / 日期')
+  assert.deepEqual(
+    [...new Set(snapshot.dailyDetails.map((row) => row.kind))],
+    ['project', 'day'],
+  )
+  assert.ok(snapshot.dailyDetails.some((row) => row.kind === 'project' && row.depth === 0 && row.name === '样本项目'))
+  assert.ok(snapshot.dailyDetails.some((row) => row.kind === 'day' && row.depth === 1 && row.day === '2026-12-04'))
   const sheets = readXlsxSheets(new Uint8Array(await workbookBytes(snapshot)))
   assert.ok(sheets.some((sheet) => sheet.name === '按日'))
+  const daily = sheets.find((sheet) => sheet.name === '按日')
+  assert.deepEqual(daily?.rows[0], ['层级', '名称', '日期', '输入', '输出', '缓存命中', '耗时', '总量'])
 })
 

@@ -24,6 +24,7 @@ import { readScanMode, writeScanMode } from './scan-mode'
 import { createLedgerHost, type LedgerHost } from './services/ledger/ledger-host'
 import { readWindowsTimeZone } from './services/usage/windows-time-zone'
 import { readWindowState, writeWindowState, captureWindowBounds } from './window-state'
+import { shouldReloadAfterChildGone, shouldReloadAfterRenderGone } from './renderer-recovery'
 import { createWindowVisibilityTracker } from './window-visibility'
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url))
@@ -119,6 +120,7 @@ function createWindow(host: LedgerHost): BrowserWindow {
 
   lifecycle?.bind(window)
   bindWindowVisibility(window, host)
+  bindRendererRecovery(window)
   window.once('ready-to-show', () => {
     window.show()
     concealWindowsBorder(window)
@@ -126,6 +128,9 @@ function createWindow(host: LedgerHost): BrowserWindow {
       startCollection()
       syncCollectionVisibility(host, visibilityTracker.isUserVisible())
     })
+  })
+  window.on('closed', () => {
+    windowsBorderApplied = false
   })
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL
@@ -252,6 +257,9 @@ void app.whenReady().then(async () => {
     readStatus() {
       return lastLedgerStatus
     },
+    refreshNow() {
+      return host.refreshNow()
+    },
   }
   const groupSource = {
     createGroup(name: string) {
@@ -284,13 +292,13 @@ void app.whenReady().then(async () => {
     suppressEvents(request: import('../shared/contracts/desktop-api').SuppressUnassignedRequest) {
       return host.suppress(request)
     },
-    async chooseExportFile(query: import('../shared/contracts/usage-report').ReportQuery) {
+    async chooseExportFile(suggestedFileName: string) {
       if (devBrowserMode) {
-        return path.join(app.getPath('temp'), `用量-${query.startDay}_${query.endDay}.xlsx`)
+        return path.join(app.getPath('temp'), suggestedFileName)
       }
       const picked = await dialog.showSaveDialog({
         title: '导出当前范围',
-        defaultPath: `用量-${query.startDay}_${query.endDay}.xlsx`,
+        defaultPath: suggestedFileName,
         filters: [{ name: 'Excel 工作簿', extensions: ['xlsx'] }],
       })
       if (picked.canceled || picked.filePath.length === 0) {
@@ -339,6 +347,13 @@ void app.whenReady().then(async () => {
     setImmediate(() => {
       void host.settle()
     })
+  })
+  app.on('child-process-gone', (_event, details) => {
+    if (!shouldReloadAfterChildGone(details)) {
+      return
+    }
+    console.error('child-process-gone', details.type, details.reason)
+    reloadVisibleWindows()
   })
   startCollection = () => {
     void host.start()
@@ -453,4 +468,45 @@ function bindWindowVisibility(window: BrowserWindow, host: LedgerHost): void {
     syncCollectionVisibility(host, true)
   })
   update()
+}
+
+function bindRendererRecovery(window: BrowserWindow): void {
+  window.webContents.on('render-process-gone', (_event, details) => {
+    if (!shouldReloadAfterRenderGone(details)) {
+      return
+    }
+    console.error('render-process-gone', details.reason, details.exitCode)
+    reloadWindow(window)
+  })
+  window.webContents.on('unresponsive', () => {
+    console.error('webContents unresponsive')
+  })
+}
+
+function reloadVisibleWindows(): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed() && window.isVisible() && !window.isMinimized()) {
+      reloadWindow(window)
+    }
+  }
+}
+
+function reloadWindow(window: BrowserWindow): void {
+  if (window.isDestroyed()) {
+    return
+  }
+  const contents = window.webContents
+  if (contents.isDestroyed()) {
+    return
+  }
+  try {
+    const currentUrl = contents.getURL()
+    if (currentUrl.length > 0) {
+      void contents.loadURL(currentUrl)
+      return
+    }
+    contents.reload()
+  } catch (error) {
+    console.error(error)
+  }
 }

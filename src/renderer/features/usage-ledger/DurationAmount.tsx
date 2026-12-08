@@ -1,6 +1,6 @@
 import NumberFlow from '@number-flow/react'
 import type { ReactElement } from 'react'
-import { durationClockParts, formatDuration, formatDurationMetric } from './format-duration'
+import { formatDuration, formatDurationMetric } from './format-duration'
 
 type DurationAmountProps = {
   value: number | null
@@ -29,7 +29,9 @@ export function DurationAmount({ value, unsupported = false, size = 'cell' }: Du
   const label = size === 'metric' ? formatDurationMetric(value) : formatDuration(value)
   return (
     <span className={`${sizeClass(size)} whitespace-nowrap text-inherit`} title={`${String(value)} 毫秒`} aria-label={label}>
-      <span aria-hidden>{size === 'metric' ? <MetricDurationFlow ms={value} /> : <ClockDurationFlow ms={value} />}</span>
+      <span aria-hidden>
+        {size === 'metric' ? <MetricDurationFlow ms={value} /> : <span className={flowClass}>{label}</span>}
+      </span>
     </span>
   )
 }
@@ -44,53 +46,6 @@ function MetricDurationFlow({ ms }: { ms: number }): ReactElement {
       respectMotionPreference
     />
   )
-}
-
-function ClockDurationFlow({ ms }: { ms: number }): ReactElement {
-  const parts = durationClockParts(ms)
-  if (parts.kind === 'ms') {
-    return (
-      <>
-        <NumberFlow className={flowClass} value={parts.ms} format={{ maximumFractionDigits: 0 }} respectMotionPreference />
-        {' 毫秒'}
-      </>
-    )
-  }
-
-  const { hours, minutes, seconds } = parts
-  if (hours > 0) {
-    return (
-      <>
-        <NumberFlow className={flowClass} value={hours} format={{ maximumFractionDigits: 0 }} respectMotionPreference />
-        {' 时 '}
-        <NumberFlow className={flowClass} value={minutes} format={{ maximumFractionDigits: 0 }} respectMotionPreference />
-        {' 分'}
-        {seconds > 0 ? (
-          <>
-            {' '}
-            <NumberFlow className={flowClass} value={seconds} format={{ maximumFractionDigits: 0 }} respectMotionPreference />
-            {' 秒'}
-          </>
-        ) : null}
-      </>
-    )
-  }
-  if (minutes > 0) {
-    return (
-      <>
-        <NumberFlow className={flowClass} value={minutes} format={{ maximumFractionDigits: 0 }} respectMotionPreference />
-        {' 分'}
-        {seconds > 0 ? (
-          <>
-            {' '}
-            <NumberFlow className={flowClass} value={seconds} format={{ maximumFractionDigits: 0 }} respectMotionPreference />
-            {' 秒'}
-          </>
-        ) : null}
-      </>
-    )
-  }
-  return <NumberFlow className={flowClass} value={seconds} format={{ maximumFractionDigits: 0 }} respectMotionPreference suffix=" 秒" />
 }
 
 function sizeClass(size: DurationAmountProps['size']): string {

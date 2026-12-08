@@ -161,15 +161,16 @@ void app.whenReady().then(async () => {
     const allSheets = readBook(allFile)
     assert(sheetValue(allSheets, '汇总', '开始日期') === today, `导出开始日期不是所选今天：${String(sheetValue(allSheets, '汇总', '开始日期'))}`)
     assert(sheetValue(allSheets, '汇总', '结束日期') === today, '导出结束日期不是所选今天')
-    assert(sheetValue(allSheets, '汇总', '项目') === '全部', '全部项目范围没有写入汇总')
+    assert(allSheets.find((sheet) => sheet.name === '汇总')?.rows[0]?.[0] === '全部', '汇总页标题不是当前范围名称')
+    assert(sheetValue(allSheets, '汇总', '范围') === '全部', '全部项目范围没有写入汇总')
     assert(sheetValue(allSheets, '汇总', '工具') === '全部', '全部工具范围没有写入汇总')
     assert(sheetValue(allSheets, '汇总', '模型') === '全部', '全部模型范围没有写入汇总')
     assert(sheetValue(allSheets, '汇总', '总量') === 219, `全部总量不是 219：${String(sheetValue(allSheets, '汇总', '总量'))}`)
     assert(sheetValue(allSheets, '汇总', '待归属条数') === 2, '全部范围的待归属条数不是 2')
     assert(sheetValue(allSheets, '汇总', '待归属总量') === 219, '全部范围的待归属总量不是 219')
     assert(
-      detailRows(allSheets).map((row) => `${row[0]}/${row[1]}/${row[5]}`).sort().join(',') === '待归属/Claude Code/109,待归属/Codex/110',
-      `全部明细不是待归属的两行：${detailRows(allSheets).map((row) => row.join('/')).join(',')}`,
+      detailRows(allSheets).length === 0,
+      `全部未归属时明细应为空树：${detailRows(allSheets).map((row) => row.join('/')).join(',')}`,
     )
 
     await choose(window, 'Codex')
@@ -181,8 +182,8 @@ void app.whenReady().then(async () => {
     assert(sheetValue(filtered, '汇总', '总量') === 110, `筛选后总量不是 110：${String(sheetValue(filtered, '汇总', '总量'))}`)
     assert(sheetValue(filtered, '汇总', '待归属条数') === 1, '筛选后待归属条数不是 1')
     assert(
-      detailRows(filtered).map((row) => `${row[0]}/${row[1]}`).join(',') === '待归属/Codex',
-      `筛选后的明细不是待归属 Codex：${detailRows(filtered).map((row) => row.join('/')).join(',')}`,
+      detailRows(filtered).length === 0,
+      `筛选后仍无已归属仓库时明细应为空：${detailRows(filtered).map((row) => row.join('/')).join(',')}`,
     )
 
     await choose(window, '全部工具')
@@ -201,8 +202,12 @@ void app.whenReady().then(async () => {
     assert(sheetValue(corrected, '汇总', '待归属条数') === 1, '修正后待归属条数不是 1')
     assert(sheetValue(corrected, '汇总', '待归属总量') === 109, `修正后待归属总量不是 109：${String(sheetValue(corrected, '汇总', '待归属总量'))}`)
     assert(
-      detailRows(corrected).map((row) => `${row[0]}/${row[1]}/${row[5]}`).join(',') === '样本项目/Codex/110,待归属/Claude Code/109',
-      `修正后的明细没有把 Codex 归入项目：${detailRows(corrected).map((row) => row.join('/')).join(',')}`,
+      detailRows(corrected).some((row) => row[0] === '仓库' && row[1] === '样本项目'),
+      `修正后的明细没有仓库行：${detailRows(corrected).map((row) => row.join('/')).join(',')}`,
+    )
+    assert(
+      detailRows(corrected).some((row) => row[0] === '工具' && row[1] === 'Codex'),
+      `修正后的明细没有 Codex 工具行：${detailRows(corrected).map((row) => row.join('/')).join(',')}`,
     )
     exitCode = 0
     console.log('export check ok')

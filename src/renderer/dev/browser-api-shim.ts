@@ -134,6 +134,7 @@ const api: DesktopApi = {
     },
     readStatus: () => invoke<LedgerStatus | null>(scanChannels.readStatus),
     readSources: () => invoke<readonly ToolSourceStatus[]>(scanChannels.sources),
+    refreshNow: () => invoke<void>(scanChannels.refresh),
   },
   settings: {
     readStartup: () => invoke<boolean>(settingsChannels.readStartup),
