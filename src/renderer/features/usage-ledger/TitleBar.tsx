@@ -58,60 +58,62 @@ export function TitleBar({
         <span className="hidden border-l border-[var(--chrome-line)] pl-3.5 text-xs text-[var(--chrome-muted)] min-[761px]:inline">Tokens用量 一目了然</span>
       </div>
       <div className="ledger-no-drag flex items-center">
-        <UpdateTitlebarButton snapshot={updateSnapshot} visible={updateButtonVisible} onClick={onStartUpdate} />
-        <button
-          type="button"
-          className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)] disabled:opacity-50"
-          aria-label="立即刷新用量数据"
-          title="刷新"
-          disabled={refreshBusy}
-          onClick={onRefresh}
-          onDoubleClick={(event) => {
-            event.stopPropagation()
-          }}
-        >
-          <RefreshCw className={`h-[18px] w-[18px]${refreshBusy ? ' animate-spin' : ''}`} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
-          aria-label="在浏览器中打开 GitHub 开源仓库"
-          title="GitHub 开源仓库"
-          onClick={() => {
-            void openProjectRepository(message)
-          }}
-          onDoubleClick={(event) => {
-            event.stopPropagation()
-          }}
-        >
-          <GitHubIcon className="h-[18px] w-[18px]" />
-        </button>
-        <Dropdown menu={themeMenu} trigger={['click']} placement="bottomRight">
+        <div className="mr-1.5 flex items-center gap-1.5">
+          <UpdateTitlebarButton snapshot={updateSnapshot} visible={updateButtonVisible} onClick={onStartUpdate} />
           <button
             type="button"
-            className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
-            aria-label={`当前${theme.label}，选择主题`}
-            aria-haspopup="menu"
-            title={`当前${theme.label} · 选择主题`}
+            className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)] disabled:opacity-50"
+            aria-label="立即刷新用量数据"
+            title="刷新"
+            disabled={refreshBusy}
+            onClick={onRefresh}
             onDoubleClick={(event) => {
               event.stopPropagation()
             }}
           >
-            <Contrast className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            <RefreshCw className={`h-[18px] w-[18px]${refreshBusy ? ' animate-spin' : ''}`} strokeWidth={1.75} />
           </button>
-        </Dropdown>
-        <button
-          type="button"
-          className="titlebar-icon-btn mr-1 text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
-          aria-label="打开设置窗口"
-          title="设置"
-          onClick={onOpenSettings}
-          onDoubleClick={(event) => {
-            event.stopPropagation()
-          }}
-        >
-          <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
-        </button>
+          <button
+            type="button"
+            className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
+            aria-label="在浏览器中打开 GitHub 开源仓库"
+            title="GitHub 开源仓库"
+            onClick={() => {
+              void openProjectRepository(message)
+            }}
+            onDoubleClick={(event) => {
+              event.stopPropagation()
+            }}
+          >
+            <GitHubIcon className="h-[18px] w-[18px]" />
+          </button>
+          <Dropdown menu={themeMenu} trigger={['click']} placement="bottomRight">
+            <button
+              type="button"
+              className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
+              aria-label={`当前${theme.label}，选择主题`}
+              aria-haspopup="menu"
+              title={`当前${theme.label} · 选择主题`}
+              onDoubleClick={(event) => {
+                event.stopPropagation()
+              }}
+            >
+              <Contrast className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            </button>
+          </Dropdown>
+          <button
+            type="button"
+            className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"
+            aria-label="打开设置窗口"
+            title="设置"
+            onClick={onOpenSettings}
+            onDoubleClick={(event) => {
+              event.stopPropagation()
+            }}
+          >
+            <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          </button>
+        </div>
         <span className="mr-1.5 h-[18px] w-px bg-[var(--chrome-line)]" aria-hidden="true" />
         <WindowButton label="最小化" onClick={() => void runWindow('minimize', message)}>
           <MinimizeIcon className="h-[15px] w-[15px]" />

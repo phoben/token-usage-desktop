@@ -183,27 +183,48 @@ test('export file name uses scope label and date range', () => {
   assert.equal(buildExportFileName('phoben/aoy-erp', '2026-12-03', '2026-12-03'), 'phoben-aoy-erp-2026-12-03.xlsx')
 })
 
-test('multi-day export includes a daily sheet', async () => {
+test('multi-day export includes a daily sheet nested as day then project', async () => {
   const codex = projectEvent('codex-response-1', 'aoy', '样本项目')
   const nextDay = {
     ...codex,
     event: { ...codex.event, eventKey: 'codex-response-2', occurredAt: '2026-12-04T01:00:00.000Z' },
   }
+  const other = projectEvent('codex-response-3', 'beta', '另一仓库')
   const multiQuery = { ...query, startDay: '2026-12-03', endDay: '2026-12-04' }
-  const report = buildUsageReport([codex, nextDay], multiQuery, tools)
+  const report = buildUsageReport([codex, nextDay, other], multiQuery, tools)
   assert.ok(report.dailyLedger.length > 0)
   const snapshot = buildWorkbookSnapshot(report, multiQuery, '2026-12-04T08:00:00.000Z')
   assert.ok(snapshot.dailyDetails.length > 0)
-  assert.equal(snapshot.summary.dailyColumnTitle, '仓库 / 日期')
+  assert.equal(snapshot.summary.dailyColumnTitle, '日期 / 仓库')
   assert.deepEqual(
     [...new Set(snapshot.dailyDetails.map((row) => row.kind))],
-    ['project', 'day'],
+    ['day', 'project'],
   )
-  assert.ok(snapshot.dailyDetails.some((row) => row.kind === 'project' && row.depth === 0 && row.name === '样本项目'))
-  assert.ok(snapshot.dailyDetails.some((row) => row.kind === 'day' && row.depth === 1 && row.day === '2026-12-04'))
+  assert.ok(snapshot.dailyDetails.some((row) => row.kind === 'day' && row.depth === 0 && row.day === '2026-12-04'))
+  assert.ok(
+    snapshot.dailyDetails.some(
+      (row) => row.kind === 'project' && row.depth === 1 && row.name === '样本项目' && row.day === '2026-12-04',
+    ),
+  )
+  assert.equal(
+    snapshot.dailyDetails.some((row) => row.kind === 'tool'),
+    false,
+  )
+  const projectScoped = buildWorkbookSnapshot(
+    buildUsageReport([codex, nextDay], { ...multiQuery, projectId: 'aoy' }, tools),
+    { ...multiQuery, projectId: 'aoy' },
+    '2026-12-04T08:00:00.000Z',
+  )
+  assert.deepEqual(
+    projectScoped.dailyDetails.map((row) => `${row.depth}:${row.kind}:${row.name}`),
+    ['0:day:2026-12-04', '1:project:样本项目', '0:day:2026-12-03', '1:project:样本项目'],
+  )
   const sheets = readXlsxSheets(new Uint8Array(await workbookBytes(snapshot)))
   assert.ok(sheets.some((sheet) => sheet.name === '按日'))
   const daily = sheets.find((sheet) => sheet.name === '按日')
   assert.deepEqual(daily?.rows[0], ['层级', '名称', '日期', '输入', '输出', '缓存命中', '耗时', '总量'])
+  assert.ok(daily?.rows.some((row) => row[0] === '日期' && row[1] === '2026-12-04'))
+  assert.ok(daily?.rows.some((row) => row[0] === '仓库' && row[1] === '样本项目'))
+  assert.equal(daily?.rows.some((row) => row[0] === '工具'), false)
 })
 

@@ -1,7 +1,11 @@
 import { calendarDaySpan } from '../../../shared/calendar-day'
-import type { ReportQuery, ReportUsage, UsageReport } from '../../../shared/contracts/usage-report'
+import type {
+  ReportDailyLedgerEntry,
+  ReportQuery,
+  ReportUsage,
+  UsageReport,
+} from '../../../shared/contracts/usage-report'
 import {
-  buildDailyLedgerTree,
   buildLedgerTree,
   ledgerScopeFromQuery,
   ledgerTreeKindLabel,
@@ -9,6 +13,7 @@ import {
   type LedgerTreeKind,
   type LedgerTreeNode,
 } from '../../../shared/ledger-tree'
+import { sumApplicable } from './metric'
 
 export type DailySnapshotDetail = {
   readonly kind: LedgerTreeKind
@@ -70,7 +75,7 @@ export function buildWorkbookSnapshot(report: UsageReport, query: ReportQuery, e
       unassignedCount: report.unassignedEventCount,
       unassignedUsage: report.unassignedUsage,
       detailColumnTitle: exportDetailColumnTitle(scope),
-      dailyColumnTitle: exportDailyColumnTitle(scope),
+      dailyColumnTitle: exportDailyColumnTitle(),
     },
     details,
     dailyDetails,
@@ -122,22 +127,93 @@ function buildExportDetailTree(report: UsageReport, scope: LedgerScope): readonl
   return tree
 }
 
-/** Daily export is 仓库 → 日期 only. */
+/** Daily export is 日期 → 仓库 only (two levels). */
 function buildExportDailyTree(report: UsageReport, scope: LedgerScope): readonly LedgerTreeNode[] {
-  const tree = buildDailyLedgerTree(report, scope)
-  const projects = scope.kind === 'all' ? unwrapGroupNodes(tree) : tree
-  return projects.map((project) => ({
-    ...project,
-    children: (project.children ?? []).map((day) => ({
-      key: day.key,
-      kind: day.kind,
-      name: day.name,
-      detail: day.detail,
-      detailPlacement: day.detailPlacement,
-      iconKey: day.iconKey,
-      usage: day.usage,
-    })),
-  }))
+  const entries = scopedDailyEntries(report, scope)
+  if (entries.length === 0) {
+    return []
+  }
+
+  type ProjectBucket = {
+    readonly projectId: string | null
+    readonly name: string
+    readonly usages: ReportUsage[]
+  }
+
+  const byDay = new Map<string, Map<string, ProjectBucket>>()
+  for (const entry of entries) {
+    const projectKey = entry.projectId ?? '__unassigned__'
+    const projectName = entry.projectId === null ? '待归属' : entry.projectName
+    let projects = byDay.get(entry.day)
+    if (projects === undefined) {
+      projects = new Map()
+      byDay.set(entry.day, projects)
+    }
+    const existing = projects.get(projectKey)
+    if (existing === undefined) {
+      projects.set(projectKey, {
+        projectId: entry.projectId,
+        name: projectName,
+        usages: [entry.usage],
+      })
+    } else {
+      existing.usages.push(entry.usage)
+    }
+  }
+
+  const days = [...byDay.keys()].sort((left, right) => right.localeCompare(left))
+  return days.map((day) => {
+    const projects = byDay.get(day)
+    const children = [...(projects?.values() ?? [])]
+      .map((project) => {
+        const usage = mergeUsages(project.usages)
+        return {
+          key: `project:${project.projectId ?? '__unassigned__'}`,
+          kind: 'project' as const,
+          name: project.name,
+          detail: null,
+          detailPlacement: 'block' as const,
+          iconKey: null,
+          usage,
+        }
+      })
+      .sort((left, right) => left.name.localeCompare(right.name, 'zh'))
+    return {
+      key: `day:${day}`,
+      kind: 'day' as const,
+      name: day,
+      detail: null,
+      detailPlacement: 'block' as const,
+      iconKey: null,
+      usage: mergeUsages(children.map((child) => child.usage)),
+      children,
+    }
+  })
+}
+
+function scopedDailyEntries(report: UsageReport, scope: LedgerScope): readonly ReportDailyLedgerEntry[] {
+  const entries = report.dailyLedger
+  if (scope.kind === 'project') {
+    return entries.filter((entry) => entry.projectId === scope.projectId)
+  }
+  if (scope.kind === 'group') {
+    const group = report.sidebarLayout.find((entry) => entry.groupId === scope.groupId)
+    const memberIds = new Set(
+      (group?.projects ?? report.projectsInScope).map((project) => project.projectId),
+    )
+    return entries.filter((entry) => entry.projectId !== null && memberIds.has(entry.projectId))
+  }
+  return entries
+}
+
+function mergeUsages(items: readonly ReportUsage[]): ReportUsage {
+  return {
+    input: sumApplicable(items.map((item) => item.input)),
+    output: sumApplicable(items.map((item) => item.output)),
+    cache: sumApplicable(items.map((item) => item.cache)),
+    total: sumApplicable(items.map((item) => item.total)),
+    duration: sumApplicable(items.map((item) => item.duration)),
+  }
 }
 
 function unwrapGroupNodes(nodes: readonly LedgerTreeNode[]): readonly LedgerTreeNode[] {
@@ -200,11 +276,8 @@ function exportDetailColumnTitle(scope: LedgerScope): string {
   return '仓库 / 工作区 / 工具 / 会话 / 模型'
 }
 
-function exportDailyColumnTitle(scope: LedgerScope): string {
-  if (scope.kind === 'project') {
-    return '日期'
-  }
-  return '仓库 / 日期'
+function exportDailyColumnTitle(): string {
+  return '日期 / 仓库'
 }
 
 function stableJson(value: unknown): string {

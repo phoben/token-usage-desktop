@@ -25,7 +25,13 @@ import type {
 } from '@shared/contracts/usage-report'
 import { eventIdsForWorkspaceSelection, markWorkspacesHidden, removeAssignedWorkspaces } from './assignment-workspace'
 import { backfillDismissStorageKey, presentBackfillBanner, type BackfillBannerModel } from './backfill-banner'
-import { describeLiveRange, initialLiveDateSelection, type DateSelection } from './date-range'
+import {
+  describeLiveRange,
+  initialLiveDateSelection,
+  orderCalendarRange,
+  sameCalendarRange,
+  type DateSelection,
+} from './date-range'
 import { reportQueryKey } from './report-query-key'
 import { retainReportContext } from './report-context'
 import { describeReportHeader, type WorkspacePathItem } from './report-header'
@@ -467,7 +473,16 @@ export function useLedgerReport(): LedgerReport {
     rangeEmptyNotifiedRef.current = notifyKey
     const recent = overview.latestKnownTrendLabel ?? overview.latestKnownTrendDay
     message.info(`${dateSelection.label} 还没有可汇总的用量；最近一次有数据的是 ${recent}`)
-  }, [dateSelection.end, dateSelection.label, dateSelection.start, isOverview, message, overview])
+  }, [
+    dateSelection.end,
+    dateSelection.label,
+    dateSelection.start,
+    isOverview,
+    message,
+    overview.latestKnownTrendDay,
+    overview.latestKnownTrendLabel,
+    overview.rangeHasKnownUsage,
+  ])
   const ledger = shareLedgerView(ledgerView.current, presented)
   ledgerView.current = ledger
   const pending = assignmentItems
@@ -486,12 +501,13 @@ export function useLedgerReport(): LedgerReport {
   const backfillBanner = useMemo(() => presentBackfillBanner(backfill, dismissedWaveId), [backfill, dismissedWaveId])
 
   function setDateRange(start: Dayjs, end: Dayjs): void {
-    const orderedStart = start.isAfter(end, 'day') ? end : start
-    const orderedEnd = start.isAfter(end, 'day') ? start : end
-    const nextStart = orderedStart.startOf('day')
-    const nextEnd = orderedEnd.startOf('day')
-    const described = describeLiveRange(nextStart, nextEnd, today)
-    setDateSelection({ ...described, start: nextStart, end: nextEnd })
+    const { start: nextStart, end: nextEnd } = orderCalendarRange(start, end)
+    setDateSelection((current) => {
+      if (sameCalendarRange(nextStart, nextEnd, current.start, current.end)) {
+        return current
+      }
+      return { ...describeLiveRange(nextStart, nextEnd, today), start: nextStart, end: nextEnd }
+    })
   }
 
   function toggleExpanded(key: string): void {
