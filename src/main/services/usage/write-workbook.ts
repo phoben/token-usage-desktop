@@ -152,7 +152,7 @@ function dailySheetData(details: readonly DailySnapshotDetail[]): StyledCell[][]
     ],
     ...details.map((row) => [
       textCell(ledgerTreeKindLabel(row.kind)),
-      nameCell(row.name, row.depth, row.kind === 'project'),
+      nameCell(row.name, row.depth, row.kind === 'day' || row.kind === 'project'),
       textCell(row.kind === 'day' ? row.day : ''),
       metricCell(row.usage.input),
       metricCell(row.usage.output),

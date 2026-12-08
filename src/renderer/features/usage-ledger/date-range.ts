@@ -35,6 +35,18 @@ export function rangeIncludesSample(start: Dayjs, end: Dayjs): boolean {
   return !sample.isBefore(start.startOf('day')) && !sample.isAfter(end.startOf('day'))
 }
 
+/** Calendar-day equality for range selection; ignores time-of-day differences. */
+export function sameCalendarRange(leftStart: Dayjs, leftEnd: Dayjs, rightStart: Dayjs, rightEnd: Dayjs): boolean {
+  return leftStart.isSame(rightStart, 'day') && leftEnd.isSame(rightEnd, 'day')
+}
+
+export function orderCalendarRange(start: Dayjs, end: Dayjs): { readonly start: Dayjs; readonly end: Dayjs } {
+  if (start.isAfter(end, 'day')) {
+    return { start: end.startOf('day'), end: start.startOf('day') }
+  }
+  return { start: start.startOf('day'), end: end.startOf('day') }
+}
+
 export function describeRange(start: Dayjs, end: Dayjs): Pick<DateSelection, 'key' | 'label'> {
   const first = start.startOf('day')
   const last = end.startOf('day')
