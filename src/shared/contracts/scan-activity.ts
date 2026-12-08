@@ -13,4 +13,5 @@ export const scanChannels = {
   updated: 'scan:updated',
   backfill: 'scan:backfill',
   sources: 'scan:sources',
+  refresh: 'scan:refresh',
 } as const

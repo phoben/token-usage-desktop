@@ -64,6 +64,7 @@ export type DesktopApi = {
     onUpdated: (listener: () => void) => () => void
     readStatus: () => Promise<LedgerStatus | null>
     readSources: () => Promise<readonly ToolSourceStatus[]>
+    refreshNow: () => Promise<void>
   }
   groups: {
     create: (name: string) => Promise<string>

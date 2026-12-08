@@ -1,7 +1,7 @@
 import NumberFlow from '@number-flow/react'
-import type { ReactElement } from 'react'
+import type { KeyboardEvent, ReactElement } from 'react'
 import { App } from 'antd'
-import { tokenFlowDisplay } from './format'
+import { formatToken, tokenFlowDisplay } from './format'
 
 type TokenAmountProps = {
   value: number | null
@@ -25,41 +25,59 @@ export function TokenAmount({
     )
   }
 
-  const full = value.toLocaleString('zh-CN')
+  const amount = value
+  const full = amount.toLocaleString('zh-CN')
   const color = tone === 'info' ? 'text-[var(--info)]' : tone === 'chrome' ? 'text-inherit' : 'text-inherit'
-  const flow = tokenFlowDisplay(value)
+  const animated = size === 'metric'
+  const flow = tokenFlowDisplay(amount)
+
+  function copy(event: { stopPropagation(): void }): void {
+    event.stopPropagation()
+    void copyToken(amount, full, message)
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLSpanElement>): void {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+      return
+    }
+    event.preventDefault()
+    copy(event)
+  }
 
   return (
-    <button
-      type="button"
+    <span
+      role="button"
+      tabIndex={0}
       className={`token-amount ${sizeClass(size)} ${color}`}
       title={`点击复制完整数值：${full} Token`}
       aria-label={`复制 ${full} Token`}
-      onClick={(event) => {
-        event.stopPropagation()
-        void copyToken(value, full, message)
-      }}
+      onClick={copy}
+      onKeyDown={onKeyDown}
     >
-      {flow.mode === 'compact' ? (
-        <NumberFlow
-          key="compact"
-          className="token-amount-flow"
-          value={flow.value}
-          format={{ minimumFractionDigits: 0, maximumFractionDigits: 1 }}
-          suffix="M"
-          respectMotionPreference
-        />
+      {animated ? (
+        flow.mode === 'compact' ? (
+          <NumberFlow
+            key="compact"
+            className="token-amount-flow"
+            value={flow.value}
+            format={{ minimumFractionDigits: 0, maximumFractionDigits: 1 }}
+            suffix="M"
+            respectMotionPreference
+          />
+        ) : (
+          <NumberFlow
+            key="full"
+            className="token-amount-flow"
+            value={flow.value}
+            locales="zh-CN"
+            format={{ maximumFractionDigits: 0 }}
+            respectMotionPreference
+          />
+        )
       ) : (
-        <NumberFlow
-          key="full"
-          className="token-amount-flow"
-          value={flow.value}
-          locales="zh-CN"
-          format={{ maximumFractionDigits: 0 }}
-          respectMotionPreference
-        />
+        <span className="token-amount-flow">{formatToken(amount)}</span>
       )}
-    </button>
+    </span>
   )
 }
 

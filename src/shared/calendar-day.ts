@@ -50,8 +50,16 @@ export function enumerateCalendarDays(startDay: string, endDay: string): readonl
   return days
 }
 
+/** Inclusive day count. Inverted ranges return 0 so render paths can stay throw-free. */
 export function calendarDaySpan(startDay: string, endDay: string): number {
-  return enumerateCalendarDays(startDay, endDay).length
+  const start = parseCalendarDay(startDay)
+  const end = parseCalendarDay(endDay)
+  const startUtc = Date.UTC(start.year, start.month - 1, start.date)
+  const endUtc = Date.UTC(end.year, end.month - 1, end.date)
+  if (endUtc < startUtc) {
+    return 0
+  }
+  return Math.floor((endUtc - startUtc) / 86_400_000) + 1
 }
 
 function parseCalendarDay(day: string): { readonly year: number; readonly month: number; readonly date: number } {

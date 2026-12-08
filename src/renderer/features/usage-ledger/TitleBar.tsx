@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { App, Dropdown } from 'antd'
 import type { MenuProps } from 'antd'
-import { Contrast, Settings } from 'lucide-react'
+import { Contrast, RefreshCw, Settings } from 'lucide-react'
 import type { DesktopApi } from '@shared/contracts/desktop-api'
 import { PROJECT_REPOSITORY_URL } from '@shared/contracts/project-links'
 import { useThemeMode } from '../../app/useThemeMode'
@@ -13,10 +13,19 @@ type TitleBarProps = {
   updateSnapshot: UpdateSnapshot
   updateButtonVisible: boolean
   onStartUpdate: () => void
+  onRefresh: () => void
+  refreshBusy: boolean
   onOpenSettings: () => void
 }
 
-export function TitleBar({ updateSnapshot, updateButtonVisible, onStartUpdate, onOpenSettings }: TitleBarProps): ReactElement {
+export function TitleBar({
+  updateSnapshot,
+  updateButtonVisible,
+  onStartUpdate,
+  onRefresh,
+  refreshBusy,
+  onOpenSettings,
+}: TitleBarProps): ReactElement {
   const { message } = App.useApp()
   const theme = useThemeMode()
   const themeMenu: MenuProps = {
@@ -50,6 +59,19 @@ export function TitleBar({ updateSnapshot, updateButtonVisible, onStartUpdate, o
       </div>
       <div className="ledger-no-drag flex items-center">
         <UpdateTitlebarButton snapshot={updateSnapshot} visible={updateButtonVisible} onClick={onStartUpdate} />
+        <button
+          type="button"
+          className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)] disabled:opacity-50"
+          aria-label="立即刷新用量数据"
+          title="刷新"
+          disabled={refreshBusy}
+          onClick={onRefresh}
+          onDoubleClick={(event) => {
+            event.stopPropagation()
+          }}
+        >
+          <RefreshCw className={`h-[18px] w-[18px]${refreshBusy ? ' animate-spin' : ''}`} strokeWidth={1.75} />
+        </button>
         <button
           type="button"
           className="titlebar-icon-btn text-[var(--chrome-muted)] hover:bg-[var(--chrome-hover)] hover:text-[var(--chrome-text)]"

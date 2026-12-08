@@ -60,6 +60,8 @@ export function UsageLedgerScreen(): ReactElement {
         updateSnapshot={appUpdate.snapshot}
         updateButtonVisible={appUpdate.hasAvailable || appUpdate.busy}
         onStartUpdate={appUpdate.startUpdate}
+        onRefresh={ledger.refreshNow}
+        refreshBusy={ledger.refreshBusy}
         onOpenSettings={ledger.openSettings}
       />
       <NumberFlowGroup>

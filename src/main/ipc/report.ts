@@ -19,9 +19,15 @@ import type {
 } from '../../shared/contracts/usage-report'
 import type { ToolDescriptor } from '../services/ingestion/types'
 import type { StoredEvent } from '../services/usage/event'
-import { loadToolSessions, loadUnassignedItems, loadUsageReport, loadWorkbookBytes } from '../services/usage/load-report'
+import {
+  buildExportFileName,
+  buildWorkbookSnapshot,
+  scopeSummaryLabel,
+} from '../services/usage/export-snapshot'
+import { loadToolSessions, loadUnassignedItems, loadUsageReport } from '../services/usage/load-report'
 import { applyAssignmentRequest, applySuppressRequest } from '../services/usage/report-actions'
 import { invalidateReportSourceCache } from '../services/usage/report-source-cache'
+import { workbookBytes } from '../services/usage/write-workbook'
 
 type ReportPlacement = {
   projectId: string | null
@@ -45,7 +51,7 @@ type ReportSource = {
   /** 旧的测试摆放。正式入口和窗口验收不提供，归属以账本为准。 */
   place?(event: StoredEvent): ReportPlacement
   /** 正式入口弹出保存对话框。窗口验收改写成临时文件，避免挡住界面。 */
-  chooseExportFile?(query: ReportQuery): Promise<string | null>
+  chooseExportFile?(suggestedFileName: string): Promise<string | null>
   chooseShareImage?(fileName: string): Promise<string | null>
   excludedDirectories?(): readonly string[]
 }
@@ -98,7 +104,15 @@ export function createReportChannelHandlers(
     },
     [reportChannels.export]: async (payload: unknown): Promise<ExportResult | null> => {
       const query = parseReportQuery(payload, timeZone())
-      const filePath = await source.chooseExportFile?.(query)
+      const exportedAt = new Date().toISOString()
+      const report =
+        source.queryReport !== undefined
+          ? await source.queryReport(query)
+          : loadUsageReport(requireDatabase(source), requireTools(source), query, {
+              excludedDirectories: source.excludedDirectories?.() ?? [],
+            })
+      const suggestedFileName = buildExportFileName(scopeSummaryLabel(query, report), query.startDay, query.endDay)
+      const filePath = await source.chooseExportFile?.(suggestedFileName)
       if (filePath === null || filePath === undefined || filePath.length === 0) {
         return null
       }
@@ -108,13 +122,7 @@ export function createReportChannelHandlers(
       const bytes =
         source.exportBytes !== undefined
           ? await source.exportBytes(query)
-          : await loadWorkbookBytes(
-              requireDatabase(source),
-              requireTools(source),
-              query,
-              source.excludedDirectories?.() ?? [],
-              new Date().toISOString(),
-            )
+          : await workbookBytes(buildWorkbookSnapshot(report, query, exportedAt))
       writeFileSync(filePath, bytes)
       return { fileName: path.basename(filePath) }
     },
@@ -227,13 +235,18 @@ function parseReportQuery(value: unknown, timeZone: string): ReportQuery {
   if (projectId !== null && groupId !== null) {
     throw new Error('项目与分组不可同时筛选')
   }
+  const startDay = parseDay(record.startDay)
+  const endDay = parseDay(record.endDay)
+  if (startDay > endDay) {
+    throw new Error('统计日期范围无效')
+  }
   return {
     projectId,
     groupId,
     toolId: parseOptionalId(record.toolId, '工具'),
     model: parseOptionalId(record.model, '模型'),
-    startDay: parseDay(record.startDay),
-    endDay: parseDay(record.endDay),
+    startDay,
+    endDay,
     today: parseDay(record.today),
     timeZone,
   }

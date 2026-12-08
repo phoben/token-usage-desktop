@@ -30,10 +30,9 @@ import { readToolSourceStatuses } from '../ingestion/read-source-status'
 import { createSqliteCheckpointStore } from '../ingestion/source-file-store'
 import type { ParsedSessionFile } from '../ingestion/types'
 import type { ToolSourceStatus } from '../../../shared/contracts/source-status'
+import { planUiNotify } from './ui-notify-budget'
 
 type SqliteDatabase = BetterSqlite3.Database
-
-const historyRefreshMs = 5_000
 
 export type LedgerRuntime = {
   query(query: ReportQuery, excludedDirectories: readonly string[]): UsageReport
@@ -51,6 +50,7 @@ export type LedgerRuntime = {
   summary(): TraySummary
   sourceStatuses(excludedDirectories: readonly string[]): readonly ToolSourceStatus[]
   start(): void
+  refreshNow(): void
   settle(): void
   stop(): void
 }
@@ -72,50 +72,50 @@ export function startLedgerRuntime(options: {
   let started = false
   let closed = false
   let uiVisible = true
-  let historyRefreshTimer: ReturnType<typeof setTimeout> | null = null
-  let backfillVisible = false
+  let lastUiNotifyAt = 0
+  let pendingUiNotifyTimer: ReturnType<typeof setTimeout> | null = null
 
+  function clearScheduledUiNotify(): void {
+    if (pendingUiNotifyTimer !== null) {
+      clearTimeout(pendingUiNotifyTimer)
+      pendingUiNotifyTimer = null
+    }
+  }
+
+  /** 用户操作等需要立刻反映到页面的变更。 */
   function markLedgerDataChanged(): void {
     if (!uiVisible) {
       return
     }
+    clearScheduledUiNotify()
+    lastUiNotifyAt = Date.now()
     options.notifyUpdated()
   }
 
-  function clearHistoryRefresh(): void {
-    if (historyRefreshTimer !== null) {
-      clearTimeout(historyRefreshTimer)
-      historyRefreshTimer = null
-    }
-    backfillVisible = false
-  }
-
-  function scheduleHistoryRefresh(): void {
-    if (!uiVisible || historyRefreshTimer !== null) {
+  /** 采集写入驱动的刷新：合并到所选扫描间隔内，避免几秒刷一次整表。 */
+  function scheduleLedgerUiNotify(): void {
+    if (!uiVisible) {
       return
     }
-    backfillVisible = true
-    historyRefreshTimer = setTimeout(() => {
-      historyRefreshTimer = null
-      if (uiVisible && backfillVisible) {
-        markLedgerDataChanged()
-        scheduleHistoryRefresh()
+    const now = Date.now()
+    const plan = planUiNotify(lastUiNotifyAt, now, intervalMs, pendingUiNotifyTimer !== null)
+    if (plan.action === 'now') {
+      clearScheduledUiNotify()
+      lastUiNotifyAt = now
+      options.notifyUpdated()
+      return
+    }
+    if (plan.action === 'noop') {
+      return
+    }
+    pendingUiNotifyTimer = setTimeout(() => {
+      pendingUiNotifyTimer = null
+      if (!uiVisible) {
+        return
       }
-    }, historyRefreshMs)
-  }
-
-  function onRoundComplete(summary: { readonly wroteHistory: boolean }): void {
-    if (summary.wroteHistory) {
-      scheduleHistoryRefresh()
-    } else {
-      clearHistoryRefresh()
-    }
-    if (uiVisible) {
-      markLedgerDataChanged()
-    }
-    void ingestion?.whenIdle().then(() => {
-      options.notifyRoundIdle?.()
-    })
+      lastUiNotifyAt = Date.now()
+      options.notifyUpdated()
+    }, plan.delayMs)
   }
 
   function settle(): void {
@@ -177,6 +177,10 @@ export function startLedgerRuntime(options: {
     setIntervalMs(next) {
       intervalMs = next
       ingestion?.setIntervalMs(next)
+      if (pendingUiNotifyTimer !== null) {
+        clearScheduledUiNotify()
+        scheduleLedgerUiNotify()
+      }
     },
     setCollectionActive(active) {
       if (active) {
@@ -189,7 +193,7 @@ export function startLedgerRuntime(options: {
     setUiVisible(visible) {
       uiVisible = visible
       if (!visible) {
-        clearHistoryRefresh()
+        clearScheduledUiNotify()
       }
     },
     sourceStatuses(excludedDirectories) {
@@ -267,14 +271,26 @@ export function startLedgerRuntime(options: {
             excludedDirectories: readExcludedDirectories(options.userData),
           }).then(options.notifyBackfill)
         },
-        onTodayCommitted: markLedgerDataChanged,
-        onRoundComplete,
+        onTodayCommitted: scheduleLedgerUiNotify,
+        onRoundComplete() {
+          scheduleLedgerUiNotify()
+          void ingestion?.whenIdle().then(() => {
+            options.notifyRoundIdle?.()
+          })
+        },
         excludedDirectories: () => readExcludedDirectories(options.userData),
       })
     },
+    refreshNow() {
+      if (closed) {
+        throw new Error('本地账本已经关闭')
+      }
+      markLedgerDataChanged()
+      ingestion?.syncCollection()
+    },
     settle,
     stop() {
-      clearHistoryRefresh()
+      clearScheduledUiNotify()
       ingestion?.stop()
       ingestion = null
       if (!closed) {

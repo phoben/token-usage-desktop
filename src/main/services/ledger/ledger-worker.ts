@@ -195,6 +195,10 @@ async function dispatch(current: LedgerRuntime, message: LedgerRequest): Promise
     current.start()
     return undefined
   }
+  if (message.type === 'refresh') {
+    current.refreshNow()
+    return undefined
+  }
   if (message.type === 'settle') {
     current.settle()
     return undefined

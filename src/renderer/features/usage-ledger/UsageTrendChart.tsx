@@ -151,8 +151,9 @@ export function UsageTrendChart({ trend, dimension }: UsageTrendChartProps): Rea
           <BarChart data={rows} margin={{ top: 8, right: 12, left: 4, bottom: 4 }} barCategoryGap="18%">
             <CartesianGrid vertical={false} stroke={theme.border} strokeDasharray="3 6" />
             <XAxis
-              dataKey="label"
+              dataKey="day"
               tick={{ fill: theme.meta, fontSize: 11 }}
+              tickFormatter={(day: string) => rows.find((row) => row.day === day)?.label ?? day}
               axisLine={false}
               tickLine={false}
               minTickGap={24}
@@ -555,7 +556,8 @@ function rangeLabels(rows: readonly TrendRow[]): { readonly start: string; reado
   if (first === undefined || last === undefined) {
     return null
   }
-  return { start: first.label, end: last.label }
+  // Use unique day keys so cross-year ranges do not collide on month-day labels.
+  return { start: first.day, end: last.day }
 }
 
 

@@ -38,6 +38,10 @@ export default defineConfig(() => {
       alias: {
         '@shared': path.resolve('src/shared'),
       },
+      dedupe: ['dayjs'],
+    },
+    optimizeDeps: {
+      include: ['dayjs', 'dayjs/plugin/advancedFormat', 'dayjs/plugin/customParseFormat', 'dayjs/plugin/localeData', 'dayjs/plugin/weekday', 'dayjs/plugin/weekOfYear', 'dayjs/plugin/weekYear'],
     },
     server: {
       host: '127.0.0.1',
