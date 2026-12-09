@@ -1,0 +1,4 @@
+{
+  "short": "新增 Antigravity CLI 用量采集；设置页补充各工具的统计口径说明；Excel 导出与分享海报同步支持。",
+  "full": "## Token Usage 1.0.14\n\n### 新增\n\n- **Antigravity CLI**：新增本机 Antigravity CLI 用量采集，来源只读，正文与标题不入库。\n- **统计口径说明**：设置页补充各工具的统计口径说明。\n- **导出与分享**：Excel 导出与分享海报同步支持 Antigravity。"
+}
