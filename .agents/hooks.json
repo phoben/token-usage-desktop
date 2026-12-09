@@ -1,0 +1,43 @@
+{
+  "trellis-session-start": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python -X utf8 hooks/agy-hook-adapter.py session-start",
+        "timeout": 15
+      }
+    ]
+  },
+  "trellis-workflow-state": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python -X utf8 hooks/agy-hook-adapter.py workflow-state",
+        "timeout": 15
+      }
+    ]
+  },
+  "trellis-spec-inject": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 hooks/agy-hook-adapter.py spec-inject",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "blueprint-stop-check": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python -X utf8 hooks/agy-hook-adapter.py blueprint-stop",
+        "timeout": 10
+      }
+    ]
+  }
+}
