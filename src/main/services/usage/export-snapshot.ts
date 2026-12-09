@@ -31,6 +31,12 @@ export type SnapshotDetail = {
   readonly usage: ReportUsage
 }
 
+export type SnapshotToolNote = {
+  readonly toolId: string
+  readonly displayName: string
+  readonly note: string
+}
+
 export type WorkbookSnapshot = {
   readonly summary: {
     readonly title: string
@@ -48,6 +54,7 @@ export type WorkbookSnapshot = {
     readonly unassignedUsage: ReportUsage
     readonly detailColumnTitle: string
     readonly dailyColumnTitle: string
+    readonly toolNotes: readonly SnapshotToolNote[]
   }
   readonly details: readonly SnapshotDetail[]
   readonly dailyDetails: readonly DailySnapshotDetail[]
@@ -59,6 +66,18 @@ export function buildWorkbookSnapshot(report: UsageReport, query: ReportQuery, e
   const multiDay = calendarDaySpan(query.startDay, query.endDay) >= 2
   const dailyDetails = multiDay ? flattenExportDailyTree(buildExportDailyTree(report, scope)) : []
   const scopeLabel = scopeSummaryLabel(query, report)
+  const toolNotes = report.tools
+    .filter(
+      (tool) =>
+        (query.toolId === null || tool.toolId === query.toolId) &&
+        typeof tool.accountingNote === 'string' &&
+        tool.accountingNote.trim().length > 0,
+    )
+    .map((tool) => ({
+      toolId: tool.toolId,
+      displayName: tool.displayName,
+      note: tool.accountingNote?.trim() ?? '',
+    }))
   return {
     summary: {
       title: scopeLabel,
@@ -76,6 +95,7 @@ export function buildWorkbookSnapshot(report: UsageReport, query: ReportQuery, e
       unassignedUsage: report.unassignedUsage,
       detailColumnTitle: exportDetailColumnTitle(scope),
       dailyColumnTitle: exportDailyColumnTitle(),
+      toolNotes,
     },
     details,
     dailyDetails,

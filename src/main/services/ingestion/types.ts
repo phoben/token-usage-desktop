@@ -18,6 +18,7 @@ export type ToolDescriptor = {
   readonly iconKey: string
   readonly platforms: readonly string[]
   readonly durationCapability: DurationCapability
+  readonly accountingNote?: string
 }
 
 export type SourceReadability = 'readable' | 'not-found' | 'denied' | 'unsupported'

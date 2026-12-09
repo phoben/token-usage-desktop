@@ -49,9 +49,23 @@ test('excluded directories are not counted as pending backfill', () => {
   const adapter = stubAdapter('codex', 'Codex', 'readable', [file])
   const statuses = readToolSourceStatuses([adapter], createMemoryCheckpointStore(), { excludedDirectories: [home] })
   assert.equal(statuses[0]?.label, '来源可读')
+  assert.equal(statuses[0]?.accountingNote, undefined)
 })
 
-function stubAdapter(toolId: string, displayName: string, readability: Discovery['readability'], files: readonly ListedSessionFile[]): SourceAdapter {
+test('descriptor accountingNote is forwarded onto ToolSourceStatus', () => {
+  const note = '按会话步级起止时间差推算耗时'
+  const adapter = stubAdapter('antigravity', 'Antigravity', 'not-found', [], note)
+  const statuses = readToolSourceStatuses([adapter], createMemoryCheckpointStore())
+  assert.equal(statuses[0]?.accountingNote, note)
+})
+
+function stubAdapter(
+  toolId: string,
+  displayName: string,
+  readability: Discovery['readability'],
+  files: readonly ListedSessionFile[],
+  accountingNote?: string,
+): SourceAdapter {
   return {
     descriptor: {
       toolId,
@@ -59,6 +73,7 @@ function stubAdapter(toolId: string, displayName: string, readability: Discovery
       iconKey: toolId,
       platforms: ['win32'],
       durationCapability: 'recorded-turn',
+      ...(accountingNote === undefined ? {} : { accountingNote }),
     },
     discover(): readonly Discovery[] {
       return [

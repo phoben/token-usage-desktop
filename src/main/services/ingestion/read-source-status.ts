@@ -28,6 +28,9 @@ function presentAdapterStatus(
     toolId: adapter.descriptor.toolId,
     displayName: adapter.descriptor.displayName,
     iconKey: adapter.descriptor.iconKey,
+    ...(adapter.descriptor.accountingNote === undefined
+      ? {}
+      : { accountingNote: adapter.descriptor.accountingNote }),
   }
   let discoveries: readonly Discovery[]
   try {

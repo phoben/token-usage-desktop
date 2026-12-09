@@ -1,4 +1,5 @@
 import { isInsideDirectory } from '../../directory-exclusion'
+import { readAntigravityWorkspacePath } from './sources/antigravity/meta-db'
 import { readLeadingEvidence } from './sources/codex/identity'
 
 export function isExcludedByPath(filePath: string, excluded: readonly string[]): boolean {
@@ -13,6 +14,10 @@ export async function isExcludedSessionFile(filePath: string, excluded: readonly
     return true
   }
   try {
+    const antigravityWorkspace = readAntigravityWorkspacePath(filePath)
+    if (antigravityWorkspace !== null && excluded.some((directory) => isInsideDirectory(directory, antigravityWorkspace))) {
+      return true
+    }
     const evidence = await readLeadingEvidence(filePath)
     return evidence !== null && excluded.some((directory) => isInsideDirectory(directory, evidence.label))
   } catch {

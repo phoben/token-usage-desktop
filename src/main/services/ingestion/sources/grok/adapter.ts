@@ -16,6 +16,7 @@ export const grokDescriptor = {
   iconKey: 'grok',
   platforms: ['win32'],
   durationCapability: 'recorded-turn',
+  accountingNote: 'Token 与耗时均取自本地 updates.jsonl 的 turn_completed 整轮事件（忽略会话累计快照）。',
 } as const
 
 export function createGrokAdapter(grokSessionsHome: string): SourceAdapter {

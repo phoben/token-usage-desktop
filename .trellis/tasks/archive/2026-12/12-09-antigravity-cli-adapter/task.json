@@ -1,0 +1,28 @@
+{
+  "id": "antigravity-cli-adapter",
+  "name": "antigravity-cli-adapter",
+  "title": "增加对 Antigravity CLI (agy) 的支持",
+  "description": "按工具来源适配器规范接入 Antigravity CLI (agy) 本地会话采集、项目归属、去重与测试验收",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "phoben",
+  "assignee": "phoben",
+  "createdAt": "2026-12-09",
+  "completedAt": "2026-12-09",
+  "branch": "phoben/增加Antigravity的支持",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "workflow_node": "acceptance"
+  }
+}

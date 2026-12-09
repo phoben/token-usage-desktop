@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/tool-source-adapter.md", "reason": "Verify §2.1 allowlist, §5 idempotency, §7 attribution, §10 icon, §12 tests"}
+{"file": ".trellis/spec/guides/workflow-delivery-evidence.md", "reason": "Verify live window screenshot evidence and acceptance gates"}
+{"file": ".trellis/tasks/12-09-antigravity-cli-adapter/research/antigravity-cli-recon.md", "reason": "Cross-check implementation against real agy storage semantics"}
+{"file": ".trellis/spec/frontend/components.md", "reason": "Verify SettingsDialog accountingNote follows UI rules and LedgerTable is untouched"}

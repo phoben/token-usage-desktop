@@ -774,7 +774,12 @@ function isSuppressedUnassigned(item: ReportEvent, suppressed: ReadonlySet<strin
 function toolOptions(events: readonly ReportEvent[], tools: readonly ToolDescriptor[]): ReportToolOption[] {
   const options = new Map<string, ReportToolOption>()
   for (const tool of tools) {
-    options.set(tool.toolId, { toolId: tool.toolId, displayName: tool.displayName, iconKey: tool.iconKey })
+    options.set(tool.toolId, {
+      toolId: tool.toolId,
+      displayName: tool.displayName,
+      iconKey: tool.iconKey,
+      ...(tool.accountingNote === undefined ? {} : { accountingNote: tool.accountingNote }),
+    })
   }
   for (const item of events) {
     if (options.has(item.event.toolId)) {

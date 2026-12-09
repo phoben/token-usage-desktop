@@ -1,0 +1,314 @@
+{
+  "plan": {
+    "kind": "complex",
+    "requirements": [
+      { "id": "R1", "required": true },
+      { "id": "R2", "required": true },
+      { "id": "R3", "required": true },
+      { "id": "R4", "required": true },
+      { "id": "R5", "required": true },
+      { "id": "R6", "required": true },
+      { "id": "R7", "required": true },
+      { "id": "R8", "required": true },
+      { "id": "R9", "required": true }
+    ],
+    "actions": ["start", "commit", "archive", "push", "pr"],
+    "base": "5fd34c7a21a17096d1178f87b4cb73ddc8f2d212",
+    "branch": "phoben/增加Antigravity的支持",
+    "extraArtifacts": ["research/antigravity-cli-recon.md"]
+  },
+  "feedback": {
+    "plan": {
+      "reference": "session:71b7afc4-645d-4f90-aa71-fa929456bc48"
+    },
+    "result": {
+      "version": "13b8c97373866e24525ffe04e9dac209094993a7",
+      "reference": "session:71b7afc4-645d-4f90-aa71-fa929456bc48"
+    }
+  },
+  "approval": {
+    "version": "34686747cb5baf006ededb12946e44a520128066c1601e2ebb42624aafda5d93",
+    "reference": "session:71b7afc4-645d-4f90-aa71-fa929456bc48"
+  },
+  "acceptance": {
+    "planVersion": "34686747cb5baf006ededb12946e44a520128066c1601e2ebb42624aafda5d93",
+    "base": "5fd34c7a21a17096d1178f87b4cb73ddc8f2d212",
+    "environment": "Windows 11 + Electron + better-sqlite3 + vitest/tsx + isolated temp DB",
+    "session": "71b7afc4-645d-4f90-aa71-fa929456bc48",
+    "mode": "inline",
+    "snapshot": [
+      {
+        "path": ".trellis/spec/backend/tool-source-adapter.md",
+        "mode": "100644",
+        "oid": "f1f43f9b0a9c336eae332e64b7147e8af918928c"
+      },
+      {
+        "path": "docs/PRD.md",
+        "mode": "100644",
+        "oid": "50c87080b2ba37735a5f85fbeca3c1b22b04e744"
+      },
+      {
+        "path": "docs/蓝图.md",
+        "mode": "100644",
+        "oid": "8bdcab6974aacd57b5d799b404cd2a13426e12c8"
+      },
+      {
+        "path": "src/main/services/ingestion/production-allowlist.ts",
+        "mode": "100644",
+        "oid": "06bf29c124e97cd986d66ce5015deff679dfe5cc"
+      },
+      {
+        "path": "src/main/services/ingestion/production-registry.ts",
+        "mode": "100644",
+        "oid": "b039b21820667acc07803b3b573f7f505860e646"
+      },
+      {
+        "path": "src/main/services/ingestion/read-source-status.test.ts",
+        "mode": "100644",
+        "oid": "86f8aee73f2f74f0603d55dace2eeccc1cea595b"
+      },
+      {
+        "path": "src/main/services/ingestion/read-source-status.ts",
+        "mode": "100644",
+        "oid": "42e3b94faa577f3c074f5cbaaf7bb0f1ea75bf1d"
+      },
+      {
+        "path": "src/main/services/ingestion/session-exclusion.ts",
+        "mode": "100644",
+        "oid": "1d910c7e098a83d511c06684f433abca854be6dd"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/adapter.ts",
+        "mode": "100644",
+        "oid": "eb5c59b35aa67aba9b68223f2bb01d947ebb3496"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/duration.test.ts",
+        "mode": "100644",
+        "oid": "f539ce4bf77af76788c5a80f681a733365ffc459"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/duration.ts",
+        "mode": "100644",
+        "oid": "a334e87e6f5abd512c5f88a0236a41763689bbc0"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/fault.test.ts",
+        "mode": "100644",
+        "oid": "97586d4a35ddc549bccc235658d925b7d187e65c"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/identity.test.ts",
+        "mode": "100644",
+        "oid": "fdb9f1d61b1b640423bb5c7b133ac211d5aa3544"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/identity.ts",
+        "mode": "100644",
+        "oid": "6c978659fa479a282d0660dc82d69ebddcaa8d30"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/meta-db.ts",
+        "mode": "100644",
+        "oid": "c141d01ffdced4c764a64a048a58992399d9f1ca"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/parse.test.ts",
+        "mode": "100644",
+        "oid": "573e0e88969d589916853b7c4862f5c94874e879"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/parse.ts",
+        "mode": "100644",
+        "oid": "f2f4b9b89f83fb5bbe94b10d792d87fe88b8d328"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/paths.ts",
+        "mode": "100644",
+        "oid": "0dce66071951a3769200ae0758f48869efad0314"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/proto.ts",
+        "mode": "100644",
+        "oid": "33436bfa79fc6099a4dab9ddcb15ba5793fdb6d3"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/antigravity/reconcile.test.ts",
+        "mode": "100644",
+        "oid": "a52f99e4ee55b582d2cdcd200376e0f9b4f0f62f"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/claude/adapter.ts",
+        "mode": "100644",
+        "oid": "a04fe23ba45ae0aeaebec90a9307dc98f0392086"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/codex/adapter.ts",
+        "mode": "100644",
+        "oid": "d6ab70b27d24d0f4499710321541e268a54b2ebb"
+      },
+      {
+        "path": "src/main/services/ingestion/sources/grok/adapter.ts",
+        "mode": "100644",
+        "oid": "6d4181ea06d27baffa749256ae40fc027f252026"
+      },
+      {
+        "path": "src/main/services/ingestion/types.ts",
+        "mode": "100644",
+        "oid": "78bc86de0a710891ef266898542ad4d98ae44e15"
+      },
+      {
+        "path": "src/main/services/usage/export-snapshot.test.ts",
+        "mode": "100644",
+        "oid": "a5c3226750ff0392e530e57e6a87859d5f46dc8b"
+      },
+      {
+        "path": "src/main/services/usage/export-snapshot.ts",
+        "mode": "100644",
+        "oid": "af3c65cdb62b460d230df7dab1d60809b71c88fb"
+      },
+      {
+        "path": "src/main/services/usage/report.ts",
+        "mode": "100644",
+        "oid": "dce38f852f391121a47aa6a8c45a50be54e15562"
+      },
+      {
+        "path": "src/main/services/usage/session-identity.ts",
+        "mode": "100644",
+        "oid": "05cbe3e21376c1e513f8034b92f50fd8c1222657"
+      },
+      {
+        "path": "src/main/services/usage/write-workbook.ts",
+        "mode": "100644",
+        "oid": "15dfce03ac0077aaeedfd0b699aeafd6885e3731"
+      },
+      {
+        "path": "src/renderer/features/usage-ledger/SettingsDialog.tsx",
+        "mode": "100644",
+        "oid": "228fb063bd4a579ab7254bb94d3084c381b8da29"
+      },
+      {
+        "path": "src/renderer/features/usage-ledger/agent-icon-assets.test.ts",
+        "mode": "100644",
+        "oid": "774149146ba70339056d03bca4924f9aa05b08f3"
+      },
+      {
+        "path": "src/renderer/features/usage-ledger/share-poster-svg.ts",
+        "mode": "100644",
+        "oid": "e9a9c132691db0c45a0d2dad5568990c8fa096b7"
+      },
+      {
+        "path": "src/shared/contracts/source-status.test.ts",
+        "mode": "100644",
+        "oid": "05f09b82ecfa0bc5c55f86728b463891b05f5cf4"
+      },
+      {
+        "path": "src/shared/contracts/source-status.ts",
+        "mode": "100644",
+        "oid": "b0e645340de06d87669c68e2317a028bc903368b"
+      },
+      {
+        "path": "src/shared/contracts/usage-report.ts",
+        "mode": "100644",
+        "oid": "9f224de3f363b0ce6db292e7e343290e834ec20e"
+      },
+      {
+        "path": "tests/fixtures/antigravity/sanitized-transcript.jsonl",
+        "mode": "100644",
+        "oid": "a7f8881934cb819064fe8e9de6c3abf44a6bc9b7"
+      }
+    ],
+    "items": [
+      {
+        "id": "R1",
+        "status": "passed",
+        "scenario": "发现并扫描三套 Antigravity 本地会话根目录及环境变量覆盖",
+        "role": "developer",
+        "expected": "按直连根、Electron/Orca hash 容器根与环境变量覆盖发现并列出全部 transcript.jsonl",
+        "actual": "paths.ts 与 parse.test.ts 覆盖全部 3 套本地根及 env 覆盖路径，本机实测共列出 32 个会话文件",
+        "method": "automated test + real-machine dry scan",
+        "evidence": "task:acceptance.md"
+      },
+      {
+        "id": "R2",
+        "status": "passed",
+        "scenario": "解析 Antigravity transcript token 用量且零敏感字段入库",
+        "role": "developer",
+        "expected": "准确区分 uncachedInput 与 cacheRead，cacheWrite 缺失记 unsupportedMetric，不存储正文/标题/凭据",
+        "actual": "parse.ts 与 parse.test.ts 验证通过，脱敏样本与实机解析均不入库敏感正文或凭据",
+        "method": "unit test",
+        "evidence": "task:acceptance.md"
+      },
+      {
+        "id": "R3",
+        "status": "passed",
+        "scenario": "从 companion SQLite 读取仓库归属并与 Codex 生成一致 repoId",
+        "role": "developer",
+        "expected": "解码 protobuf 与百分号编码 CJK file:// URI，归一化 SCP/SSH/HTTPS URL 并剥离凭据",
+        "actual": "proto.ts、identity.ts、meta-db.ts 通过 identity.test.ts 全部 3 项测试并与本机项目成功归属",
+        "method": "unit test",
+        "evidence": "task:acceptance.md"
+      },
+      {
+        "id": "R4",
+        "status": "passed",
+        "scenario": "按方案 B 推导单轮耗时并在缺失 companion DB 时降级为 unknownMetric",
+        "role": "developer",
+        "expected": "按 step_type=14 分段计算 max(t8)-min(t1)，无 DB 时产生 unknownMetric 占位",
+        "actual": "duration.ts 通过 duration.test.ts，本机隔离库实测写入 53 条 turn_durations 且主表格正常展示",
+        "method": "unit test + runtime UI check",
+        "evidence": "task:evidence/screenshots/01-main-ledger-antigravity.png"
+      },
+      {
+        "id": "R5",
+        "status": "passed",
+        "scenario": "复扫零重复、steps 追加重算、目录排除与故障隔离",
+        "role": "developer",
+        "expected": "重复扫描新增 0 条事件，DB 损坏不影响 Codex/Claude Code/Grok Build，排除目录同步生效",
+        "actual": "reconcile.test.ts、fault.test.ts 及本机两轮扫描实测均显示 newEventsOnRescan = 0",
+        "method": "integration test + rescan reconciliation",
+        "evidence": "task:acceptance.md"
+      },
+      {
+        "id": "R6",
+        "status": "passed",
+        "scenario": "设置页工具列表展示各工具统计口径说明（主表格不展示提醒）",
+        "role": "end-user",
+        "expected": "设置 -> 数据来源中 4 个工具均显示统计口径说明，主账本表格保持简洁无提醒",
+        "actual": "实机窗口截图验证 SettingsDialog 正确展示统计口径，LedgerTable 无额外提醒",
+        "method": "live Electron window screenshot",
+        "evidence": "task:evidence/screenshots/02-settings-sources-notes.png"
+      },
+      {
+        "id": "R7",
+        "status": "passed",
+        "scenario": "导出 Excel「汇总」页展示并按 toolId 筛选工具统计口径说明",
+        "role": "end-user",
+        "expected": "未筛选时列出全部工具说明，传入 toolId 时仅输出对应工具说明",
+        "actual": "export-snapshot.test.ts 通过 xlsx 回读断言全部与单工具筛选输出完整准确",
+        "method": "unit test with xlsx readback",
+        "evidence": "task:acceptance.md"
+      },
+      {
+        "id": "R8",
+        "status": "passed",
+        "scenario": "注册生产适配器 Allowlist、图标资源与分享海报渲染",
+        "role": "developer",
+        "expected": "production-allowlist/registry 包含 antigravity，图标资源测试与 share-poster-svg 就绪",
+        "actual": "pnpm test 全量 236 项测试通过（含 production-registry 与 agent-icon-assets.test.ts）",
+        "method": "full automated suite + screenshot",
+        "evidence": "task:evidence/screenshots/01-main-ledger-antigravity.png"
+      },
+      {
+        "id": "R9",
+        "status": "passed",
+        "scenario": "同步更新 PRD、蓝图与 tool-source-adapter 规范",
+        "role": "maintainer",
+        "expected": "docs/PRD.md、docs/蓝图.md 与 tool-source-adapter.md 准确反映 Antigravity 与统计口径设计",
+        "actual": "三份文档已同步更新并经过全文构建与门禁校验",
+        "method": "document review & check",
+        "evidence": "task:acceptance.md"
+      }
+    ]
+  }
+}

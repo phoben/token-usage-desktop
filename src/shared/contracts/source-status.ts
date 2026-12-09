@@ -7,6 +7,7 @@ export type ToolSourceStatus = {
   readonly label: string
   readonly detail: string
   readonly tone: ToolSourceTone
+  readonly accountingNote?: string
 }
 
 export function isToolSourceTone(value: unknown): value is ToolSourceTone {
@@ -24,7 +25,8 @@ export function isToolSourceStatus(value: unknown): value is ToolSourceStatus {
     typeof record.iconKey === 'string' &&
     typeof record.label === 'string' &&
     typeof record.detail === 'string' &&
-    isToolSourceTone(record.tone)
+    isToolSourceTone(record.tone) &&
+    (record.accountingNote === undefined || typeof record.accountingNote === 'string')
   )
 }
 
