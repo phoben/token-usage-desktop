@@ -1,6 +1,8 @@
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { SourceAdapter } from './types'
+import { createAntigravityAdapter } from './sources/antigravity/adapter'
+import { resolveAntigravityRoots } from './sources/antigravity/paths'
 import { createClaudeAdapter } from './sources/claude/adapter'
 import { createCodexAdapter } from './sources/codex/adapter'
 import { finalizeProductionAdapters } from './production-allowlist'
@@ -31,6 +33,10 @@ function grokSessionsHome(): string {
   return path.join(homedir(), '.grok', 'sessions')
 }
 
+function antigravityRoots() {
+  return resolveAntigravityRoots(process.env.TOKEN_USAGE_ANTIGRAVITY_HOME)
+}
+
 // function cursorUserData(): string {
 //   const override = process.env.TOKEN_USAGE_CURSOR_HOME
 //   if (override !== undefined && override.length > 0) {
@@ -43,6 +49,7 @@ export const productionAdapters: readonly SourceAdapter[] = finalizeProductionAd
   createCodexAdapter(codexHome()),
   createClaudeAdapter(claudeHome()),
   createGrokAdapter(grokSessionsHome()),
+  createAntigravityAdapter(antigravityRoots()),
   // Cursor：本地 CLI/IDE 暂无稳定逐轮 billing 用量落盘（2025-12 调研）。实现保留于 sources/cursor/，满足 §2.1 后再准入并取消注释。
   // createCursorAdapter(cursorUserData()),
 ])

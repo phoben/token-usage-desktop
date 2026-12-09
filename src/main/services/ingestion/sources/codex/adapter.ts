@@ -21,6 +21,7 @@ export const codexDescriptor = {
   iconKey: 'codex',
   platforms: ['win32'],
   durationCapability: 'recorded-turn',
+  accountingNote: 'Token 取自本地 token_usage_record（忽略累计汇总与镜像行）；耗时取自会话原生完成事件时长。',
 } as const
 
 export function createCodexAdapter(codexHome: string): SourceAdapter {

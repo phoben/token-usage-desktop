@@ -9,7 +9,7 @@ const iconDir = path.join(assetsDir, 'agent-icons')
 test('orca agent png icons are bundled', () => {
   const pngs = readdirSync(iconDir).filter((file) => file.endsWith('.png'))
   assert.ok(pngs.length >= 35)
-  for (const key of ['cursor', 'grok', 'copilot', 'opencode', 'kimi', 'devin']) {
+  for (const key of ['antigravity', 'cursor', 'grok', 'copilot', 'opencode', 'kimi', 'devin']) {
     assert.equal(existsSync(path.join(iconDir, `${key}.png`)), true, key)
   }
 })

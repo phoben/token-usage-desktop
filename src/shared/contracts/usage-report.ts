@@ -98,6 +98,7 @@ export type ReportToolOption = {
   readonly toolId: string
   readonly displayName: string
   readonly iconKey: string
+  readonly accountingNote?: string
 }
 
 export type ReportProjectReference = {

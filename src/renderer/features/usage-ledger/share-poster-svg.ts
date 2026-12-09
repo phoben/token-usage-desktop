@@ -210,6 +210,9 @@ function toolIcon(iconKey: string | null): string {
   if (iconKey === 'grok') {
     return '<path d="M4 16 14 6M8 6h10v10"/>'
   }
+  if (iconKey === 'antigravity') {
+    return '<path d="M12 4 19 19l-7-3-7 3L12 4Z"/>'
+  }
   return '<circle cx="12" cy="12" r="3"/>'
 }
 

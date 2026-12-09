@@ -8,7 +8,7 @@ const TITLE_BG = '#D6E4FF'
 const TOKEN_FORMAT = '#,##0'
 const WORKBOOK_FONT = { fontFamily: 'Calibri', fontSize: 11 } as const
 
-const summaryColumns = [{ width: 22 }, { width: 40 }]
+const summaryColumns = [{ width: 22 }, { width: 56 }]
 const detailColumns = [
   { width: 10 },
   { width: 36 },
@@ -42,6 +42,7 @@ type StyledCell = {
   columnSpan?: number
   indent?: number
   height?: number
+  wrap?: boolean
 }
 
 export async function workbookBytes(snapshot: WorkbookSnapshot): Promise<Buffer> {
@@ -72,7 +73,7 @@ export async function workbookBytes(snapshot: WorkbookSnapshot): Promise<Buffer>
 
 function summarySheetData(snapshot: WorkbookSnapshot): (StyledCell | null)[][] {
   const summary = snapshot.summary
-  return [
+  const rows: (StyledCell | null)[][] = [
     [
       {
         value: summary.title,
@@ -107,6 +108,24 @@ function summarySheetData(snapshot: WorkbookSnapshot): (StyledCell | null)[][] {
     summaryRow('待归属耗时', durationCell(summary.unassignedUsage.duration)),
     summaryRow('待归属总量', metricCell(summary.unassignedUsage.total)),
   ]
+  if (summary.toolNotes.length > 0) {
+    rows.push([
+      {
+        value: '工具统计口径说明',
+        fontWeight: 'bold',
+        backgroundColor: TITLE_BG,
+        align: 'left',
+        alignVertical: 'center',
+        columnSpan: 2,
+        height: 24,
+      },
+      null,
+    ])
+    for (const item of summary.toolNotes) {
+      rows.push(summaryRow(item.displayName, { value: item.note, align: 'left', wrap: true }))
+    }
+  }
+  return rows
 }
 
 function summaryRow(label: string, value: StyledCell | string): [StyledCell, StyledCell] {

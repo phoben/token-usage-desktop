@@ -73,6 +73,7 @@ export function SettingsDialog({
                 state={source.label}
                 detail={source.detail}
                 tone={source.tone}
+                accountingNote={source.accountingNote}
               />
             ))
           )}
@@ -301,21 +302,28 @@ function SourceRow({
   state,
   detail,
   tone,
+  accountingNote,
 }: {
   iconKey: string | null
   name: string
   state: string
   detail: string
   tone: ToolSourceTone
+  accountingNote: string | undefined
 }): ReactElement {
   return (
-    <div className="grid items-center gap-4 border-t border-[var(--line)] px-[19px] py-4 text-xs max-[760px]:grid-cols-1 min-[761px]:grid-cols-[minmax(180px,1fr)_minmax(120px,0.7fr)_minmax(190px,1.4fr)]">
+    <div className="grid items-center gap-x-4 gap-y-2 border-t border-[var(--line)] px-[19px] py-4 text-xs max-[760px]:grid-cols-1 min-[761px]:grid-cols-[minmax(180px,1fr)_minmax(120px,0.7fr)_minmax(190px,1.4fr)]">
       <div className="flex items-center gap-2">
         {iconKey !== null ? <ToolGlyph iconKey={iconKey} label={name} size={18} /> : null}
         <strong className="text-[13px]">{name}</strong>
       </div>
       <Tag className={`m-0 w-fit border-0 ${toneClass(tone)}`}>{state}</Tag>
       <span className="leading-relaxed text-[var(--muted)]">{detail}</span>
+      {accountingNote !== undefined && accountingNote.trim().length > 0 ? (
+        <p className="m-0 text-[11px] leading-relaxed text-[var(--meta)] min-[761px]:col-span-3">
+          统计口径：{accountingNote}
+        </p>
+      ) : null}
     </div>
   )
 }

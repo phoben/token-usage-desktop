@@ -18,6 +18,7 @@ export const claudeDescriptor = {
   iconKey: 'claude',
   platforms: ['win32'],
   durationCapability: 'recorded-turn',
+  accountingNote: 'Token 取自本地助手消息 usage（忽略结果汇总行）；耗时取自本地 turn_duration 记录。',
 } as const
 
 export function createClaudeAdapter(claudeHome: string): SourceAdapter {

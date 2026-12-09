@@ -28,7 +28,7 @@
 | 原则 | 含义 |
 | --- | --- |
 | **只读来源** | 适配器只读用户目录下的工具日志，不写回来源，不删改来源文件 |
-| **内置工具** | 生产注册以 `production-allowlist.ts` 的 `PRODUCTION_TOOL_ALLOWLIST` 为准（当前：**Codex**、**Claude Code**、**Grok Build**）。各工具只统计其本地来源写入的用量 |
+| **内置工具** | 生产注册以 `production-allowlist.ts` 的 `PRODUCTION_TOOL_ALLOWLIST` 为准（当前：**Codex**、**Claude Code**、**Grok Build**、**Antigravity**）。各工具只统计其本地来源写入的用量 |
 | **统计字段** | 入账的是 **Token 分量**（未缓存输入、缓存读、缓存写、输出）及可选 **轮次耗时**；缺字段标 `unknown` / `unsupported`，**禁止当 0** |
 | **隐私** | 可入库：用量整数、模型名、会话一句标题、仓库元数据、工作目录标签。**禁止**入库：完整用户提示、助手正文、环境块全文、凭证、API Key |
 | **统计日** | 每条 `CanonicalEvent.occurredAt` 按 **Windows 当前时区** 归日；**长会话跨多日时，用量按各次调用发生日拆分**（不是按会话创建日整段归入一天） |
@@ -108,11 +108,12 @@
 ### 4.1 `ToolDescriptor`
 
 ```ts
-readonly toolId: string        // 全库唯一，如 'codex' | 'claude-code'
+readonly toolId: string        // 全库唯一，如 'codex' | 'claude-code' | 'grok' | 'antigravity'
 readonly displayName: string  // 设置页、筛选器展示名
 readonly iconKey: string       // renderer 查 agent-icons / SVG，见 §10
 readonly platforms: readonly string[]  // 首版仅 'win32'
 readonly durationCapability: 'recorded-turn' | 'unsupported'
+readonly accountingNote?: string // 可选：设置页来源列表与导出 Excel「汇总」页展示的统计口径说明
 ```
 
 ### 4.2 `discover(): readonly Discovery[]`
@@ -324,6 +325,7 @@ readonly durationCapability: 'recorded-turn' | 'unsupported'
 - `TOKEN_USAGE_CODEX_HOME`
 - `TOKEN_USAGE_CLAUDE_HOME`
 - `TOKEN_USAGE_GROK_HOME`（默认 `~/.grok/sessions`）
+- `TOKEN_USAGE_ANTIGRAVITY_HOME`（可选；支持单路径或 `path.delimiter` 分隔多路径，覆盖默认三目录）
 - Cursor 相关变量仅在未来准入后使用：`TOKEN_USAGE_CURSOR_HOME`、`TOKEN_USAGE_CURSOR_DOT_HOME`
 
 新工具可沿用「`TOKEN_USAGE_<TOOL>_HOME`」模式，须在本文 §12 测试里说明。
@@ -432,6 +434,20 @@ readonly durationCapability: 'recorded-turn' | 'unsupported'
 - 缓存分量：IDE 气泡通常无缓存拆分 → unsupported；CLI 若 usage 含 cache 字段则按量计入
 - 归属：IDE 用 composer 工作区；CLI/ACP 用 `meta.json` / 侧车 `cwd`
 - 测试：`sources/cursor/parse-prompt-usage.test.ts`；IDE 依赖本机 `state.vscdb` 时可人工验收
+
+### 11.6 Antigravity
+
+- **根目录（默认三处同构且零重叠）**：
+  - `%USERPROFILE%\.gemini\antigravity-cli`（独立 CLI）
+  - `%APPDATA%\orca\agy-sessions\<hash>`（Orca 托管 `agy` 会话）
+  - `%USERPROFILE%\.gemini\antigravity`（桌面端 App / IDE）
+  - 环境变量覆盖：`TOKEN_USAGE_ANTIGRAVITY_HOME`（支持单路径或 `path.delimiter` 分隔多目录）
+- **扫描**：各目录内 `brain/<uuid>/.system_generated/logs/transcript.jsonl`（平面实时追加，适配 `source_files` 检查点，避免 WAL 延迟盲区）
+- **计入**：含有效用量整数与 `created_at` 的模型调用行（含 `PLANNER_RESPONSE`、`CHECKPOINT`）；`input_tokens` 实证为未缓存输入（`uncachedInput`），`cache_read_tokens` 为 `cacheRead`，`output_tokens` 为 `output`；无写入缓存字段时记 `unsupportedMetric`（不伪造 0）
+- **`eventKey`**：`sha256('antigravity-step\0' + conversationId + '\0' + stepIndex)`
+- **归属与耗时**：单次只读打开同根伴生 `conversations/<uuid>.db`（`{ readonly: true, timeout: 1000 }`），从 `trajectory_metadata_blob`（`id = 'main'`）提取百分号解码后的 `file://` 工作区路径与 `git_origin_url`（SCP `git@host:owner/repo.git` 先转为 `ssh://`，与 `codex/identity.ts` 同哈希）；从 `steps` 表（`idx`, `step_type`, `metadata` 时间戳，绝不读正文负载）按 `step_type = 14`（`USER_INPUT`）切分轮次计算 `max(t8) - min(t1)`，缺失 `.db` 时降级 `unknownMetric`
+- **口径说明**：`accountingNote` 明确提示缓存写入为不适用、耗时按步级起止时间差推算可能包含审批等待或中断时间
+- **测试**：`sources/antigravity/{parse,identity,duration,fault,reconcile}.test.ts` 与 `tests/fixtures/antigravity/sanitized-transcript.jsonl`
 
 ---
 

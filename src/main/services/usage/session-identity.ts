@@ -102,7 +102,7 @@ function recordOf(line: string): Record<string, unknown> | null {
   }
 }
 
-function titleFromMessageText(textValue: string | null): string | null {
+export function titleFromMessageText(textValue: string | null): string | null {
   if (textValue === null || textValue.includes('<environment_context>')) {
     return null
   }

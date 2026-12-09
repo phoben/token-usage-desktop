@@ -228,3 +228,42 @@ test('multi-day export includes a daily sheet nested as day then project', async
   assert.equal(daily?.rows.some((row) => row[0] === '工具'), false)
 })
 
+test('summary sheet includes tool accounting notes respecting the active tool filter', async () => {
+  const notedTools: readonly ToolDescriptor[] = [
+    {
+      toolId: 'codex',
+      displayName: 'Codex',
+      iconKey: 'codex',
+      platforms: ['win32'],
+      durationCapability: 'recorded-turn',
+      accountingNote: 'Codex 口径说明',
+    },
+    {
+      toolId: 'antigravity',
+      displayName: 'Antigravity',
+      iconKey: 'antigravity',
+      platforms: ['win32'],
+      durationCapability: 'recorded-turn',
+      accountingNote: 'Antigravity 步级推算口径说明',
+    },
+  ]
+  const codex = projectEvent('codex-response-1', 'aoy', '样本项目')
+  const report = buildUsageReport([codex], query, notedTools)
+  const snapshotAll = buildWorkbookSnapshot(report, query, '2026-12-09T08:00:00.000Z')
+  assert.equal(snapshotAll.summary.toolNotes.length, 2)
+
+  const sheetsAll = readXlsxSheets(new Uint8Array(await workbookBytes(snapshotAll)))
+  assert.equal(sheetValue(sheetsAll, '汇总', 'Codex'), 'Codex 口径说明')
+  assert.equal(sheetValue(sheetsAll, '汇总', 'Antigravity'), 'Antigravity 步级推算口径说明')
+  assert.equal(sheetsAll.find((s) => s.name === '汇总')?.rows.some((row) => row[0] === '工具统计口径说明'), true)
+
+  const agyQuery = { ...query, toolId: 'antigravity' }
+  const snapshotFiltered = buildWorkbookSnapshot(buildUsageReport([codex], agyQuery, notedTools), agyQuery, '2026-12-09T08:00:00.000Z')
+  assert.deepEqual(snapshotFiltered.summary.toolNotes, [
+    { toolId: 'antigravity', displayName: 'Antigravity', note: 'Antigravity 步级推算口径说明' },
+  ])
+  const sheetsFiltered = readXlsxSheets(new Uint8Array(await workbookBytes(snapshotFiltered)))
+  assert.equal(sheetValue(sheetsFiltered, '汇总', 'Antigravity'), 'Antigravity 步级推算口径说明')
+  assert.equal(sheetValue(sheetsFiltered, '汇总', 'Codex'), null)
+})
+

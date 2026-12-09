@@ -4,7 +4,7 @@ import type { SourceAdapter } from './types'
  * 生产环境允许采集的 toolId。准入条件见 `.trellis/spec/backend/tool-source-adapter.md` §2.1。
  * 未列入的工具不得进入 `productionAdapters`，即便 `sources/<tool>/` 已有实现。
  */
-export const PRODUCTION_TOOL_ALLOWLIST = ['codex', 'claude-code', 'grok'] as const
+export const PRODUCTION_TOOL_ALLOWLIST = ['codex', 'claude-code', 'grok', 'antigravity'] as const
 
 export type ProductionToolId = (typeof PRODUCTION_TOOL_ALLOWLIST)[number]
 
