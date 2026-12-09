@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/tool-source-adapter.md", "reason": "Tool adapter contract, §2.1 production allowlist, §10 icon, §12 tests, §13 checklist"}
+{"file": ".trellis/spec/backend/sqlite-ledger.md", "reason": "SQLite ledger contract, session title rules, turn_durations, exclusions"}
+{"file": ".trellis/spec/shared/code-quality.md", "reason": "Mandatory TS strict & no non-null assertion rules"}
+{"file": ".trellis/tasks/12-09-antigravity-cli-adapter/research/antigravity-cli-recon.md", "reason": "Verified Antigravity CLI local format, token semantics, and codebase anchors"}
+{"file": ".trellis/spec/frontend/components.md", "reason": "Settings dialog row patterns and missing-metric display rules"}
+{"file": ".trellis/spec/frontend/ui-libraries.md", "reason": "Ant Design controls + Tailwind layout + theme tokens"}
