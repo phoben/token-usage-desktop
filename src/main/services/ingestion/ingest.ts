@@ -56,6 +56,11 @@ export type IngestionOptions = {
   readonly onRoundComplete?: (summary: { readonly wroteHistory: boolean }) => void
   readonly collectionGate?: CollectionGate
   readonly excludedDirectories?: () => readonly string[]
+  readonly reconcileSkippedAntigravity?: (
+    adapter: SourceAdapter,
+    filePath: string,
+    parseSessionFile: (filePath: string) => Promise<Awaited<ReturnType<NonNullable<SourceAdapter['parseSessionFile']>>>>,
+  ) => Promise<boolean>
 }
 
 export function startIngestion(
@@ -129,6 +134,9 @@ function startFileIngestion(
         ...(options?.onProgress === undefined ? {} : { onProgress: options.onProgress }),
         ...(options?.onCommitted === undefined ? {} : { onCommitted: options.onCommitted }),
         ...(options?.excludedDirectories === undefined ? {} : { excludedDirectories: options.excludedDirectories }),
+        ...(options?.reconcileSkippedAntigravity === undefined
+          ? {}
+          : { reconcileSkippedAntigravity: options.reconcileSkippedAntigravity }),
       })
     } finally {
       if (!stopped && queued) {

@@ -13,6 +13,7 @@ import type { SessionStamp } from '../usage/session-identity'
 import type { CanonicalEvent } from '../usage/event'
 import type { CollectionGate } from './collection-gate'
 import type { EventEvidence, ListedSessionFile, SourceAdapter } from './types'
+import { antigravityToolId } from './sources/antigravity/parse'
 
 export function sessionPathHash(filePath: string): string {
   return createHash('sha256').update(path.resolve(filePath)).digest('hex')
@@ -54,6 +55,11 @@ export async function scanSessionFiles(options: {
   readonly onRoundComplete?: (summary: { readonly wroteHistory: boolean }) => void
   readonly collectionGate?: CollectionGate
   readonly excludedDirectories?: () => readonly string[]
+  readonly reconcileSkippedAntigravity?: (
+    adapter: SourceAdapter,
+    filePath: string,
+    parseSessionFile: (filePath: string) => Promise<Awaited<ReturnType<NonNullable<SourceAdapter['parseSessionFile']>>>>,
+  ) => Promise<boolean>
 }): Promise<void> {
   const now = options.now ?? new Date()
   const parserVersion = options.parserVersion ?? sessionParserVersion
@@ -133,6 +139,17 @@ export async function scanSessionFiles(options: {
         saved.size === file.size &&
         saved.mtimeMs === file.mtimeMs
       ) {
+        if (
+          adapter.descriptor.toolId === antigravityToolId &&
+          options.reconcileSkippedAntigravity !== undefined &&
+          parse !== undefined
+        ) {
+          try {
+            await options.reconcileSkippedAntigravity(adapter, file.path, parse)
+          } catch {
+            // 伴生 db 补归属失败不阻断扫描。
+          }
+        }
         continue
       }
       const isTodayFile = statDay(new Date(file.mtimeMs).toISOString(), options.timeZone) === today

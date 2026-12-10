@@ -22,7 +22,7 @@ export type AntigravityDbSnapshot = {
 export function readAntigravityDbSnapshot(dbPath: string): AntigravityDbSnapshot | null {
   let db: Database.Database
   try {
-    db = new Database(dbPath, { readonly: true, fileMustExist: true, timeout: 1000 })
+    db = new Database(dbPath, { readonly: true, fileMustExist: true, timeout: 8_000 })
   } catch {
     return null
   }
@@ -52,7 +52,7 @@ export function readAntigravityWorkspacePath(filePath: string): string | null {
   }
   let db: Database.Database
   try {
-    db = new Database(companionDbPath, { readonly: true, fileMustExist: true, timeout: 1000 })
+    db = new Database(companionDbPath, { readonly: true, fileMustExist: true, timeout: 8_000 })
   } catch {
     return null
   }

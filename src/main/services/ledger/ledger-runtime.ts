@@ -25,6 +25,10 @@ import { startIngestion, type IngestionRun } from '../ingestion/ingest'
 import { productionAdapters } from '../ingestion/production-registry'
 import { backfillEventSessions, sessionLayerMarker } from '../ingestion/session-backfill'
 import { backfillRepositoryProfiles, repositoryProfileMarker } from '../ingestion/repository-backfill'
+import {
+  backfillAntigravityWorkspaces,
+  reconcileSkippedAntigravityFile,
+} from '../ingestion/sources/antigravity/workspace-backfill'
 import { readBackfillProgress } from '../ingestion/read-backfill-progress'
 import { readToolSourceStatuses } from '../ingestion/read-source-status'
 import { createSqliteCheckpointStore } from '../ingestion/source-file-store'
@@ -246,6 +250,21 @@ export function startLedgerRuntime(options: {
           markLedgerDataChanged()
         }
       })
+      void backfillAntigravityWorkspaces({
+        adapters,
+        database,
+        checkpoints,
+        attribute: (items) => {
+          applyAttribution(database, items)
+        },
+      }).then((linked) => {
+        if (linked) {
+          markLedgerDataChanged()
+        }
+      })
+      const attributeWorkspace = (items: readonly import('../ingestion/types').EventEvidence[]): void => {
+        applyAttribution(database, items)
+      }
       ingestion = startIngestion(adapters, createSqliteEventStore(database, timeZone), {
         intervalMs,
         timeZone,
@@ -279,6 +298,13 @@ export function startLedgerRuntime(options: {
           })
         },
         excludedDirectories: () => readExcludedDirectories(options.userData),
+        reconcileSkippedAntigravity: async (_adapter, filePath, parseSessionFile) => {
+          const changed = await reconcileSkippedAntigravityFile(database, parseSessionFile, filePath, attributeWorkspace)
+          if (changed) {
+            markLedgerDataChanged()
+          }
+          return changed
+        },
       })
     },
     refreshNow() {
