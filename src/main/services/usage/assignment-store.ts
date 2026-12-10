@@ -62,6 +62,15 @@ export function replaceDirectories(db: SqliteDatabase, projectId: string, direct
   write()
 }
 
+export function hasEventWorkspace(db: SqliteDatabase, identity: EventIdentity): boolean {
+  const row = db
+    .prepare(
+      `SELECT 1 AS ok FROM event_workspaces WHERE tool_id = ? AND source_id = ? AND event_key = ? LIMIT 1`,
+    )
+    .get(identity.toolId, identity.sourceId, identity.eventKey) as { ok: number } | undefined
+  return row !== undefined
+}
+
 export function writeWorkspace(db: SqliteDatabase, identity: EventIdentity, evidence: WorkspaceEvidence): void {
   db.prepare(
     `INSERT INTO event_workspaces (tool_id, source_id, event_key, directory_key, label, repo_id)
